@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Exercise the regression planner without changing the repository or the real pass log."""
+from contextlib import redirect_stdout
 import importlib
+from io import StringIO
 from pathlib import Path
 import unittest
+from unittest.mock import Mock, patch
 
 planner = importlib.import_module("pass")
 
@@ -39,6 +42,36 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(planner.priorities(records, files)[0], "RenderTests")
         self.assertEqual(planner.relevant_history(records, files), [records[1], records[0]])
         self.assertEqual(planner.priorities(records, self.timeline), [])
+
+    def plan_output(self, records, *args):
+        log = Mock()
+        log.exists.return_value = True
+        log.read_text.return_value = "# Test history\n\n## " + "\n## ".join(records)
+        stdout = StringIO()
+        with patch.object(planner, "LOG", log), patch.object(planner, "changed", return_value=set()), \
+                patch.object(planner.sys, "argv", ["pass.py", "plan", *args]), redirect_stdout(stdout):
+            self.assertEqual(planner.main(), 0)
+        return stdout.getvalue()
+
+    def test_clean_plan_keeps_the_failure_when_four_suites_cover_the_fix(self):
+        records = [entry(1, "FAIL", "WorkspaceTests", "tests/WorkspaceTests.swift"),
+                   entry(2, "PASS", "ArrangementTests, HistoryTests, SubtitleTests, WorkspaceTests",
+                         "Sources/ClipShadows/StudioSupport.swift, tests/WorkspaceTests.swift")]
+        plan = self.plan_output(records)
+        self.assertIn("Prioritize → WorkspaceTests,", plan)
+        self.assertIn("Related → 001 · Fixture · 2026-01-01 · FAIL", plan)
+        self.assertIn("Related → 002 · Fixture · 2026-01-01 · PASS", plan)
+        unrelated = self.plan_output(records, "--file", "Sources/ClipShadows/RenderEngine.swift")
+        self.assertIn("Prioritize → Full suite", unrelated)
+        self.assertNotIn("WorkspaceTests", unrelated)
+
+    def test_clean_plan_supports_old_records_without_file_lists(self):
+        records = [entry(1, "PASS", "MissingTests, TimelineTests", "")]
+        self.assertIn("Prioritize → TimelineTests", self.plan_output(records))
+
+    def test_planner_edits_suggest_the_planner_check(self):
+        self.assertIn("python3 -B scripts/test_pass.py",
+                      self.plan_output([entry(1, "PASS", "WorkspaceTests", "scripts/pass.py")]))
 
     def test_missing_suites_are_not_run(self):
         self.assertEqual(planner.priorities([entry(1, "FAIL", "MissingTests")], set()), [])

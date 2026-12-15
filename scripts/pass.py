@@ -99,13 +99,18 @@ def main():
     if args.file and args.mode != "plan":
         parser.error("--file is for planning only. Verification uses the actual changes.")
     files = set(args.file) if args.file else changed()
-    priority = priorities(sections, files)
     if sections:
         print("Last pass →", sections[-1].splitlines()[0])
         print("Follow up →", field(sections[-1], "Next"))
-    if args.mode == "plan" and not files and not priority and sections:
+    clean_plan = args.mode == "plan" and not files and bool(sections)
+    if clean_plan:
+        # Preserve failure links and edited-test priority on the first run after a
+        # commit. Do not attribute old paths to new check or record operations.
+        files = set(filter(None, field(sections[-1], "Files").split(", ")))
+        print("Clean tree → ranking checks for the last pass. Use --file to preview another edit.")
+    priority = priorities(sections, files)
+    if clean_plan and not priority:
         priority = [s for s in field(sections[-1], "Regression").split(", ") if known_suite(s)][:3]
-        print("Clean tree → showing the last regression suites. Use --file to preview another edit.")
     print("Prioritize →", ", ".join(priority) or "Full suite")
     if args.mode == "plan":
         relevant = relevant_history(sections, files)
@@ -114,6 +119,8 @@ def main():
             print("  ", field(section, "Problem"))
             if field(section, "Change"):
                 print("   Change →", field(section, "Change"))
+        if files & {"scripts/pass.py", "scripts/test_pass.py"}:
+            print("Planner check → python3 -B scripts/test_pass.py")
         if priority:
             print("Quick check → swift test --filter '" + "|".join(priority) + "'")
         return 0

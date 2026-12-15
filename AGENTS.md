@@ -1,6 +1,6 @@
 # Improving ClipShadows
 
-Before editing, check `git status` and run `python3 scripts/pass.py plan`. Review the most recent entry in [the pass log](docs/Passes.md) and relevant earlier failures. Before choosing a fix, pass one or more paths to see the specific regressions and earlier problems for that area.
+Before editing, check `git status` and run `python3 scripts/pass.py plan`. With a clean checkout, the planner ranks checks for the last pass using earlier failures and changed tests. Review the most recent entry in [the pass log](docs/Passes.md) and relevant earlier failures. Before choosing a fix, pass one or more paths to see the specific regressions and earlier problems for that area.
 
 ```sh
 python3 scripts/pass.py plan --file Sources/ClipShadows/HardwareExporter.swift

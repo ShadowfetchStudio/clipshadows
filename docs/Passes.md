@@ -201,3 +201,23 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ArrangementTests, HistoryTests, SubtitleTests, WorkspaceTests
 - **Files** Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorSmartTools.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/WorkspaceTests.swift
 - **Next** Evaluate long 4K playback with real-world codecs on more Macs. Verify live speech with permission on a supported device.
+
+## 021 · Reproduce an omitted regression on a clean checkout · 2026-12-15 · FAIL
+
+- **Problem** With four regression suites in pass 020, the default plan showed only the first three alphabetically. WorkspaceTests was missing even though it found the failure in pass 019.
+- **Change** Test the command output on a clean tree, with an explicit file, with old records and after planner edits.
+- **Evidence** The default plan skipped WorkspaceTests while a plan for StudioSupport.swift ranked it first. Two command tests failed before the change.
+- **Checks** planner 11 tests failed (0.1s)
+- **Regression** WorkspaceTests
+- **Files** scripts/test_pass.py
+- **Next** Apply evidence ranking to clean checkouts and show the Python test command for planner changes.
+
+## 022 · Rank checks from the last pass on clean checkouts · 2026-12-15 · PASS
+
+- **Problem** The default plan could drop an important regression after its fix was committed because it took three suites in alphabetical order.
+- **Change** Use files from the most recent record for a clean plan, keep the earlier behavior for records without filenames and include a direct Python check for planner work. Keep explicit file plans independent and use only actual changes when recording.
+- **Evidence** Replayed the unmodified pass 020 log from Git on a clean tree. WorkspaceTests moved from omitted to first place, and both the failure and its fix appeared. Three new command tests cover this scenario, explicit paths, older records and planner commands.
+- **Checks** planner 11 tests passed (0.1s), focused 14 tests passed (9.6s), full 70 tests passed (5.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 70 tests passed (32.3s)
+- **Regression** RenderTests, WorkspaceTests
+- **Files** scripts/pass.py, scripts/test_pass.py
+- **Next** Measure sustained 4K playback with multiple real codecs on additional Macs. Verify live speech only with permission on a supported device.
