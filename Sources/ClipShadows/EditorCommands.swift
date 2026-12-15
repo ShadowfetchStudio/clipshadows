@@ -9,6 +9,8 @@ struct EditorCommands: Commands {
                 .keyboardShortcut("n").disabled(store.busy)
             Button("Open Project…") { store.sheet = .projects }
                 .keyboardShortcut("o").disabled(store.busy)
+            Button("Open Project Package…") { store.chooseProjectPackage() }
+                .keyboardShortcut("o", modifiers: [.shift, .command]).disabled(store.busy)
             Button("Project Settings…") { store.sheet = .details }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
         }
@@ -16,6 +18,8 @@ struct EditorCommands: Commands {
             Button("Save") { store.saveProject() }.keyboardShortcut("s")
             Button("Save a Copy") { store.duplicateProject() }
                 .keyboardShortcut("s", modifiers: [.command, .shift]).disabled(store.busy)
+            Button("Save Project Package…") { store.choosePackageDestination() }
+                .disabled(!store.hasTimeline || store.busy)
             Divider()
             Button("Import Media…") { store.presentImportMediaPanel(addToTimeline: store.addOnImport) }
                 .keyboardShortcut("i").disabled(store.isImporting)

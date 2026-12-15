@@ -6,7 +6,7 @@ struct EditorError: LocalizedError, Equatable {
 }
 
 /// Media are immutable shared copies. Revisions and project duplicates are small JSON files.
-struct ProjectLibrary {
+struct ProjectLibrary: Sendable {
     struct Revision {
         let project: ClipProject
         let url: URL
@@ -27,7 +27,7 @@ struct ProjectLibrary {
     var legacyURL: URL { directory.appending(path: "project.json") }
     private var projects: URL { directory.appending(path: "Projects", directoryHint: .isDirectory) }
     private var currentPointer: URL { directory.appending(path: "current.txt") }
-    private let fm = FileManager.default
+    private var fm: FileManager { .default }
 
     init(root: URL) throws {
         directory = root.appending(path: "ClipData", directoryHint: .isDirectory)
@@ -42,7 +42,7 @@ struct ProjectLibrary {
         return try encoder.encode(project)
     }
 
-    private func validate(_ project: ClipProject) throws {
+    func validate(_ project: ClipProject) throws {
         guard project.formatVersion == ClipProject.currentVersion else {
             throw EditorError("This project requires a different version of ClipShadows.")
         }

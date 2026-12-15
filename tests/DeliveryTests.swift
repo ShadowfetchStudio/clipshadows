@@ -11,7 +11,9 @@ struct DeliveryTests {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let output = ProcessInfo.processInfo.environment["CLIPSHADOWS_PROOF_DIR"]
-        let source = try await SampleProject.make(in: fixture.root)
+        let library = try ProjectLibrary(root: fixture.root)
+        let source = try await SampleProject.make(in: library.media)
+        let urls = Dictionary(uniqueKeysWithValues: source.mediaPool.map { ($0.id, library.media.appending(path: $0.relativePath)) })
         #if DEBUG
         let range: Range<Double>? = output == nil ? 3.75..<4.75 : nil
         #else
@@ -19,7 +21,7 @@ struct DeliveryTests {
         #endif
         let expected = range.map { $0.upperBound - $0.lowerBound } ?? source.totalDuration
         let file = fixture.root.appending(path: "Alpine Light.mp4")
-        try await HardwareExporter.export(project: source, resolveURL: fixture.resolver(source), codec: .h264,
+        try await HardwareExporter.export(project: source, resolveURL: { urls[$0] }, codec: .h264,
                                           canvas: source.canvas, fps: source.fps, destinationURL: file, range: range) { _, _ in }
         let movie = AVURLAsset(url: file)
         let duration = try await movie.load(.duration)
@@ -71,6 +73,10 @@ struct DeliveryTests {
                                                                  format: .RGBA8, colorSpace: colorSpace)
         let folder = URL(fileURLWithPath: output, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let package = folder.appending(path: "Alpine Light.clipshadows", directoryHint: .isDirectory)
+        try await ProjectPackage.write(source, from: library, to: package)
+        let copy = try await ProjectPackage.read(package, into: library)
+        #expect(copy.project.clips == source.clips)
         for ext in ["mp4", "srt", "vtt", "png"] {
             let url = file.deletingPathExtension().appendingPathExtension(ext)
             try FileManager.default.copyItem(at: url, to: folder.appending(path: url.lastPathComponent))

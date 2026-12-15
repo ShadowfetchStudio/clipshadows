@@ -50,7 +50,7 @@ extension EditorStore {
                     sidecar: sidecar ? folder.appending(path: "\(name).srt") : nil)
     }
 
-    private func allowedOutput(_ url: URL) -> Bool {
+    func allowedOutput(_ url: URL) -> Bool {
         let target = url.resolvingSymlinksInPath().standardizedFileURL.path
         let media = mediaDir.resolvingSymlinksInPath().standardizedFileURL.path
         guard target != media, !target.hasPrefix(media + "/") else {

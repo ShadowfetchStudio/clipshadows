@@ -151,3 +151,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** DeliveryTests, MotionTests, RenderTests
 - **Files** Sources/ClipShadows/RenderEngine.swift, Sources/ClipShadows/SampleProject.swift, tests/MotionTests.swift, tests/RenderTests.swift
 - **Next** Support moving a single edit between Macs without exposing the rest of the library. Verify recovery with absent or invalid package media.
+
+## 016 · Transfer one editable project as a native Mac package · 2026-12-15 · PASS
+
+- **Problem** A project could move to another Mac only by copying the whole library, including unrelated work.
+- **Change** Declare the ClipShadows package type. Add commands, Finder handling and drop support. Include only timeline sources and import an independently validated copy with new on-disk names. Keep the source package unchanged.
+- **Evidence** Saved the four-source Alpine Light package and reopened it during a release render. A separate test imported twice with an unused fifth source excluded. Missing, invalid and linked files, a cancelled write and an occupied destination left other work intact. Opening a package saved the previous edit before switching.
+- **Checks** planner 7 tests passed (0.1s), focused 14 tests passed (4.3s), full 65 tests passed (3.3s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 65 tests passed (17.8s)
+- **Regression** DeliveryTests, LibraryTests, PackageTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorPackage.swift, Sources/ClipShadows/ProjectLibrary.swift, Sources/ClipShadows/ProjectPackage.swift, tests/DeliveryTests.swift, tests/PackageTests.swift
+- **Next** Confirm the earlier renderer failure informs planning even when only the implementation changes. Audit the public source and run a clean release build.

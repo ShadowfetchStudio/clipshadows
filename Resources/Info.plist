@@ -6,6 +6,44 @@
     <string>en</string>
     <key>CFBundleDisplayName</key>
     <string>ClipShadows</string>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>ClipShadows Project</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSTypeIsPackage</key>
+            <true/>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.shadowfetch.clipshadows.project</string>
+            </array>
+        </dict>
+    </array>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.shadowfetch.clipshadows.project</string>
+            <key>UTTypeDescription</key>
+            <string>ClipShadows Project</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>com.apple.package</string>
+                <string>public.content</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>clipshadows</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
     <key>CFBundleExecutable</key>
     <string>ClipShadows</string>
     <key>CFBundleIconFile</key>

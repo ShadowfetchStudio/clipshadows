@@ -103,9 +103,22 @@ struct ClipShadowsRootView: View {
         .navigationSubtitle("\(store.project.canvas.title) · \(store.project.fps.label)")
         .toolbar { editorToolbar }
         .overlay(alignment: .top) { feedback }
+        .onOpenURL { url in
+            if url.isFileURL, url.pathExtension.lowercased() == ProjectPackage.fileExtension {
+                store.openPackage(url)
+            }
+        }
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
             guard !files.isEmpty, !store.isImporting else { return false }
+            if let package = files.first(where: { $0.pathExtension.lowercased() == ProjectPackage.fileExtension }) {
+                guard files.count == 1 else {
+                    store.errorBanner = "Drop a single project package to open a copy."
+                    return false
+                }
+                store.openPackage(package)
+                return true
+            }
             let subs = files.filter { ["srt", "vtt"].contains($0.pathExtension.lowercased()) }
             if let sub = subs.first {
                 guard files.count == 1 else {
