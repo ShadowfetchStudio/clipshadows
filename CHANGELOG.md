@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0 · Build 7 — 2026-12-15
+
+- Start an empty project without initializing the playback clock or drawing unused tracks. Add a caption, import subtitles or open an existing project from the timeline strip.
+- In **Find in Timeline**, press **⌘E** to review an export of the selected result. Check timing and settings before choosing a destination. Return still seeks and ⌘R sets marks without opening export.
+- Project and timeline searches expose the active result to assistive technology while typing. Timeline markers and captions include timing. The editor uses solid backgrounds when Reduce Transparency is on.
+- The library format, deployment target and permissions are unchanged. This Apple silicon build is signed for local development. It has no Apple notarization.
+
 ## 1.5.0 · Build 6 — 2026-12-15
 
 - Find a named section, clip or caption with **⇧⌘F** and press **⌘R** to mark its range. Check the duration before choosing it. Return still goes to the frame.

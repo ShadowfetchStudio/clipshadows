@@ -14,6 +14,7 @@ struct ReleaseTests {
         #expect(heading.hasPrefix("## \(version) "))
         #expect(heading.contains("Build \(build) "))
         let readme = try String(contentsOf: root.appending(path: "README.md"), encoding: .utf8)
+        #expect(info["CFBundleExecutable"] as? String == "ClipShadows")
         #expect(readme.contains("**\(version) build \(build)**"))
         #expect(info["CFBundleIconFile"] as? String == "AppIcon")
         #expect(FileManager.default.fileExists(atPath: root.appending(path: "Resources/AppIcon.icns").path))

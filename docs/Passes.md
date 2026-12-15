@@ -559,3 +559,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** EnduranceTests, InterfaceTests, MomentTests
 - **Files** Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, tests/EnduranceTests.swift, tests/InterfaceTests.swift, tests/MomentTests.swift
 - **Next** Run repeated editing with no delay, launch the signed app and confirm keyboard routing in a real sheet.
+
+## 057 · Verify 1.6.0 build 7 metadata and delivery · 2026-12-15 · PASS
+
+- **Problem** Empty startup, spoken feedback and direct review need a single distribution check.
+- **Change** Update the changelog and first-use instructions and validate the executable name alongside app identity and icon.
+- **Evidence** All first three passes cleared their full debug suites. The signed comparison, launch results and opt-in stress evidence belong in the versioned review.
+- **Checks** planner 12 tests passed (0.2s), focused 24 tests passed (22.5s), full 153 tests passed (7.8s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 153 tests passed (54.8s)
+- **Regression** DeliveryTests, InterfaceTests, PlaybackDeliveryTests, ReleaseTests
+- **Files** Resources/Info.plist, tests/ReleaseTests.swift
+- **Next** Compare idle and contended startup, and repeat with a large returning library on a second Mac.

@@ -10,7 +10,7 @@ A native video editor for macOS 15 and later. Cut a sequence, mix voice and musi
 
 *The 1.2 editor with a four-second range selected. This content-area capture uses a frame from the sample composition in place of the hardware video layer. [Compare the compact workspace in both appearances](docs/StudioReview.md).*
 
-The source tree contains **1.5.0 build 6**. See the [excerpt workflow review](.ai-learning/1.5-ProductExcellence.md) for measurements and distribution limits.
+The source tree contains **1.6.0 build 7**. See the [startup and accessibility review](.ai-learning/1.6-ProductExcellence.md) for measurements and distribution limits.
 
 [Previous download · ClipShadows 1.3.0 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.3.0) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
 
@@ -59,7 +59,7 @@ Use **View → Workspace Size** for Compact or Standard. The timeline spans the 
 
 Press **M** for an instant marker, or **⇧M** to name the current frame. The time stays fixed while you type. Using ⇧M on an existing marker renames it. The arrow beside Marker offers the same commands.
 
-Use **⇧⌘F** from any editing page to find a marker, clip name or caption in the current timeline. Type part of a name, use ↑ and ↓, then press Return or click a result to pause on that frame. Choose **Mark Range** (⌘R) or secondary-click a result to set both export marks. Clips and captions use their own duration. A marker extends to the next marker, even one hidden by the filter, or to the end. Press **⌘E** to review the export. Escape closes the search without seeking. Your current selection stays in place. Long captions show the matching phrase in context. Indexing runs in the background while you type. Use **⌘F** for the existing sidebar search, including unused media.
+Use **⇧⌘F** from any editing page to find a marker, clip name or caption in the current timeline. Type part of a name, use ↑ and ↓, then press Return or click a result to pause on that frame. Choose **Mark Range** (⌘R) or secondary-click a result to set both export marks. Clips and captions use their own duration. A marker extends to the next marker, even one hidden by the filter, or to the end. To go straight from a result to export settings, choose **Export…** (⌘E) while the search is still open. Review the range before saving. While browsing, the search field provides the current result, position and timing to assistive technology. Escape closes the search without seeking. Your current selection stays in place. Long captions show the matching phrase in context. Indexing runs in the background while you type. Use **⌘F** for the existing sidebar search, including unused media.
 
 [Workflow assessment and verification](docs/ProductExcellence.md)
 
