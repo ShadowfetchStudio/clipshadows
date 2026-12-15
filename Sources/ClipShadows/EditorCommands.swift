@@ -70,9 +70,12 @@ struct EditorCommands: Commands {
         CommandMenu("Timeline") {
             Group {
                 Button(store.isPlaying ? "Pause" : "Play") { store.togglePlay() }.keyboardShortcut(.space, modifiers: [])
+                    .disabled(!store.canPlayPreview && !store.isPlaying)
                 Button("Play Backward") { store.shuttle(forward: false) }.keyboardShortcut("j", modifiers: [])
+                    .disabled(!store.canPlayPreview)
                 Button("Stop") { store.pause() }.keyboardShortcut("k", modifiers: [])
                 Button("Play Forward") { store.shuttle(forward: true) }.keyboardShortcut("l", modifiers: [])
+                    .disabled(!store.canPlayPreview)
                 Button("Previous Frame") { store.stepFrame(delta: -1) }.keyboardShortcut(.leftArrow, modifiers: [])
                 Button("Next Frame") { store.stepFrame(delta: 1) }.keyboardShortcut(.rightArrow, modifiers: [])
                 Button("Go to Start") { store.seek(to: 0) }.keyboardShortcut(.leftArrow, modifiers: [.command])

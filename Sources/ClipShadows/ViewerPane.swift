@@ -138,12 +138,15 @@ struct ViewerPane: View {
             HStack(spacing: 4) {
                 IconButton("Start (⌘←)", "backward.end.fill", size: 12) { store.seek(to: 0) }
                 IconButton("Play backward (J)", "backward.fill", size: 12) { store.shuttle(forward: false) }
+                    .disabled(!store.canPlayPreview)
                 IconButton("Previous frame (←)", "backward.frame.fill") { store.stepFrame(delta: -1) }
                 IconButton(store.isPlaying ? "Pause (Space)" : "Play (Space)",
                            store.isPlaying ? "pause.fill" : "play.fill", size: 21) { store.togglePlay() }
+                    .disabled(!store.canPlayPreview && !store.isPlaying)
                     .frame(width: 30)
                 IconButton("Next frame (→)", "forward.frame.fill") { store.stepFrame(delta: 1) }
                 IconButton("Play forward, faster with each press (L)", "forward.fill", size: 12) { store.shuttle(forward: true) }
+                    .disabled(!store.canPlayPreview)
                 IconButton("End (⌘→)", "forward.end.fill", size: 12) { store.seek(to: store.project.totalDuration) }
             }.buttonStyle(.plain).tint(.primary)
             Spacer(minLength: 0)

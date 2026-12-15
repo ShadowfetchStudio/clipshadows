@@ -55,6 +55,7 @@ struct StagingLedger: Sendable {
         let fm = FileManager.default
         do {
             try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+            guard Self.isDirectory(directory) else { return nil }
             let record = directory.appending(path: "\(UUID().uuidString).json")
             let entry = Entry(path: item.standardizedFileURL.path, pid: getpid(), started: Self.currentStart, created: .now)
             let encoder = JSONEncoder()
@@ -68,9 +69,9 @@ struct StagingLedger: Sendable {
 
     /// Remove the staging item if it is still there, then the registration.
     func finish(_ ticket: Ticket?) {
-        guard let ticket else { return }
-        try? FileManager.default.removeItem(at: ticket.item)
-        try? FileManager.default.removeItem(at: ticket.record)
+        guard let ticket, Self.isDirectory(directory),
+              Self.cleanup(ticket.item) != .retry else { return }
+        _ = unlink(ticket.record.path)
     }
 
     struct Sweep: Equatable {
@@ -86,42 +87,88 @@ struct StagingLedger: Sendable {
         var live = Set<String>()
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let records = (try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        for record in records where record.pathExtension == "json" {
-            guard let data = try? Data(contentsOf: record), let entry = try? decoder.decode(Entry.self, from: data) else {
-                // An unreadable record carries no path, so there is nothing safe to delete except itself.
-                try? fm.removeItem(at: record)
-                continue
+        // A linked or unreadable journal cannot establish which imports are safe to remove.
+        let records: [URL]
+        if Self.isDirectory(directory) {
+            guard let entries = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else {
+                return result
             }
-            if Self.startTime(of: entry.pid) == entry.started {
-                live.insert(entry.path)
+            records = entries
+        } else {
+            var info = stat()
+            guard lstat(directory.path, &info) != 0, errno == ENOENT else { return result }
+            records = []
+        }
+        for record in records where record.pathExtension == "json" {
+            guard UUID(uuidString: record.deletingPathExtension().lastPathComponent) != nil,
+                  (try? fm.attributesOfItem(atPath: record.path)[.type] as? FileAttributeType) == .typeRegular,
+                  let data = try? Data(contentsOf: record), let entry = try? decoder.decode(Entry.self, from: data),
+                  entry.path.hasPrefix("/"), entry.pid > 0 else { continue }
+            let item = URL(fileURLWithPath: entry.path)
+            // Protect registered items from the legacy sweep, even if removal must be retried.
+            live.insert(item.standardizedFileURL.path)
+            if let start = Self.startTime(of: entry.pid) {
+                if entry.started == 0 || start == entry.started {
+                    result.kept += 1
+                    continue
+                }
+            } else if kill(entry.pid, 0) == 0 || errno != ESRCH {
+                // A failed process query is not proof that the owner exited.
                 result.kept += 1
                 continue
             }
-            let item = URL(fileURLWithPath: entry.path)
-            if Self.isOwnedName(item.lastPathComponent), Self.exists(item) {
-                if (try? fm.removeItem(at: item)) != nil { result.removed.append(item) }
+            switch Self.cleanup(item) {
+            case .removed: result.removed.append(item)
+            case .absent: break
+            case .retry: result.kept += 1; continue
             }
-            try? fm.removeItem(at: record)
+            _ = unlink(record.path)
         }
+        guard Self.isDirectory(media) else { return result }
         let candidates = (try? fm.contentsOfDirectory(at: media, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         for item in candidates where item.lastPathComponent.hasPrefix(".import-") && Self.isOwnedName(item.lastPathComponent) {
             guard !live.contains(item.standardizedFileURL.path),
                   now.timeIntervalSince(Self.newestChange(item)) >= unregisteredAge else { continue }
-            if (try? fm.removeItem(at: item)) != nil { result.removed.append(item) }
+            if Self.cleanup(item) == .removed { result.removed.append(item) }
         }
         return result
     }
 
-    /// Never follow a link: a symbolic link named like staging is removed as a link only.
-    private static func exists(_ url: URL) -> Bool {
-        (try? url.checkResourceIsReachable()) == true
-            || (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) != nil
+    private static func isDirectory(_ url: URL) -> Bool {
+        (try? FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType) == .typeDirectory
+    }
+
+    private enum Cleanup { case absent, removed, retry }
+
+    /// Only remove the file kind generated for this name. A missing volume or failed
+    /// removal leaves its record intact, so a subsequent launch can retry cleanup.
+    private static func cleanup(_ item: URL) -> Cleanup {
+        let name = item.lastPathComponent
+        guard isOwnedName(name) else { return .absent }
+        guard isDirectory(item.deletingLastPathComponent()) else { return .retry }
+        var info = stat()
+        guard lstat(item.path, &info) == 0 else {
+            return errno == ENOENT ? .absent : .retry
+        }
+        let kind = info.st_mode & S_IFMT
+        if kind == S_IFDIR {
+            guard item.pathExtension.isEmpty,
+                  name.hasPrefix(".package-") || name.hasPrefix(".import-") else { return .retry }
+        } else {
+            guard kind == S_IFREG, !name.hasPrefix(".package-") else { return .retry }
+            return unlink(item.path) == 0 ? .removed : .retry
+        }
+        do {
+            try FileManager.default.removeItem(at: item)
+            return .removed
+        } catch {
+            return .retry
+        }
     }
 
     private static func newestChange(_ url: URL) -> Date {
-        var newest = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-        if let children = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.contentModificationDateKey],
+        var newest = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantFuture
+        if isDirectory(url), let children = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.contentModificationDateKey],
                                                          options: [.skipsPackageDescendants]) {
             for case let child as URL in children {
                 if let date = try? child.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate {

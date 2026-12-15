@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 enum MediaImporter {
     static func copy(_ source: URL, into directory: URL, replacing old: MediaAsset? = nil,
                      requiredDuration: Double = 0, ledger: StagingLedger? = nil) async throws -> MediaAsset {
+        try Task.checkCancellation()
         let access = source.startAccessingSecurityScopedResource()
         defer { if access { source.stopAccessingSecurityScopedResource() } }
         let url = source.resolvingSymlinksInPath()
@@ -103,6 +104,7 @@ extension EditorStore {
         var imported: [MediaAsset] = []
         var failures: [String] = []
         for (index, url) in urls.enumerated() {
+            guard !Task.isCancelled, project.id == projectID else { break }
             importStatus = "Importing \(index + 1) of \(urls.count)"
             do {
                 let media = try await MediaImporter.copy(url, into: mediaDir, ledger: library?.staging)
@@ -111,8 +113,10 @@ extension EditorStore {
                 failures.append("\(url.lastPathComponent) — \(error.localizedDescription)")
             }
         }
-        guard projectID == project.id else {
-            errorBanner = "The project changed during import. No clips were added."
+        guard !Task.isCancelled, projectID == project.id else {
+            if Task.isCancelled { statusBanner = "Import cancelled" }
+            else { errorBanner = "The project changed during import. No clips were added." }
+            for media in imported { discardNewCopy(media) }
             return
         }
         if !imported.isEmpty {
@@ -128,6 +132,14 @@ extension EditorStore {
             statusBanner = imported.count == 1 ? "Imported \(imported[0].name)" : "Imported \(imported.count) items"
         }
         if !failures.isEmpty { errorBanner = "Couldn’t import \(failures.joined(separator: "\n"))" }
+    }
+
+    /// Only called for new UUID-named files that never entered a project's undo history.
+    private func discardNewCopy(_ asset: MediaAsset) {
+        let url = mediaDir.appendingPathComponent(asset.relativePath)
+        if unlink(url.path) != 0 && errno != ENOENT {
+            errorBanner = "An unused copy could not be removed. Check \(url.lastPathComponent) in the media folder."
+        }
     }
 
     func presentRelinkPanel(_ asset: MediaAsset) {
@@ -146,16 +158,22 @@ extension EditorStore {
         importStatus = "Relinking \(asset.name)…"
         errorBanner = nil
         defer { isImporting = false; importStatus = "" }
+        let projectID = project.id
         let duration = project.clips.filter { $0.mediaId == asset.id }.map(\.sourceEnd).max() ?? 0
         do {
             let media = try await MediaImporter.copy(url, into: mediaDir, replacing: asset, requiredDuration: duration,
                                                     ledger: library?.staging)
-            guard let i = project.mediaPool.firstIndex(of: asset),
+            guard !Task.isCancelled, project.id == projectID, let i = project.mediaPool.firstIndex(of: asset),
                   project.clips.allSatisfy({ media.kind == .image || $0.mediaId != asset.id || $0.sourceEnd <= media.duration + 0.0001 }) else {
-                throw EditorError("The edit changed during relinking. Try again.")
+                if Task.isCancelled { statusBanner = "Relink cancelled" }
+                else { errorBanner = "The edit changed during relinking. Try again." }
+                discardNewCopy(media)
+                return
             }
             edit("Relink Media") { $0.mediaPool[i] = media }
             statusBanner = "Relinked \(asset.name)"
+        } catch is CancellationError {
+            statusBanner = "Relink cancelled"
         } catch {
             errorBanner = "Couldn’t relink \(asset.name). \(error.localizedDescription)"
         }

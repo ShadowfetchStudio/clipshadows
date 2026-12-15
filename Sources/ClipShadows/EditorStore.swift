@@ -64,8 +64,7 @@ final class EditorStore: ObservableObject {
     var exportTask: Task<Void, Never>?
     var previewGeneration = 0
     var playerObservation: NSKeyValueObservation?
-    var timeObserver: Any?
-    var playbackEnd: NSObjectProtocol?
+    var playbackObservers: PlaybackObservers?
     private var saveTask: Task<Void, Never>?
     /// Removes staging left by a crash or force quit. Runs once per launch, off the main actor.
     private(set) var launchCleanup: Task<StagingLedger.Sweep, Never>?

@@ -1,26 +1,52 @@
 import AVFoundation
 import Foundation
 
+/// Keep both registrations alive exactly as long as the editor that installed them.
+final class PlaybackObservers {
+    let player: AVPlayer
+    weak var seekingItem: AVPlayerItem?
+    var clock: Any?
+    var end: NSObjectProtocol?
+
+    init(player: AVPlayer) { self.player = player }
+
+    deinit {
+        if let clock { player.removeTimeObserver(clock) }
+        if let end { NotificationCenter.default.removeObserver(end) }
+    }
+}
+
 extension EditorStore {
+    var canPlayPreview: Bool {
+        guard hasTimeline else { return false }
+        guard previewEnabled else { return true }
+        guard let item = player.currentItem else { return false }
+        return item.status != .failed
+    }
+
     func installPlayerObserver() {
-        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
+        let observers = PlaybackObservers(player: player)
+        observers.clock = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
             MainActor.assumeIsolated {
-                guard let self, self.isPlaying, time.seconds.isFinite else { return }
+                // Replacement briefly publishes time zero before the saved position is restored.
+                guard let self, self.isPlaying, self.reverseTask == nil,
+                      self.playbackObservers?.seekingItem == nil, time.seconds.isFinite else { return }
                 self.playhead = max(0, min(time.seconds, self.project.totalDuration))
                 if self.shuttleRate < 0, time.seconds <= 0.0001 { self.pause() }
             }
         }
-        playbackEnd = NotificationCenter.default.addObserver(
+        observers.end = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main
         ) { [weak self] note in
             let item = note.object as? AVPlayerItem
             MainActor.assumeIsolated {
-                guard let self, item === self.player.currentItem else { return }
-                self.isPlaying = false
-                self.shuttleRate = 0
-                self.playhead = self.project.totalDuration
+                guard let self, let item, item === self.player.currentItem, self.isPlaying else { return }
+                let boundary = self.shuttleRate < 0 ? 0 : self.project.totalDuration
+                self.pause()
+                self.playhead = boundary
             }
         }
+        playbackObservers = observers
     }
 
     func pause() {
@@ -33,7 +59,7 @@ extension EditorStore {
 
     func togglePlay() {
         if isPlaying { pause(); return }
-        guard player.currentItem != nil || !previewEnabled else { return }
+        guard canPlayPreview else { return }
         if playhead >= project.totalDuration - project.frameDuration / 2 { seek(to: 0) }
         play(rate: 1)
     }
@@ -47,7 +73,7 @@ extension EditorStore {
 
     /// L plays forward and J backward, faster with each press. K stops.
     func shuttle(forward: Bool) {
-        guard hasTimeline else { return }
+        guard canPlayPreview else { return }
         let rate = Self.shuttle(from: shuttleRate, forward: forward)
         if rate > 0, playhead >= project.totalDuration - project.frameDuration / 2 { seek(to: 0) }
         if rate < 0, playhead <= 0 { return }
@@ -60,7 +86,7 @@ extension EditorStore {
         shuttleRate = rate
         isPlaying = true
         guard previewEnabled, let item = player.currentItem else { return }
-        if rate > 0 || item.canPlayReverse {
+        if rate > 0 || (rate == -1 ? item.canPlayReverse : item.canPlayFastReverse) {
             player.rate = Float(rate)
             return
         }
@@ -70,7 +96,8 @@ extension EditorStore {
         reverseTask = Task { [weak self] in
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(step)) } catch { return }
-                guard let self, self.isPlaying, self.shuttleRate < 0 else { return }
+                guard !Task.isCancelled, let self, self.isPlaying, self.shuttleRate < 0 else { return }
+                guard self.canPlayPreview else { self.pause(); return }
                 let next = self.project.frame(self.playhead + step * self.shuttleRate)
                 self.seek(to: next)
                 if next <= 0 { self.pause(); return }
@@ -132,11 +159,22 @@ extension EditorStore {
                 }
             }
             let resumeTime = playhead
+            // Stop the old decoder and any frame stepping while seeking the new item.
+            // Retain the requested speed so a rebuild never changes direction.
+            reverseTask?.cancel()
+            reverseTask = nil
+            playbackObservers?.seekingItem = item
+            defer {
+                if playbackObservers?.seekingItem === item { playbackObservers?.seekingItem = nil }
+            }
+            player.pause()
             player.replaceCurrentItem(with: item)
             let time = CMTime(seconds: min(resumeTime, built.composition.duration.seconds), preferredTimescale: 60_000)
             let completed = await player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
             guard generation == previewGeneration, !Task.isCancelled else { return }
-            if completed, isPlaying { player.rate = Float(shuttleRate > 0 ? shuttleRate : 1) }
+            guard isPlaying else { return }
+            guard completed, canPlayPreview else { pause(); return }
+            play(rate: shuttleRate)
         } catch {
             guard generation == previewGeneration, !Task.isCancelled else { return }
             pause()

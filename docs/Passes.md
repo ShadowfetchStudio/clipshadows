@@ -340,3 +340,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CleanupTests, ExportTests, InterfaceTests, RangeTests, ReliabilityTests
 - **Files** Resources/Info.plist
 - **Next** Move autosave off the main actor, and have a person check the new layout on screen with VoiceOver, Increase Contrast and Full Keyboard Access.
+
+## 035 · Protect media, playback and export boundaries · 2026-12-15 · FAIL
+
+- **Problem** Linked staging folders could redirect cleanup, invalid imports could leave files, a failed install lost the old copy, reverse playback changed direction and subtitle times drifted.
+- **Change** Validate ownership and stage installs, release player observers, retain shuttle direction, and share frame-snapped delivery bounds with the sheet and sidecars.
+- **Evidence** Isolated baseline reproductions failed 11 data and 9 playback assertions. A simulated final signature failure lost the previous installation. Verified recovery by inode.
+- **Checks** planner 11 tests passed (0.1s), focused 20 tests passed (14.8s), full 107 tests failed (4.6s)
+- **Regression** DataProtectionTests, PlaybackDeliveryTests, ReliabilityTests
+- **Files** Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/EditorPlayback.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/StagingLedger.swift, Sources/ClipShadows/ViewerPane.swift, Sources/ClipShadows/WorkspaceSheets.swift, scripts/install.sh, scripts/test-install.sh, tests/DataProtectionTests.swift, tests/PlaybackDeliveryTests.swift
+- **Next** Check delivery controls at minimum width and with a filtered library.

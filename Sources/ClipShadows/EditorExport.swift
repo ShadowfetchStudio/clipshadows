@@ -12,8 +12,7 @@ extension EditorStore {
     }
 
     var hasAudio: Bool {
-        let audible = Set(project.mediaPool.filter(\.hasAudio).map(\.id))
-        return project.clips.contains { !$0.muted && $0.volume > 0 && audible.contains($0.mediaId) }
+        ExportWindow(project: project, range: nil, fps: project.fps).hasAudio
     }
 
     func exportMovie(codec: ExportCodecPreset, canvas: CanvasPreset, fps: FrameRatePreset,
@@ -83,7 +82,7 @@ extension EditorStore {
         exportStatus = "Cancelling…"
     }
 
-    private func startExport(_ jobs: [ExportJob], burnCaptions: Bool, range: Range<Double>?, sidecar: URL?) {
+    func startExport(_ jobs: [ExportJob], burnCaptions: Bool, range: Range<Double>?, sidecar: URL?) {
         guard !jobs.isEmpty, !isExporting else { return }
         let snapshot = project
         let resolve = resolver(for: snapshot)
@@ -120,7 +119,9 @@ extension EditorStore {
                     }
                     finished.append(job.url)
                 }
-                let cues = snapshot.captions(in: range)
+                // Both batch destinations use the same export frame rate and share one SRT.
+                let delivery = ExportWindow(project: snapshot, range: range, fps: jobs[0].fps)
+                let cues = snapshot.captions(in: delivery.range)
                 if let sidecar, !cues.isEmpty {
                     try Task.checkCancellation()
                     let url = ExportDestination.available(sidecar)

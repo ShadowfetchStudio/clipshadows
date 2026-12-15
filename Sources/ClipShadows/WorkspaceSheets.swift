@@ -165,10 +165,7 @@ private struct ExportSheet: View {
     @State private var useRange = true
 
     private var range: Range<Double>? { useRange ? store.exportRange : nil }
-    private var duration: Double {
-        if let range { return range.upperBound - range.lowerBound }
-        return store.project.totalDuration
-    }
+    private var delivery: ExportWindow { ExportWindow(project: store.project, range: range, fps: fps) }
 
     init(project: ClipProject) {
         _canvas = State(initialValue: project.canvas)
@@ -179,7 +176,7 @@ private struct ExportSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             SheetHeader(symbol: "square.and.arrow.up", title: "Export Movie",
-                        detail: "\(store.project.name) · \(duration.durationText)")
+                        detail: "\(store.project.name) · \(delivery.duration.durationText)")
             Picker("Output", selection: $batch) {
                 Text("Single Movie").tag(false)
                 Text("Landscape + Vertical").tag(true)
@@ -209,7 +206,7 @@ private struct ExportSheet: View {
                 Picker("Frame rate", selection: $fps) {
                     ForEach(FrameRatePreset.allCases) { f in Text(f.label).tag(f) }
                 }.pickerStyle(.segmented)
-                if !store.project.captions(in: range).isEmpty {
+                if delivery.hasCaptions {
                     Toggle("Burn captions into the picture", isOn: $burn)
                     Toggle("Also save a separate SRT file", isOn: $sidecar)
                 }
@@ -219,7 +216,7 @@ private struct ExportSheet: View {
                       systemImage: "crop").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Text(store.hasAudio ? "Stereo mix · 48 kHz" : "Silent stereo track · 48 kHz").font(.callout).foregroundStyle(.secondary)
+                Text(delivery.hasAudio ? "Stereo mix · 48 kHz" : "Silent stereo track · 48 kHz").font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(batch ? "Choose Folder…" : "Export…") {

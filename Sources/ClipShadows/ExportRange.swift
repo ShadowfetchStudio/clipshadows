@@ -46,6 +46,29 @@ extension ClipProject {
     }
 }
 
+/// Use the same frame boundaries for the export sheet, movie and accompanying subtitles.
+struct ExportWindow {
+    let range: Range<Double>?
+    let duration: Double
+    let hasAudio: Bool
+    let hasCaptions: Bool
+
+    init(project: ClipProject, range marked: Range<Double>?, fps: FrameRatePreset) {
+        let end = project.totalDuration
+        range = marked.flatMap { ExportRange.snap($0, fps: fps.rawValue, duration: end) }
+        let window = range ?? 0..<end
+        duration = window.upperBound - window.lowerBound
+        let audible = Set(project.mediaPool.filter(\.hasAudio).map(\.id))
+        hasAudio = project.clips.contains { clip in
+            !clip.muted && clip.volume > 0 && audible.contains(clip.mediaId)
+                && clip.timelineStart < window.upperBound && clip.timelineEnd > window.lowerBound
+        }
+        hasCaptions = project.captions.contains {
+            $0.startTime < window.upperBound && $0.endTime > window.lowerBound
+        }
+    }
+}
+
 enum ExportRange {
     /// Snap a marked range to whole frames of the export rate so a movie never begins or ends
     /// partway through a frame. Keeps at least one frame and stays inside the timeline. A
