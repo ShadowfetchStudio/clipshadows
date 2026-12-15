@@ -240,18 +240,22 @@ private struct ExportSheet: View {
 
     var body: some View {
         let delivery = ExportWindow(project: store.project, range: range, fps: fps)
-        return VStack(alignment: .leading, spacing: 18) {
+        let bytes = delivery.estimatedBytes(codec: codec, canvas: canvas, batch: batch)
+        let space = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        let frames = delivery.frameCount == 1 ? "1 frame" : "\(delivery.frameCount.formatted()) frames"
+        return VStack(alignment: .leading, spacing: 16) {
             SheetHeader(symbol: "square.and.arrow.up", title: "Export Movie",
-                        detail: "\(store.project.name) · \(delivery.duration.durationText)")
+                        detail: store.project.name)
             Picker("Output", selection: $batch) {
                 Text("Single Movie").tag(false)
                 Text("Landscape + Vertical").tag(true)
             }.pickerStyle(.segmented).labelsHidden()
             Form {
                 if let selection = store.exportRange {
+                    let marks = ExportRange.snap(selection, fps: fps.rawValue, duration: store.project.totalDuration) ?? selection
                     Picker("Range", selection: $useRange) {
                         Text("Entire Project").tag(false)
-                        Text("\(store.clock(selection.lowerBound)) – \(store.clock(selection.upperBound))").tag(true)
+                        Text("\(TimecodeFormatter.format(marks.lowerBound, fps: fps.rawValue)) – \(TimecodeFormatter.format(marks.upperBound, fps: fps.rawValue))").tag(true)
                     }
                 }
                 if batch {
@@ -277,6 +281,14 @@ private struct ExportSheet: View {
                     Toggle("Also save a separate SRT file", isOn: $sidecar)
                 }
             }
+            HStack {
+                Text("\(delivery.duration.durationText) · \(frames)")
+                Spacer()
+                Text("Estimated space: \(space)")
+                    .help("Planning estimate for the selected movie files. Actual sizes vary with content.")
+            }
+            .font(.callout.monospacedDigit())
+            .accessibilityElement(children: .combine)
             if batch || canvas.aspectRatio != store.project.canvas.aspectRatio {
                 Label("A different aspect ratio can change the crop. The project settings stay the same.",
                       systemImage: "crop").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

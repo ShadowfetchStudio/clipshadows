@@ -178,6 +178,11 @@ struct RangeTests {
         }
         // The writer keeps source times behind an edit list, so compare against the first frame.
         #expect(stamps.count == 9)
+        let delivery = ExportWindow(project: p, range: marked, fps: .fps24)
+        #expect(delivery.frameCount == stamps.count)
+        let single = delivery.estimatedBytes(codec: .h264, canvas: .socialVertical9x16, batch: false)
+        let batch = delivery.estimatedBytes(codec: .h264, canvas: .socialVertical9x16, batch: true)
+        #expect(batch == single + delivery.estimatedBytes(codec: .hevc, canvas: .uhd4K16x9, batch: false))
         let origin = stamps.min() ?? 0
         for (i, time) in stamps.sorted().enumerated() { #expect(abs(time - origin - Double(i) / 24) < 0.001, "frame \(i)") }
         #expect(abs(try await movie.load(.duration).seconds - 9.0 / 24) < 0.001)

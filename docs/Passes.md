@@ -509,3 +509,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ExcerptTests, ExportTests, RangeTests
 - **Files** Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/HardwareExporter.swift, tests/ExcerptTests.swift, tests/ExportTests.swift, tests/RangeTests.swift
 - **Next** Show the user how much storage and how many frames they are about to deliver.
+
+## 052 · Preview section boundaries, frame count and disk budget · 2026-12-15 · PASS
+
+- **Problem** Search did not explain the endpoint of a marker and the export sheet reported project timecodes even after changing output rate.
+- **Change** Announce the unfiltered span, use output timecodes, display frames and estimated space, and share encoder bitrate targets with preflight.
+- **Evidence** Nine decoded video samples match the 24 fps summary. RangeTests checks both batch sizes. A 75-second soak completed 13 edit/save/reopen cycles on 180 clips including two exports.
+- **Checks** planner 12 tests passed (0.1s), focused 29 tests passed (30.3s), full 151 tests passed (7.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** InterfaceTests, MomentTests, RangeTests
+- **Files** Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/MomentTests.swift, tests/RangeTests.swift
+- **Next** Verify the signed build from an empty library, switch back to the project and check the public source.

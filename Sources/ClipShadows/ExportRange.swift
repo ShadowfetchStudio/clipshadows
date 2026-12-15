@@ -50,14 +50,19 @@ extension ClipProject {
 struct ExportWindow {
     let range: Range<Double>?
     let duration: Double
+    private let fps: FrameRatePreset
+    let frameCount: Int
     let hasAudio: Bool
     let hasCaptions: Bool
 
     init(project: ClipProject, range marked: Range<Double>?, fps: FrameRatePreset) {
+        self.fps = fps
         let end = project.totalDuration
         range = marked.flatMap { ExportRange.snap($0, fps: fps.rawValue, duration: end) }
         let window = range ?? 0..<end
         duration = window.upperBound - window.lowerBound
+        // A partial last frame counts once. Ignore subtraction noise at frame boundaries.
+        frameCount = max(0, Int(ceil(duration * Double(fps.rawValue) - 1e-8)))
         let audible = Set(project.mediaPool.filter(\.hasAudio).map(\.id))
         hasAudio = project.clips.contains { clip in
             !clip.muted && clip.volume > 0 && audible.contains(clip.mediaId)
@@ -66,6 +71,12 @@ struct ExportWindow {
         hasCaptions = project.captions.contains {
             $0.startTime < window.upperBound && $0.endTime > window.lowerBound
         }
+    }
+    func estimatedBytes(codec: ExportCodecPreset, canvas: CanvasPreset, batch: Bool) -> Int64 {
+        func bytes(_ format: ExportCodecPreset, _ size: CanvasPreset) -> Int64 {
+            ExportFailure.estimatedBytes(codec: format, canvas: size, fps: fps, seconds: duration)
+        }
+        return batch ? bytes(.hevc, .uhd4K16x9) + bytes(.h264, .socialVertical9x16) : bytes(codec, canvas)
     }
 }
 

@@ -15,6 +15,7 @@ struct MomentTests {
         store.makeProject(p)
         let index = MomentIndex(p)
         let keep = try #require(index.matches("Keep").first)
+        #expect(keep.spanDescription == 2.0.durationText + " to next marker")
         store.markMoment(keep)
         #expect(store.exportRange == 2..<4)
         #expect(store.playhead == 2)

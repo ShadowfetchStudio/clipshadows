@@ -125,9 +125,12 @@ struct MomentSearchSheet: View {
             }
             Divider()
             HStack {
-                Text("↑ ↓ to select").foregroundStyle(.secondary)
+                Text("↑ ↓").foregroundStyle(.secondary)
+                    .help("Use Up and Down Arrow to select a result")
                     .accessibilityLabel("Use Up and Down Arrow to select a result")
-                Spacer()
+                Text(selectedHit?.spanDescription ?? "Select a result")
+                    .font(.callout.monospacedDigit()).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 0)
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Mark Range") {
                     if let selectedHit { mark(selectedHit) }
@@ -190,7 +193,7 @@ struct MomentSearchSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(kind), \(title), \(time)")
+        .accessibilityLabel("\(kind), \(title), \(time), \(item.spanDescription)")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help("\(kind) · \(title)")
         .contextMenu {

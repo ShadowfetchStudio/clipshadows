@@ -67,6 +67,12 @@ struct ExportDestination {
 }
 
 enum HardwareExporter {
+    static func targetBitrate(canvas: CanvasPreset, fps: FrameRatePreset) -> Int {
+        let pixels = canvas.size.width * canvas.size.height
+        let is4K = pixels >= 3840 * 2000
+        return is4K ? (fps == .fps60 ? 55_000_000 : 38_000_000) : (fps == .fps60 ? 22_000_000 : 14_000_000)
+    }
+
     nonisolated static func export(
         project: ClipProject,
         resolveURL: @escaping @Sendable (UUID) -> URL?,
@@ -145,9 +151,7 @@ enum HardwareExporter {
         guard reader.canAdd(videoOutput) else { throw EditorError("Cannot configure the video reader.") }
         reader.add(videoOutput)
 
-        let pixels = canvas.size.width * canvas.size.height
-        let is4K = pixels >= 3840 * 2000
-        let targetBitrate = is4K ? (fps == .fps60 ? 55_000_000 : 38_000_000) : (fps == .fps60 ? 22_000_000 : 14_000_000)
+        let targetBitrate = Self.targetBitrate(canvas: canvas, fps: fps)
 
         var videoWriteSettings: [String: Any] = [
             AVVideoWidthKey: Int(canvas.size.width),
@@ -431,8 +435,7 @@ enum ExportFailure {
     /// published target of about 220 Mb/s for 1080p at 30 fps, scaled by pixels and frame rate.
     static func estimatedBytes(codec: ExportCodecPreset, canvas: CanvasPreset, fps: FrameRatePreset, seconds: Double) -> Int64 {
         let pixels = canvas.size.width * canvas.size.height
-        let is4K = pixels >= 3840 * 2000
-        let target = Double(is4K ? (fps == .fps60 ? 55_000_000 : 38_000_000) : (fps == .fps60 ? 22_000_000 : 14_000_000))
+        let target = Double(HardwareExporter.targetBitrate(canvas: canvas, fps: fps))
         let video: Double
         switch codec {
         case .h264: video = target

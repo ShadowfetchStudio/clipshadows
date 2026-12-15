@@ -18,7 +18,15 @@ struct MomentIndex: Sendable {
         let time: Double
         let title: String
         let searchKey: String
-        let canMark: Bool
+        let end: Double
+        let endsAtProjectEnd: Bool
+        var canMark: Bool { end > time }
+        var spanDescription: String {
+            guard canMark else { return "End of project" }
+            let length = (end - time).durationText
+            guard id.source == .marker else { return length }
+            return length + (endsAtProjectEnd ? " to end" : " to next marker")
+        }
     }
 
     private let rows: [Hit]
@@ -42,14 +50,21 @@ struct MomentIndex: Sendable {
     init(_ project: ClipProject) {
         let duration = project.totalDuration
         var hits: [Hit] = []
-        func append(_ source: Hit.Source, _ id: UUID, _ time: Double, _ text: String) {
+        func append(_ source: Hit.Source, _ id: UUID, _ time: Double, _ text: String, until end: Double) {
             guard time <= duration, !Task.isCancelled else { return }
             hits.append(Hit(id: .init(source: source, uuid: id), projectID: project.id,
-                            time: time, title: text, searchKey: Self.fold(text), canMark: time < duration))
+                            time: time, title: text, searchKey: Self.fold(text), end: end, endsAtProjectEnd: end == duration))
         }
-        for m in project.markers { append(.marker, m.id, m.time, m.name) }
-        for c in project.clips { append(.clip, c.id, c.timelineStart, c.name) }
-        for c in project.captions { append(.caption, c.id, c.startTime, c.text) }
+        // Precompute boundaries once, before filtering. Equal-time markers share an end.
+        var next = duration
+        var previous = duration
+        for m in project.markers.sorted(by: { $0.time > $1.time }) where m.time <= duration {
+            if m.time < previous { next = previous }
+            append(.marker, m.id, m.time, m.name, until: next)
+            previous = m.time
+        }
+        for c in project.clips { append(.clip, c.id, c.timelineStart, c.name, until: c.timelineEnd) }
+        for c in project.captions { append(.caption, c.id, c.startTime, c.text, until: c.endTime) }
         rows = Task.isCancelled ? [] : hits.sorted { $0.time < $1.time }
     }
 
@@ -127,7 +142,7 @@ extension EditorStore {
         case .caption:
             end = project.captions.first { $0.id == id && $0.startTime == hit.time }?.endTime
         }
-        guard hit.projectID == project.id, let end, end > hit.time, hit.time < duration,
+        guard hit.projectID == project.id, let end, end == hit.end, end > hit.time, hit.time < duration,
               let marks = ExportRange.snap(hit.time..<end, fps: project.fps.rawValue, duration: duration) else { return }
         exportRange = marks
         pause()
