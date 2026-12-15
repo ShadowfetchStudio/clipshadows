@@ -170,7 +170,8 @@ struct InspectorPane: View {
             get: { master ? store.project.masterGrade : store.selectedClip?.grade ?? .init() },
             set: { value in
                 if master {
-                    store.edit("Adjust Timeline Color", merge: "master") { $0.masterGrade = value }
+                    let key = value.sliderKeyFrom(store.project.masterGrade, group: "master")
+                    store.edit("Adjust Timeline Color", merge: key) { $0.masterGrade = value }
                 } else { store.selectedClip?.grade = value }
             })
         return VStack(spacing: 0) {

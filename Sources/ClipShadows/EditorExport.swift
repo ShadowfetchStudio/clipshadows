@@ -100,7 +100,7 @@ extension EditorStore {
                 if let sidecar, !snapshot.captions.isEmpty {
                     try Task.checkCancellation()
                     let url = ExportDestination.available(sidecar)
-                    try HardwareExporter.exportSRT(captions: snapshot.captions, to: url)
+                    try HardwareExporter.exportSubtitles(snapshot.captions, to: url)
                     finished.append(url)
                 }
                 exportProgress = 1
@@ -122,7 +122,7 @@ extension EditorStore {
         panel.allowedContentTypes = [UTType(filenameExtension: format.rawValue) ?? .plainText]
         guard panel.runModal() == .OK, let dest = panel.url, allowedOutput(dest) else { return }
         do {
-            try SubtitleFile.serialize(project.captions, as: format).write(to: dest, atomically: true, encoding: .utf8)
+            try HardwareExporter.exportSubtitles(project.captions, as: format, to: dest, replace: true)
             lastExport = [dest]
             statusBanner = "Saved \(dest.lastPathComponent)"
         } catch {

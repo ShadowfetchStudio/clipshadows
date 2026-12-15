@@ -8,16 +8,24 @@ struct ExportDestination {
     let staging: URL
     let existing: URLResourceValues?
 
+    private static func metadata(at url: URL) throws -> URLResourceValues {
+        // File URLs cache metadata between reads. Always re-query at commit time.
+        var current = url
+        current.removeAllCachedResourceValues()
+        let data = try current.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey,
+                                                         .contentModificationDateKey, .fileSizeKey, .fileResourceIdentifierKey])
+        guard data.isRegularFile == true, data.isSymbolicLink != true else {
+            throw EditorError("Choose a regular file as the export destination.")
+        }
+        return data
+    }
+
     init(url: URL, replace: Bool) throws {
         final = url
         let fm = FileManager.default
         if fm.fileExists(atPath: url.path) {
             guard replace else { throw EditorError("A file named “\(url.lastPathComponent)” already exists.") }
-            let resource = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey, .fileSizeKey, .fileResourceIdentifierKey])
-            guard resource.isRegularFile == true, resource.isSymbolicLink != true else {
-                throw EditorError("Choose a regular file as the export destination.")
-            }
-            existing = resource
+            existing = try Self.metadata(at: url)
         } else {
             existing = nil
         }
@@ -28,7 +36,7 @@ struct ExportDestination {
         try Task.checkCancellation()
         let fm = FileManager.default
         if let existing {
-            let now = try final.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey, .fileResourceIdentifierKey])
+            let now = try Self.metadata(at: final)
             guard now.fileSize == existing.fileSize, now.contentModificationDate == existing.contentModificationDate,
                   now.fileResourceIdentifier?.isEqual(existing.fileResourceIdentifier) == true else {
                 throw EditorError("The destination changed during export. Choose another file.")
@@ -252,8 +260,12 @@ enum HardwareExporter {
         onProgress(1.0, "Movie saved")
     }
 
-    nonisolated static func exportSRT(captions: [CaptionCue], to url: URL) throws {
-        let text = try SubtitleFile.serialize(captions, as: .srt)
-        try text.write(to: url, atomically: true, encoding: .utf8)
+    nonisolated static func exportSubtitles(_ captions: [CaptionCue], as format: SubtitleFile.Format = .srt,
+                                            to url: URL, replace: Bool = false) throws {
+        let destination = try ExportDestination(url: url, replace: replace)
+        defer { try? FileManager.default.removeItem(at: destination.staging) }
+        let text = try SubtitleFile.serialize(captions, as: format)
+        try Data(text.utf8).write(to: destination.staging, options: .withoutOverwriting)
+        try destination.commit()
     }
 }

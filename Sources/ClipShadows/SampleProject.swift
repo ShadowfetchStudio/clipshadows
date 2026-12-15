@@ -11,8 +11,7 @@ extension EditorStore {
             try Task.checkCancellation()
             guard self.flush() else { return }
             self.makeProject(sample)
-
-            self.statusBanner = "Sample ready. Press Space to play."
+            if self.project.id == sample.id { self.statusBanner = "Sample ready. Press Space to play." }
         }
     }
 }

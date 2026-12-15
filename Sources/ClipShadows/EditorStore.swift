@@ -127,6 +127,7 @@ final class EditorStore: ObservableObject {
     }
 
     func saveProject() {
+        if revision == nil { hasUnsavedChanges = true }
         if flush() { statusBanner = "Changes saved" }
     }
 
@@ -141,15 +142,23 @@ final class EditorStore: ObservableObject {
     }
 
     func duplicateProject() {
+        // A copy must still be possible when the original changed on disk.
+        let originalSaved = flush()
         var copy = project
         copy.id = UUID()
         copy.name += " Copy"
         copy.updatedAt = .now
         makeProject(copy)
+        if self.project.id == copy.id && !originalSaved {
+            statusBanner = "Saved a separate copy. The original file was left unchanged."
+        }
     }
 
     func makeProject(_ project: ClipProject) {
-        guard let library else { return }
+        guard let library else {
+            errorBanner = "The library is unavailable. The project could not be created."
+            return
+        }
         do {
             try activate(library.create(project))
         } catch {
@@ -185,6 +194,7 @@ final class EditorStore: ObservableObject {
         project = saved.project
         selectedClipId = project.clips.first?.id
         selectedCaptionId = nil
+        lastExport = []
         playhead = 0
         hasUnsavedChanges = false
         errorBanner = nil
@@ -215,6 +225,8 @@ final class EditorStore: ObservableObject {
                 store.project = state.project
                 store.selectedClipId = state.clip
                 store.selectedCaptionId = state.cue
+                if state.cue != nil { store.showPage(.captions) }
+                else if state.clip != nil && store.page == .captions { store.page = .edit }
                 store.playhead = state.playhead
                 store.changed(preview: true)
             }
@@ -253,8 +265,8 @@ final class EditorStore: ObservableObject {
     var selectedClip: TimelineClip? {
         get { project.clips.first { $0.id == selectedClipId } }
         set {
-            guard let clip = newValue, clip.id == selectedClipId else { return }
-            edit("Adjust Clip", merge: "clip-\(clip.id)") { $0.updateClip(clip) }
+            guard let clip = newValue, let old = selectedClip, clip.id == old.id else { return }
+            edit("Adjust Clip", merge: clip.mergeKey(from: old)) { $0.updateClip(clip) }
         }
     }
 
@@ -265,7 +277,7 @@ final class EditorStore: ObservableObject {
                   let index = project.captions.firstIndex(where: { $0.id == cue.id }) else { return }
             cue.startTime = max(0, cue.startTime)
             cue.endTime = max(cue.startTime + project.frameDuration, cue.endTime)
-            edit("Edit Caption", merge: "cue-\(cue.id)") {
+            edit("Edit Caption", merge: cue.mergeKey(from: project.captions[index])) {
                 $0.captions[index] = cue
                 $0.captions.sort { $0.startTime < $1.startTime }
             }
@@ -317,11 +329,21 @@ final class EditorStore: ObservableObject {
     }
 
     func duplicateSelectedClip() {
-        guard var copy = selectedClip else { return }
+        guard let original = selectedClip else { return }
+        var copy = original
         copy.timelineStart = project.clips.filter { $0.track == copy.track }.map(\.timelineEnd).max() ?? 0
         copy.id = UUID()
-        edit("Duplicate Clip") {
-            $0.clips.append(copy)
+        edit("Duplicate Clip") { draft in
+            draft.clips.append(copy)
+            let delta = copy.timelineStart - original.timelineStart
+            for var cue in draft.captions where cue.linkedClipID == original.id {
+                cue.id = UUID()
+                cue.linkedClipID = copy.id
+                cue.startTime += delta
+                cue.endTime += delta
+                draft.captions.append(cue)
+            }
+            draft.captions.sort { $0.startTime < $1.startTime }
             selectClip(copy.id)
         }
     }

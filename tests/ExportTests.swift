@@ -106,4 +106,22 @@ struct ExportTests {
         #expect(tracks.isEmpty)
         #expect(try await asset.load(.duration).seconds > 0.1)
     }
+
+    @Test func lateMovieAndSubtitleConflictsPreserveTheNewerFile() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let movie = fixture.root.appending(path: "cut.mp4")
+        try Data("old".utf8).write(to: movie)
+        let export = try ExportDestination(url: movie, replace: true)
+        try Data("rendered".utf8).write(to: export.staging)
+        let newer = Data("another editor wrote this".utf8)
+        try newer.write(to: movie, options: .atomic)
+        #expect(throws: EditorError.self) { try export.commit() }
+        #expect(try Data(contentsOf: movie) == newer)
+        let url = ExportDestination.available(fixture.root.appending(path: "cut.srt"))
+        try newer.write(to: url)
+        let cue = CaptionCue(id: UUID(), text: "Example", startTime: 0, endTime: 1)
+        #expect(throws: (any Error).self) { try HardwareExporter.exportSubtitles([cue], to: url) }
+        #expect(try Data(contentsOf: url) == newer)
+    }
 }

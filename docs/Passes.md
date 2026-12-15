@@ -91,3 +91,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** MotionTests, WorkspaceTests
 - **Files** Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorSmartTools.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/Models.swift, Sources/ClipShadows/MovieFrames.swift, Sources/ClipShadows/ProjectLibrary.swift, Sources/ClipShadows/SampleProject.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineEditing.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/VideoCompositor.swift, Sources/ClipShadows/ViewerPane.swift, tests/MotionTests.swift, tests/WorkspaceTests.swift
 - **Next** Protect pending edits during project duplication and test independent Undo for adjacent controls. Check still duration changes and adjacent shot ordering.
+
+## 010 · Protect unsaved edits and recheck destinations before export · 2026-12-15 · PASS
+
+- **Problem** Saving a copy during the autosave interval skipped an edit in the original. Undo combined unrelated controls. Cached URL metadata and a direct subtitle write could replace a newer file.
+- **Change** Flush the original before copying while retaining conflict recovery. Only merge changes to the same continuous control. Duplicate linked speech with its clip. Stage subtitle writes and refresh file metadata immediately before committing an approved replacement.
+- **Evidence** Reproduced nine failing assertions for project copies, linked captions and adjacent controls, plus four for a changed movie and an unexpected subtitle file. The same checks now preserve the new bytes, the distinct undo steps and both project revisions.
+- **Checks** focused 21 tests passed (3.6s), full 49 tests passed (2.0s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** ExportTests, HistoryTests
+- **Files** Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/SampleProject.swift, Sources/ClipShadows/UndoCoalescing.swift, tests/ExportTests.swift, tests/HistoryTests.swift
+- **Next** Make still duration adjustable independently of the asset and support moving shots earlier or later without disturbing other tracks.
