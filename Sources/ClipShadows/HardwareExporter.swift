@@ -148,8 +148,16 @@ enum HardwareExporter {
         guard writer.canAdd(videoInput) else { throw EditorError("Cannot configure the video writer.") }
         writer.add(videoInput)
 
-        // Audio mix output
-        let audioTracks = try await built.composition.loadTracks(withMediaType: .audio)
+        // Audio mix output. A marked range may fall entirely outside every sound, for example
+        // after the music ends. Such a movie has no audio track rather than failing validation.
+        let window = CMTimeRange(start: start, end: end)
+        var audioTracks: [AVAssetTrack] = []
+        for track in try await built.composition.loadTracks(withMediaType: .audio) {
+            let segments = try await track.load(.segments)
+            if segments.contains(where: { !$0.isEmpty && !$0.timeMapping.target.intersection(window).isEmpty }) {
+                audioTracks.append(track)
+            }
+        }
         var audioOutput: AVAssetReaderAudioMixOutput?
         var audioInput: AVAssetWriterInput?
         if !audioTracks.isEmpty {

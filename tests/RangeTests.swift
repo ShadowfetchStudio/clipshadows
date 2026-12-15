@@ -84,6 +84,38 @@ struct RangeTests {
         #expect(audio.peaks.filter { $0 > 0.05 }.count >= 45)
     }
 
+    @Test func rangeAfterTheLastSoundStillExports() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let red = try fixture.still("picture", color: .red)
+        let sound = try fixture.tone("intro", duration: 0.5)
+        var draft = ClipProject()
+        draft.mediaPool = [red, sound]
+        draft.append(red)
+        draft.append(sound)
+        draft.append(sound, on: .audioMusic)
+        draft.clips[2].timelineStart = 1.5
+        let p = draft
+        // Picture only before the music, then a stretch with no sound at all, then the music.
+        for (name, range, audible) in [("quiet", 0.6..<1.4, false), ("music", 1.2..<1.8, true)] {
+            let url = fixture.root.appending(path: name + ".mp4")
+            try await HardwareExporter.export(project: p, resolveURL: fixture.resolver(p), codec: .h264,
+                                              canvas: .square1x1, fps: .fps30, destinationURL: url,
+                                              range: range) { _, _ in }
+            let movie = AVURLAsset(url: url)
+            #expect(abs(try await movie.load(.duration).seconds - (range.upperBound - range.lowerBound)) < 0.04)
+            let frame = try await AVAssetImageGenerator(asset: movie).image(at: .zero)
+            #expect(RenderTests.pixel(CIImage(cgImage: frame.image), x: 540, y: 540)[0] > 210)
+            #expect(try await movie.loadTracks(withMediaType: .audio).isEmpty == !audible, "\(name)")
+            if audible {
+                let level = try await AudioAnalysis.scan(url, start: 0, end: 0.6, waveformOnly: true)
+                let half = level.peaks.count / 2
+                #expect(level.peaks[..<(half - 2)].allSatisfy { $0 < 0.02 })
+                #expect(level.peaks[(half + 2)...].allSatisfy { $0 > 0.05 })
+            }
+        }
+    }
+
     @Test func selectionWorksWithVideoSamplesAndRejectsAnInvalidRange() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

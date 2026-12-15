@@ -241,3 +241,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CompositionTests
 - **Files** Sources/ClipShadows/CompositionBuilder.swift, tests/CompositionTests.swift, tests/MediaFixtures.swift
 - **Next** Add a fixture whose picture starts after its sound to exercise the held head frame, and audit dissolve handles for sources with short picture tracks.
+
+## 025 · Export a marked range that contains no sound · 2026-12-15 · PASS
+
+- **Problem** Marking a range after the voice ended and before the music began failed every export with the message that the movie was missing its audio mix, although the timeline had picture there.
+- **Change** Read only audio tracks with media in the marked span. A silent excerpt becomes a picture-only movie, and an excerpt that reaches sound keeps its leading silence and the correct duration.
+- **Evidence** The new range test failed with the audio-mix error before the change. Afterwards a 0.6 to 1.4 s excerpt decodes as 0.8 s of red picture with no audio track, and a 1.2 to 1.8 s excerpt is silent for its first 0.3 s and then carries the music.
+- **Checks** planner 11 tests passed (0.1s), focused 15 tests passed (6.1s), full 74 tests passed (2.7s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 74 tests passed (27.0s)
+- **Regression** ExportTests, RangeTests
+- **Files** Sources/ClipShadows/HardwareExporter.swift, tests/RangeTests.swift
+- **Next** Decide whether paired social exports should always carry a silent stereo track for platforms that expect one.
