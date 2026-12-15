@@ -1,5 +1,9 @@
 # Session handoff
 
+## Unreleased · passes 058–062 · 2026-12-15
+
+Branch `improve/first-batch`, version unchanged at 1.6.0 build 7. X marks the clip under the playhead (`EditorStore.clipRangeTarget`, `ClipProject.clipUnderPlayhead`), Find in Timeline matches every word in any order and reopens with the last query for the project. `.github/workflows/ci.yml` runs `swift test` and `pass.py check --release` on the `xcode-27` image; it has not run on GitHub yet. Run RangeTests, MomentTests, TranscriptTests and InterfaceTests before changing marks or search. ReleaseTests skips an `## Unreleased` changelog heading; rename it when the next build is assigned. Nothing was installed, pushed or tagged.
+
 ## 1.6.0 build 7 · 2026-12-15
 
 Start with [startup, stress and accessibility results](1.6-ProductExcellence.md) and passes 054–057. Keep fresh and returning launches separate. Run PlaybackDeliveryTests, InterfaceTests and MomentTests before changing search or preview setup. Protect stale matches and the empty player lifecycle. Recheck the slow save and fitted seek tail on an idle Mac. Run a spoken VoiceOver session before claiming end-to-end screen reader validation.

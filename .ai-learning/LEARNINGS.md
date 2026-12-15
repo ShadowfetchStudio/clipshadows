@@ -28,3 +28,10 @@
 ## 1.4.0 · Passes 044–048
 
 Check the previous save even when the primary has disappeared. When measuring interactive work, report scheduling gaps separately from elapsed time. The transcript probe improved the former with a slight cost to the latter.
+
+## Unreleased · Passes 058–062
+
+- `ReleaseTests` reads the first versioned changelog heading. Describe unreleased work under `## Unreleased`, which the test skips.
+- Long chained `Set(...).sorted { ternary }` expressions in `Moments.swift` hit the type checker's time limit under Swift 6.4. Give closures explicit types.
+- A word-split matcher that called `allSatisfy(hit.searchKey.contains)` was about 40 percent slower in debug. Testing the longest word first in a plain loop returned to the previous 70–80 ms for 100 queries over 2000 rows.
+- `FilterField` already selects its text when focus is requested, so a sheet that starts with a query gets Spotlight-style replacement for free.

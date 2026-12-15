@@ -609,3 +609,12 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** InterfaceTests, MomentTests
 - **Files** Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/InterfaceTests.swift
 - **Next** Check the restored query with a person using VoiceOver and Full Keyboard Access.
+
+## 062 · Run tests and the release check in continuous integration · 2026-12-15 · PASS
+
+- **Problem** Nothing ran the suites or the warnings-as-errors release build outside a developer's Mac, so a push could break the build unnoticed.
+- **Change** Add a GitHub Actions workflow on the xcode-27 image that selects Xcode 27.1, runs swift test and then pass.py check --release with an isolated test root and no secrets.
+- **Evidence** The same commands pass locally with Xcode 27.1 and an isolated CS_TEST_ROOT. The workflow has not run on GitHub yet.
+- **Checks** planner 12 tests passed (0.1s), focused 30 tests passed (11.6s), full 156 tests passed (9.3s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 156 tests passed (76.0s)
+- **Regression** InterfaceTests, MomentTests, RangeTests, ReleaseTests
+- **Next** Push the branch when the owner agrees and confirm the hosted run, especially window-hosted and hardware export tests.

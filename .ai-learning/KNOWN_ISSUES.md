@@ -10,6 +10,10 @@ Updated for 1.6.0 on 2026-12-15. See the [precision review](../docs/PrecisionRev
 6. **Distribution.** Development signature only. Gatekeeper may block downloads. Developer ID and notarization remain outstanding.
 7. **Accessibility.** Hosted tests verify the search responder. Symbol names, clip announcements and lane contrast have automated checks. See the [1.6 accessibility audit](1.6-ProductExcellence.md) for live keyboard order and native accessibility results. Spoken feedback, system Full Keyboard Access and system preference overrides need separate validation.
 
+8. **Continuous integration is unverified.** `.github/workflows/ci.yml` targets GitHub's `xcode-27` Apple silicon image and selects Xcode 27.1 when present. It has not run on GitHub. Hosted runners are virtual machines: the window-hosting InterfaceTests, hardware HEVC and ProRes export and the optimized build time (about a minute locally) may fail or exceed the 45 minute limit there. If they do, gate those suites with an environment variable rather than deleting them.
+9. **Find in Timeline matches within one moment.** Every word must appear in the same marker name, clip name or caption. A clip name and a caption are separate results, so words split across them do not combine. Results stay in timeline order without ranking whole-phrase matches first.
+10. **X on the Captions page** does nothing, as before. It does not mark the clip linked to the selected caption.
+
 Resolved in 1.1: orphaned staging after a crash, range-end alignment, late picture start, silent stereo, export errors, missing Trim symbol and permission recovery.
 
 Resolved in 1.2: main-actor autosave, unsafe cleanup after folder replacement, reversed shuttle direction loss, frame-rate-dependent SRT drift, disappearing search and zoom reset. See passes 035–042.

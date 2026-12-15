@@ -68,3 +68,7 @@ The editor uses native nested split views so the library and inspector borrow sp
 ## 1.4.0 · Passes 044–048
 
 The Projects picker scans both save names off the main actor. A validated previous revision may supply the row title and duration. Recovery always creates an independent edit. Transcript search emphasizes only visible snippets and retains the full accessible label.
+
+## Unreleased · Passes 058–062
+
+X follows Final Cut Pro: it marks the clip under the playhead and selects it, so the inspector and highlight match the marks. Overlapping clips are resolved as Split resolves them (selected clip, then the main video track, then any clip). Unlike Split, the clip's first frame counts, so at a cut the incoming clip is marked. The selection is used only when the playhead is over no clip. Find in Timeline treats words as an AND filter within each moment and keeps timeline order, because the sheet is a navigation list, not a relevance ranking. The last query is kept per project in memory only and never saved with the project.

@@ -28,3 +28,7 @@ Not run: live Speech transcription and permission denial (requires a person to a
 ## 1.4.0 · Passes 044–048
 
 Pass 048 passed 12 planner checks and the default debug and release runs with 146 tests discovered in 31 suites. [UI, load and package checks](../docs/PrecisionReview.md) used generated media.
+
+## Unreleased · Passes 058–062
+
+New: RangeTests.markClipFollowsThePlayheadAcrossRetimedShots, MomentTests.wordsMatchInAnyOrder, InterfaceTests.momentSearchRemembersTheSelectedLastQuery. Each failed before its change (5, 7 and 5 expectations). Pass 058 failed ReleaseTests on the new Unreleased heading and pass 059 corrected the test. See [the pass log](../docs/Passes.md) for counts.

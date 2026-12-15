@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # GitHub names macOS images after their Xcode major version. xcode-27 is Apple silicon
+    # and matches the Swift 6.4 toolchain the project is developed with.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Select Xcode 27.1
+        run: |
+          if [ -d /Applications/Xcode_27.1.app ]; then
+            sudo xcode-select -s /Applications/Xcode_27.1.app
+          else
+            echo "::warning::Xcode 27.1 is not on this image. Using the default."
+          fi
+          xcodebuild -version
+          swift --version
+          # Tests create their own libraries here, never in a real one.
+          mkdir -p "$RUNNER_TEMP/clipshadows-tests"
+          echo "CS_TEST_ROOT=$RUNNER_TEMP/clipshadows-tests" >> "$GITHUB_ENV"
+
+      - name: Debug tests
+        run: swift test
+
+      - name: Planner, resources, diff and release tests with warnings as errors
+        run: python3 -B scripts/pass.py check --release
