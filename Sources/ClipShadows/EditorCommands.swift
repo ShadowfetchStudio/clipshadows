@@ -41,6 +41,14 @@ struct EditorCommands: Commands {
                 }
             }.disabled(store.project.captions.isEmpty)
         }
+        CommandGroup(after: .pasteboard) {
+            Divider()
+            Button("Find…") {
+                store.showLibrary = true
+                store.findRequest += 1
+            }
+            .keyboardShortcut("f")
+        }
         CommandGroup(after: .toolbar) {
             Button(store.showLibrary ? "Hide Library" : "Show Library") { store.showLibrary.toggle() }
                 .keyboardShortcut("1", modifiers: [.option, .command])
@@ -48,7 +56,7 @@ struct EditorCommands: Commands {
                 .keyboardShortcut("2", modifiers: [.option, .command])
             Divider()
             Menu("Workspace Size") {
-                Button("Compact") { resize(width: 920, height: 600) }
+                Button("Compact") { resize(width: 1040, height: 620) }
                 Button("Standard") { resize(width: 1340, height: 840) }
             }
             Button("Edit") { store.showPage(.edit) }.keyboardShortcut("1")
@@ -62,6 +70,9 @@ struct EditorCommands: Commands {
         CommandMenu("Timeline") {
             Group {
                 Button(store.isPlaying ? "Pause" : "Play") { store.togglePlay() }.keyboardShortcut(.space, modifiers: [])
+                Button("Play Backward") { store.shuttle(forward: false) }.keyboardShortcut("j", modifiers: [])
+                Button("Stop") { store.pause() }.keyboardShortcut("k", modifiers: [])
+                Button("Play Forward") { store.shuttle(forward: true) }.keyboardShortcut("l", modifiers: [])
                 Button("Previous Frame") { store.stepFrame(delta: -1) }.keyboardShortcut(.leftArrow, modifiers: [])
                 Button("Next Frame") { store.stepFrame(delta: 1) }.keyboardShortcut(.rightArrow, modifiers: [])
                 Button("Go to Start") { store.seek(to: 0) }.keyboardShortcut(.leftArrow, modifiers: [.command])
@@ -115,6 +126,6 @@ struct EditorCommands: Commands {
         let size = CGSize(width: min(width, bounds.width), height: min(height, bounds.height))
         let target = CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
                             width: size.width, height: size.height)
-        window.setFrame(target, display: true, animate: true)
+        window.setFrame(target, display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
 }

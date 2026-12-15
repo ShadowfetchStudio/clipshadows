@@ -60,6 +60,24 @@ extension EditorStore {
         return true
     }
 
+    /// “About 12 seconds left”, once enough of the export has run to estimate.
+    nonisolated static func remainingText(progress: Double, elapsed: TimeInterval) -> String? {
+        guard progress >= 0.05, progress < 1, elapsed >= 1 else { return nil }
+        let left = elapsed * (1 - progress) / progress
+        if left < 5 { return "Almost done" }
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = left < 60 ? [.second] : left < 3_600 ? [.minute] : [.hour, .minute]
+        formatter.maximumUnitCount = 2
+        let rounded = left < 60 ? (left / 5).rounded() * 5 : left
+        return formatter.string(from: rounded).map { "About \($0) left" }
+    }
+
+    var exportRemaining: String? {
+        guard let exportStarted else { return nil }
+        return Self.remainingText(progress: exportProgress, elapsed: Date.now.timeIntervalSince(exportStarted))
+    }
+
     func cancelExport() {
         exportTask?.cancel()
         exportStatus = "Cancelling…"
@@ -73,6 +91,7 @@ extension EditorStore {
         let id = UUID()
         exportID = id
         isExporting = true
+        exportStarted = .now
         exportProgress = 0
         exportStatus = "Preparing timeline…"
         errorBanner = nil
@@ -81,6 +100,7 @@ extension EditorStore {
             var finished: [URL] = []
             defer {
                 isExporting = false
+                exportStarted = nil
                 exportTask = nil
                 exportID = nil
                 lastExport = finished
@@ -114,6 +134,7 @@ extension EditorStore {
             } catch {
                 let prefix = finished.isEmpty ? "Export failed." : "Saved \(finished.count) file(s). The next export failed."
                 errorBanner = "\(prefix) \(error.localizedDescription)"
+                errorRecovery = .exportAgain
             }
         }
     }

@@ -4,6 +4,7 @@ struct MultiTrackTimelineView: View {
     @EnvironmentObject private var store: EditorStore
     @State private var offset = 0.0
     @State private var position = ScrollPosition(x: 0)
+    @State private var pinchBase: Double?
     private let header: CGFloat = 106
     private let laneOrder: [TrackKind] = [.videoOverlay, .videoMain, .audioVoice, .audioMusic]
 
@@ -42,6 +43,13 @@ struct MultiTrackTimelineView: View {
                     }
                     .scrollIndicators(.hidden)
                     .scrollPosition($position)
+                    .simultaneousGesture(MagnifyGesture()
+                        .onChanged { value in
+                            let base = pinchBase ?? zoom
+                            pinchBase = base
+                            store.setZoom(base * value.magnification)
+                        }
+                        .onEnded { _ in pinchBase = nil })
                     .onScrollGeometryChange(for: CGFloat.self) { max(0, $0.contentOffset.x) } action: { _, x in
                         offset = x
                     }
@@ -110,12 +118,15 @@ struct MultiTrackTimelineView: View {
     }
 
     private func playhead(height: CGFloat) -> some View {
+        // Red is kept for recording and destructive states, so the playhead uses the label color
+        // with a halo that separates it from clips in light and dark appearances.
         VStack(spacing: 0) {
-            Image(systemName: "arrowtriangle.down.fill").font(.system(size: 11))
+            Image(systemName: "arrowtriangle.down.fill").font(.caption)
             Rectangle().frame(width: 1.5)
         }.frame(width: 10, height: height)
-            .foregroundStyle(Color.red)
-            .shadow(color: .black.opacity(0.28), radius: 1)
+            .foregroundStyle(Color.primary)
+            .shadow(color: Color(nsColor: .windowBackgroundColor), radius: 0.5)
+            .shadow(color: Color(nsColor: .windowBackgroundColor), radius: 1)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -171,7 +182,7 @@ private struct TimelineRuler: View {
                     let label = step < 1 ? String(format: "%.1fs", time)
                         : String(format: "%02d:%02d", Int(time) / 60, Int(time) % 60)
                     if x >= -1 && x + 6 + Double(label.count) * 6.3 <= size.width {
-                        context.draw(Text(label).font(.system(size: 10, design: .monospaced)).foregroundColor(.secondary),
+                        context.draw(Text(label).font(.caption2.monospacedDigit()).foregroundColor(.secondary),
                                      at: CGPoint(x: x + 5, y: 4), anchor: .topLeading)
                     }
                     for n in 0..<5 {
@@ -186,7 +197,7 @@ private struct TimelineRuler: View {
             .allowsHitTesting(false)
             ForEach(store.project.markers.filter { viewport.visible($0.time, $0.time) }) { marker in
                 Button { store.seek(to: marker.time) } label: {
-                    Image(systemName: "bookmark.fill").foregroundStyle(Color.orange).font(.system(size: 14))
+                    Image(systemName: "bookmark.fill").foregroundStyle(Color.orange).font(.callout)
                         .shadow(color: .black.opacity(0.3), radius: 1)
                 }
                 .buttonStyle(.plain)
@@ -265,13 +276,13 @@ private struct ClipBlock: View {
         }
         .frame(width: width, height: height)
         .clipShape(RoundedRectangle(cornerRadius: 5))
-        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(selected ? Color.yellow : .black.opacity(0.2), lineWidth: selected ? 2.2 : 0.7))
+        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(selected ? Color.accentColor : .black.opacity(0.2), lineWidth: selected ? 2.2 : 0.7))
         .opacity(draft == nil ? 1 : 0.86)
         .offset(x: viewport.x(current.timelineStart))
         .help("\(clip.name) · \(clip.timelineDuration.durationText)\nDrag to move. Select and drag an edge to trim.")
         .contextMenu { clipMenu }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(clip.track.title), \(clip.name), \(store.clock(clip.timelineStart)), \(clip.timelineDuration.durationText)")
+        .accessibilityLabel(clip.accessibilityDescription(clock: store.clock))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { store.focus(clip, at: clip.timelineStart) }
     }
@@ -297,7 +308,8 @@ private struct ClipBlock: View {
                             Image(systemName: "speaker.slash.fill").font(.caption2)
                         }
                         if clip.endTransform != nil, width > 190 {
-                            Image(systemName: "diamond.fill").font(.system(size: 7))
+                            Image(systemName: "diamond.fill").font(.caption2).imageScale(.small)
+                                .accessibilityLabel("Animated")
                         }
                         Text(current.name).font(.caption.weight(.semibold)).lineLimit(1)
                         if width > 225 && current.speed != 1 {
@@ -344,9 +356,9 @@ private struct ClipBlock: View {
 
     private func handle(_ edge: TrimEdge) -> some View {
         Rectangle()
-            .fill(Color.yellow)
+            .fill(Color.accentColor)
             .frame(width: 9)
-            .overlay(Capsule().fill(.black.opacity(0.6)).frame(width: 1.5, height: min(15, height / 2)))
+            .overlay(Capsule().fill(.white.opacity(0.85)).frame(width: 1.5, height: min(15, height / 2)))
             .contentShape(Rectangle())
             .help(edge == .start ? "Trim start" : "Trim end")
             .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("timeline"))
@@ -470,5 +482,16 @@ private struct CaptionLane: View {
                     .accessibilityAction { store.focus(cue) }
             }
         }
+    }
+}
+
+extension TimelineClip {
+    /// What VoiceOver reads for a clip: lane, name, start, length, and any state that is otherwise shown only by color or symbol.
+    func accessibilityDescription(clock: (Double) -> String) -> String {
+        var parts = [track.title, name, clock(timelineStart), timelineDuration.durationText]
+        if speed != 1 { parts.append("\(speed.formatted(.number.precision(.fractionLength(0...2))))× speed") }
+        if muted { parts.append("muted") }
+        if endTransform != nil { parts.append("animated") }
+        return parts.joined(separator: ", ")
     }
 }

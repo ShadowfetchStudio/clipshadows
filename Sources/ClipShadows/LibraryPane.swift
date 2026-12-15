@@ -7,6 +7,7 @@ struct LibraryPane: View {
     @State private var search = ""
     @State private var replacement = ""
     @State private var showReplace = false
+    @FocusState private var searchFocused: Bool
 
     private var media: [MediaAsset] { store.project.mediaPool.filter { matches($0.name) } }
     private func matches(_ text: String) -> Bool { search.isEmpty || text.localizedCaseInsensitiveContains(search) }
@@ -30,26 +31,41 @@ struct LibraryPane: View {
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 40)
-                FilterField(prompt: store.showIndex ? "Find edits or markers" : "Search media", text: $search)
-                    .padding(.horizontal, 12).padding(.bottom, 8)
                 if store.showIndex { indexList } else { mediaList }
             case .color:
-                LooksBrowser()
+                LooksBrowser(filter: search)
             case .captions:
                 transcript
             }
         }
+        .searchable(text: $search, placement: .sidebar, prompt: searchPrompt)
+        .searchFocused($searchFocused)
+        .onChange(of: store.findRequest) { _, _ in searchFocused = true }
         .onChange(of: store.page) { _, _ in search = ""; showReplace = false }
         .onChange(of: store.showIndex) { _, _ in search = "" }
+    }
+
+    private var searchPrompt: String {
+        switch store.page {
+        case .edit: store.showIndex ? "Find edits or markers" : "Search media"
+        case .color: "Find looks"
+        case .captions: "Find caption text"
+        }
     }
 
     @ViewBuilder
     private var mediaList: some View {
         if store.project.mediaPool.isEmpty {
-            LibraryPlaceholder(symbol: "photo.on.rectangle", title: "No media yet",
-                               detail: "Imported clips and photos appear here.")
+            ContentUnavailableView {
+                Label("No Media Yet", systemImage: "photo.on.rectangle")
+            } description: {
+                Text("Drop movies, photos or audio here, or import them.")
+            } actions: {
+                Button("Import Media…") { store.presentImportMediaPanel(addToTimeline: false) }
+                    .disabled(store.isImporting)
+            }
         } else if media.isEmpty {
-            LibraryPlaceholder(symbol: "magnifyingglass", title: "No matches", detail: "Try another search.")
+            ContentUnavailableView.search(text: search)
         } else {
             List {
                 ForEach(media) { asset in
@@ -113,7 +129,9 @@ struct LibraryPane: View {
     private var transcript: some View {
         VStack(spacing: 0) {
             PaneTitle("Transcript") {
-                IconButton("Import subtitles", "square.and.arrow.down") { store.presentSubtitlePanel() }
+                IconButton("Find and replace", "arrow.triangle.2.circlepath") { showReplace.toggle() }
+                    .disabled(store.project.captions.isEmpty)
+                IconButton("Import subtitles (⇧⌘I)", "square.and.arrow.down") { store.presentSubtitlePanel() }
                 IconButton("Add caption (⌘T)", "plus") { store.insertCaption() }
             }
             if store.project.captions.isEmpty {
@@ -121,16 +139,12 @@ struct LibraryPane: View {
                                    detail: "Transcribe a clip, type a caption or import SRT or WebVTT.")
                 Button("Import Subtitles…") { store.presentSubtitlePanel() }.padding(.bottom, 14)
             } else {
-                HStack {
-                    FilterField(prompt: "Find text", text: $search)
-                    IconButton("Find and replace", "arrow.triangle.2.circlepath", size: 12) { showReplace.toggle() }
-                }
-                .padding(.horizontal, 12).padding(.bottom, 8)
                 if showReplace {
                     HStack {
-                        TextField("Replace with", text: $replacement)
+                        TextField("Replace “\(search)” with", text: $replacement)
                         Button("Replace All") { store.replaceCaptionText(search, with: replacement) }
                             .disabled(search.isEmpty)
+                            .help(search.isEmpty ? "Type the text to find in the search field first" : "Replace every match")
                     }
                     .controlSize(.small).padding(.horizontal, 12).padding(.bottom, 8)
                 }
@@ -181,14 +195,8 @@ struct LibraryPlaceholder: View {
     let detail: String
 
     var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: symbol).font(.title).symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
-            Text(title).font(.headline)
-            Text(detail).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        ContentUnavailableView(title, systemImage: symbol, description: Text(detail))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -246,7 +254,8 @@ struct MediaRow: View {
             }
         }
         .task(id: asset.relativePath) {
-            offline = store.resolveMediaURL(for: asset.id).map { !FileManager.default.isReadableFile(atPath: $0.path) } ?? true
+            guard let url = store.resolveMediaURL(for: asset.id) else { offline = true; return }
+            offline = await Task.detached(priority: .utility) { !FileManager.default.isReadableFile(atPath: url.path) }.value
         }
         .help("\(asset.name) · \(asset.detail)\nDouble-click to append or use the shortcut menu for more options.")
     }
@@ -280,15 +289,10 @@ struct Thumbnail: View {
         .task(id: "\(asset.relativePath)-\(time)-\(look?.id ?? "")") {
             image = nil
             guard asset.kind != .audio, let url = ProjectLocation.mediaURL(asset.relativePath, in: directory) else { return }
-            guard let thumbnail = try? await MediaPreviews.shared.thumbnail(for: asset, url: url, at: time),
+            // Decoding and grading run in the MediaPreviews actor, never on the main thread.
+            guard let thumbnail = try? await MediaPreviews.shared.thumbnail(for: asset, url: url, at: time, look: look),
                   !Task.isCancelled else { return }
-            if let look, look != .neutral {
-                let source = CIImage(cgImage: thumbnail)
-                let graded = ColorPipeline.applyGrade(to: source, grade: look.grade, canvasSize: source.extent.size)
-                image = ColorPipeline.sharedCIContext.createCGImage(graded, from: source.extent)
-            } else {
-                image = thumbnail
-            }
+            image = thumbnail
         }
         .accessibilityHidden(true)
     }
@@ -296,6 +300,7 @@ struct Thumbnail: View {
 
 struct LooksBrowser: View {
     @EnvironmentObject private var store: EditorStore
+    var filter = ""
     private var media: MediaAsset? {
         if let id = store.selectedClip?.mediaId, let asset = store.media(for: id), asset.kind != .audio { return asset }
         return store.project.mediaPool.first { $0.kind != .audio }
@@ -306,7 +311,7 @@ struct LooksBrowser: View {
             PaneTitle("Looks")
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 10)], spacing: 14) {
-                    ForEach(ColorLookPreset.allCases) { look in
+                    ForEach(ColorLookPreset.allCases.filter { filter.isEmpty || $0.title.localizedCaseInsensitiveContains(filter) }) { look in
                         Button {
                             if store.gradeMaster { store.edit("Apply Look") { $0.masterGrade = look.grade } }
                             else { store.selectedClip?.grade = look.grade }

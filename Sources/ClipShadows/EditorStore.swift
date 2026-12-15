@@ -19,12 +19,17 @@ final class EditorStore: ObservableObject {
     @Published var selectedCaptionId: UUID?
     @Published var playhead = 0.0
     @Published var isPlaying = false
+    /// Current J/K/L speed: negative plays backward, 0 is stopped.
+    @Published var shuttleRate = 0.0
+    var reverseTask: Task<Void, Never>?
     @Published var timelineZoom = 48.0
     @Published var snapping = true
     @Published var page = StudioPage.edit
     @Published var showLibrary = true
     @Published var showInspector = true
     @Published var showIndex = false
+    /// Incremented by Find (⌘F) to focus the sidebar search field.
+    @Published var findRequest = 0
     @Published var gradeMaster = false
     @Published var sheet: EditorSheet?
     @Published var addOnImport = true
@@ -42,9 +47,14 @@ final class EditorStore: ObservableObject {
     @Published var lastExport: [URL] = []
     var exportID: UUID?
     @Published var exportProgress = 0.0
+    var exportStarted: Date?
     @Published var exportStatus = ""
     @Published var statusBanner: String?
-    @Published var errorBanner: String?
+    /// Setting a new message clears any recovery action. Set `errorRecovery` after the message.
+    @Published var errorBanner: String? {
+        didSet { if errorRecovery != nil { errorRecovery = nil } }
+    }
+    @Published var errorRecovery: ErrorRecovery?
 
     let player = AVPlayer()
     let library: ProjectLibrary?
@@ -86,6 +96,7 @@ final class EditorStore: ObservableObject {
             }
         } catch {
             errorBanner = "The last project couldn’t be opened. Its file is intact. Open Projects to recover a previous save."
+            errorRecovery = .openProjects
         }
         refreshMediaIndex()
         if previewEnabled {
@@ -442,5 +453,28 @@ extension ClipProject {
         }
         clips.append(clip)
         return clip
+    }
+}
+
+/// The next step offered beside a problem.
+enum ErrorRecovery: Equatable {
+    case exportAgain
+    case openProjects
+
+    var title: String {
+        switch self {
+        case .exportAgain: "Export Again…"
+        case .openProjects: "Open Projects…"
+        }
+    }
+}
+
+extension EditorStore {
+    func recover(_ recovery: ErrorRecovery) {
+        errorBanner = nil
+        switch recovery {
+        case .exportAgain: if hasTimeline { sheet = .export }
+        case .openProjects: sheet = .projects
+        }
     }
 }

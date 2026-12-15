@@ -4,7 +4,18 @@ struct TimelineTools: View {
     @EnvironmentObject private var store: EditorStore
 
     var body: some View {
-        HStack(spacing: 9) {
+        // Narrow windows keep every tool but show symbols only and drop the zoom slider.
+        ViewThatFits(in: .horizontal) {
+            tools(compact: false)
+            tools(compact: true).labelStyle(.iconOnly)
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 14)
+        .frame(height: 38)
+    }
+
+    private func tools(compact: Bool) -> some View {
+        HStack(spacing: compact ? 6 : 9) {
             Button { store.splitSelectedOrPlayhead() } label: { Label("Split", systemImage: "scissors") }
                 .disabled(!store.canSplit).help("Split at playhead (⌘B)")
             Menu {
@@ -12,7 +23,7 @@ struct TimelineTools: View {
                 Button("Trim End to Playhead") { store.trimToPlayhead(.end) }.disabled(!store.canSplit)
                 Divider()
                 Button("Close Track Gaps") { store.closeGaps() }.disabled(!store.canCloseGaps)
-            } label: { Label("Trim", systemImage: "trim") }.fixedSize()
+            } label: { Label("Trim", systemImage: "arrow.left.and.line.vertical.and.arrow.right") }.fixedSize()
             IconButton("Duplicate clip (⌘D)", "plus.square.on.square") { store.duplicateSelectedClip() }
                 .disabled(store.selectedClip == nil)
             IconButton("Delete selection (Delete)", "trash") { store.deleteSelectedClip(ripple: false) }
@@ -40,17 +51,16 @@ struct TimelineTools: View {
             Divider().frame(height: 16)
             HStack(spacing: 3) {
                 IconButton("Zoom out (⌘−)", "minus.magnifyingglass", size: 12) { store.setZoom(store.timelineZoom / 1.5) }
-                Slider(value: Binding(get: { log2(max(store.timelineZoom, 0.0001)) },
-                                      set: { store.setZoom(pow(2, $0)) }),
-                       in: log2(min(1, store.fitZoom, store.timelineZoom))...log2(500))
-                    .frame(width: 90).accessibilityLabel("Timeline zoom")
+                if !compact {
+                    Slider(value: Binding(get: { log2(max(store.timelineZoom, 0.0001)) },
+                                          set: { store.setZoom(pow(2, $0)) }),
+                           in: log2(min(1, store.fitZoom, store.timelineZoom))...log2(500))
+                        .frame(width: 90).accessibilityLabel("Timeline zoom")
+                }
                 IconButton("Zoom in (⌘+)", "plus.magnifyingglass", size: 12) { store.setZoom(store.timelineZoom * 1.5) }
                 IconButton("Zoom to fit (⇧Z)", "arrow.left.and.right.square", size: 14) { store.setZoom(store.fitZoom) }
             }
         }
-        .controlSize(.small)
-        .padding(.horizontal, 14)
-        .frame(height: 38)
     }
 }
 
@@ -61,9 +71,15 @@ struct TimelineStatus: View {
         HStack(spacing: 8) {
             if store.isExporting {
                 ProgressView(value: store.exportProgress).frame(width: 125)
+                    .accessibilityLabel("Export progress")
                 Text(store.exportStatus)
                 Text(store.exportProgress.formatted(.percent.precision(.fractionLength(0)))).monospacedDigit()
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    if let remaining = store.exportRemaining { Text(remaining).monospacedDigit() }
+                }
                 Button("Cancel") { store.cancelExport() }.controlSize(.mini)
+                    .keyboardShortcut(".", modifiers: [.command])
+                    .help("Cancel the export (⌘.). No partial file is kept.")
             } else if store.isProcessingTool || store.isImporting {
                 ProgressView().controlSize(.mini)
                 Text(store.isImporting ? store.importStatus : store.toolStatus)

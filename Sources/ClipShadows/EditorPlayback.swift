@@ -7,6 +7,7 @@ extension EditorStore {
             MainActor.assumeIsolated {
                 guard let self, self.isPlaying, time.seconds.isFinite else { return }
                 self.playhead = max(0, min(time.seconds, self.project.totalDuration))
+                if self.shuttleRate < 0, time.seconds <= 0.0001 { self.pause() }
             }
         }
         playbackEnd = NotificationCenter.default.addObserver(
@@ -16,22 +17,65 @@ extension EditorStore {
             MainActor.assumeIsolated {
                 guard let self, item === self.player.currentItem else { return }
                 self.isPlaying = false
+                self.shuttleRate = 0
                 self.playhead = self.project.totalDuration
             }
         }
     }
 
     func pause() {
+        reverseTask?.cancel()
+        reverseTask = nil
         player.pause()
         isPlaying = false
+        shuttleRate = 0
     }
 
     func togglePlay() {
         if isPlaying { pause(); return }
-        guard player.currentItem != nil else { return }
+        guard player.currentItem != nil || !previewEnabled else { return }
         if playhead >= project.totalDuration - project.frameDuration / 2 { seek(to: 0) }
-        player.play()
+        play(rate: 1)
+    }
+
+    /// The next J/K/L speed. Each press in the same direction doubles the speed up to 8×,
+    /// and a press in the other direction starts again at 1×.
+    nonisolated static func shuttle(from rate: Double, forward: Bool) -> Double {
+        if forward { return rate > 0 ? min(rate * 2, 8) : 1 }
+        return rate < 0 ? max(rate * 2, -8) : -1
+    }
+
+    /// L plays forward and J backward, faster with each press. K stops.
+    func shuttle(forward: Bool) {
+        guard hasTimeline else { return }
+        let rate = Self.shuttle(from: shuttleRate, forward: forward)
+        if rate > 0, playhead >= project.totalDuration - project.frameDuration / 2 { seek(to: 0) }
+        if rate < 0, playhead <= 0 { return }
+        play(rate: rate)
+    }
+
+    private func play(rate: Double) {
+        reverseTask?.cancel()
+        reverseTask = nil
+        shuttleRate = rate
         isPlaying = true
+        guard previewEnabled, let item = player.currentItem else { return }
+        if rate > 0 || item.canPlayReverse {
+            player.rate = Float(rate)
+            return
+        }
+        // Without reverse decoding, step backward through whole frames at the requested speed.
+        player.pause()
+        let step = project.frameDuration
+        reverseTask = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(step)) } catch { return }
+                guard let self, self.isPlaying, self.shuttleRate < 0 else { return }
+                let next = self.project.frame(self.playhead + step * self.shuttleRate)
+                self.seek(to: next)
+                if next <= 0 { self.pause(); return }
+            }
+        }
     }
 
     func seek(to seconds: Double) {
@@ -92,7 +136,7 @@ extension EditorStore {
             let time = CMTime(seconds: min(resumeTime, built.composition.duration.seconds), preferredTimescale: 60_000)
             let completed = await player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
             guard generation == previewGeneration, !Task.isCancelled else { return }
-            if completed, isPlaying { player.play() }
+            if completed, isPlaying { player.rate = Float(shuttleRate > 0 ? shuttleRate : 1) }
         } catch {
             guard generation == previewGeneration, !Task.isCancelled else { return }
             pause()

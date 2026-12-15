@@ -301,7 +301,7 @@ struct InspectorSection<Content: View>: View {
             HStack {
                 Button { expanded.toggle() } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
                             .rotationEffect(.degrees(expanded ? 90 : 0))
                         Label(title, systemImage: symbol).font(.callout.weight(.semibold))
                     }.contentShape(Rectangle())

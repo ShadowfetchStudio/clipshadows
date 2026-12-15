@@ -68,41 +68,45 @@ struct ClipShadowsRootView: View {
     @AppStorage("editorAppearance") private var appearance = EditorAppearance.system
     @State private var isDropTargeted = false
     @FocusState private var timelineFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @SceneStorage("showLibrary") private var savedLibrary = true
+    @SceneStorage("showInspector") private var savedInspector = true
+
+    private var libraryVisibility: Binding<NavigationSplitViewVisibility> {
+        Binding(get: { store.showLibrary ? .all : .detailOnly },
+                set: { store.showLibrary = $0 != .detailOnly })
+    }
 
     var body: some View {
-        VSplitView {
-            HSplitView {
-                if store.showLibrary {
-                    LibraryPane()
-                        .frame(minWidth: 208, idealWidth: 258, maxWidth: 410, maxHeight: .infinity)
-                        .background(.regularMaterial)
-                }
+        NavigationSplitView(columnVisibility: libraryVisibility) {
+            LibraryPane()
+                .navigationSplitViewColumnWidth(min: 208, ideal: 258, max: 410)
+        } detail: {
+            VSplitView {
                 ViewerPane()
-                    .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(minWidth: 320, maxWidth: .infinity, minHeight: 230, idealHeight: 520, maxHeight: .infinity)
                     .layoutPriority(1)
-                if store.showInspector {
-                    InspectorPane()
-                        .frame(minWidth: 266, idealWidth: 302, maxWidth: 420, maxHeight: .infinity)
-                        .background(Color(nsColor: .windowBackgroundColor))
-                }
+                MultiTrackTimelineView()
+                    .frame(minHeight: 260, idealHeight: 312, maxHeight: 520)
+                    .focusable()
+                    .focusEffectDisabled()
+                    .focused($timelineFocused)
+                    .simultaneousGesture(TapGesture().onEnded { timelineFocused = true })
             }
-            .frame(minHeight: 310, idealHeight: 520, maxHeight: .infinity)
-            .layoutPriority(1)
-
-            MultiTrackTimelineView()
-                .frame(minHeight: 274, idealHeight: 312, maxHeight: 520)
-                .focusable()
-                .focusEffectDisabled()
-                .focused($timelineFocused)
-                .simultaneousGesture(TapGesture().onEnded { timelineFocused = true })
         }
-        .frame(minWidth: 920, minHeight: 600)
+        .inspector(isPresented: $store.showInspector) {
+            InspectorPane()
+                .inspectorColumnWidth(min: 266, ideal: 302, max: 420)
+        }
+        .frame(minWidth: 1040, minHeight: 620)
         .preferredColorScheme(appearance.scheme)
         .defaultFocus($timelineFocused, true)
         .navigationTitle(store.project.name)
         .navigationSubtitle("\(store.project.canvas.title) · \(store.project.fps.label)")
         .toolbar { editorToolbar }
         .overlay(alignment: .top) { feedback }
+        .animation(reduceMotion ? nil : .snappy, value: store.errorBanner)
         .onOpenURL { url in
             if url.isFileURL, url.pathExtension.lowercased() == ProjectPackage.fileExtension {
                 store.openPackage(url)
@@ -134,14 +138,21 @@ struct ClipShadowsRootView: View {
         } isTargeted: { isDropTargeted = $0 }
         .overlay {
             if isDropTargeted {
-                RoundedRectangle(cornerRadius: 14)
+                RoundedRectangle(cornerRadius: 12)
                     .fill(.tint.opacity(0.10))
                     .stroke(.tint, style: StrokeStyle(lineWidth: 3, dash: [8, 5]))
-                    .padding(10)
+                    .padding(8)
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
-        .onAppear { store.attachUndoManager(undoManager) }
+        .onAppear {
+            store.attachUndoManager(undoManager)
+            store.showLibrary = savedLibrary
+            store.showInspector = savedInspector
+        }
+        .onChange(of: store.showLibrary) { _, value in savedLibrary = value }
+        .onChange(of: store.showInspector) { _, value in savedInspector = value }
         .task {
             await Task.yield()
             timelineFocused = true
@@ -174,9 +185,7 @@ struct ClipShadowsRootView: View {
 
     @ToolbarContentBuilder
     private var editorToolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .navigation) {
-            Button { store.showLibrary.toggle() } label: { Label("Library", systemImage: "sidebar.left") }
-                .help("Show or hide the library (⌥⌘1)")
+        ToolbarItem(placement: .navigation) {
             Button { store.sheet = .projects } label: { Label("Projects", systemImage: "folder") }
                 .disabled(store.busy).help("Open a project (⌘O)")
         }
@@ -186,9 +195,8 @@ struct ClipShadowsRootView: View {
                     Text(tab.rawValue).tag(tab)
                 }
             }
-            .labelsHidden()
             .pickerStyle(.segmented)
-            .frame(width: 282)
+            .help("Edit, Color or Captions (⌘1, ⌘2, ⌘3)")
         }
         ToolbarItemGroup(placement: .primaryAction) {
             Button { store.presentImportMediaPanel(addToTimeline: store.addOnImport) } label: {
@@ -196,31 +204,47 @@ struct ClipShadowsRootView: View {
             }
             .help("Import media (⌘I)")
             .disabled(store.isImporting)
+            Button { store.sheet = .export } label: {
+                Label("Export", systemImage: "square.and.arrow.up")
+            }
+            .help("Export movie (⌘E)")
+            .disabled(!store.hasTimeline || store.isExporting)
             Button { store.showInspector.toggle() } label: {
                 Label("Inspector", systemImage: "sidebar.right")
             }
             .help("Show or hide the inspector (⌥⌘2)")
-            Button { store.sheet = .export } label: {
-                Label("Export", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon)
-            }
-            .help("Export movie (⌘E)")
-            .disabled(!store.hasTimeline || store.isExporting)
         }
     }
 
     @ViewBuilder
     private var feedback: some View {
         if let message = store.errorBanner {
-            HStack(spacing: 10) {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .symbolRenderingMode(.multicolor)
+                    .accessibilityHidden(true)
                 Text(message).textSelection(.enabled).lineLimit(5)
-                IconButton("Dismiss", "xmark", size: 11) { store.errorBanner = nil }
+                    .fixedSize(horizontal: false, vertical: true)
+                if let recovery = store.errorRecovery {
+                    Button(recovery.title) { store.recover(recovery) }
+                        .controlSize(.small)
+                }
+                Button { store.errorBanner = nil } label: {
+                    Image(systemName: "xmark").imageScale(.small)
+                }
+                .buttonStyle(.borderless)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityLabel("Dismiss")
+                .help("Dismiss")
             }
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .frame(maxWidth: 500)
-            .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 13))
-            .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
-            .padding(.top, 12)
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .frame(maxWidth: 520)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator))
+            .padding(.top, 8)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Problem")
+            .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
         }
     }
 }
@@ -246,29 +270,61 @@ struct EditorSettings: View {
     @AppStorage("snapEdits") private var snap = true
     @AppStorage("previewWidth") private var preview = 1280
     @EnvironmentObject private var store: EditorStore
+
     var body: some View {
-        Form {
-            Section("Editing") {
-                Picker("Appearance", selection: $appearance) {
-                    ForEach(EditorAppearance.allCases) { theme in Text(theme.rawValue).tag(theme) }
-                }.pickerStyle(.segmented)
-                Toggle("Add imports to the timeline", isOn: $append)
-                Toggle("Snap edits to clips, markers and the playhead", isOn: $snap)
-                Picker("Preview quality", selection: $preview) {
-                    Text("Performance · 720p").tag(1280)
-                    Text("Detail · 1080p").tag(1920)
+        TabView {
+            Tab("General", systemImage: "gearshape") {
+                Form {
+                    Section {
+                        Picker("Appearance", selection: $appearance) {
+                            ForEach(EditorAppearance.allCases) { theme in Text(theme.rawValue).tag(theme) }
+                        }
+                    } footer: {
+                        Text("System follows the appearance chosen in System Settings.")
+                    }
+                    Section {
+                        Picker("Preview quality", selection: $preview) {
+                            Text("Performance (720p)").tag(1280)
+                            Text("Detail (1080p)").tag(1920)
+                        }
+                    } footer: {
+                        Text("Affects the viewer only. Exported movies always use the full export size.")
+                    }
                 }
+                .formStyle(.grouped)
             }
-            Section("Library") {
-                Text("Projects and imported media stay on this Mac. Preview quality has no effect on exported movies.")
-                    .foregroundStyle(.secondary)
-                Button("Show Library in Finder") {
-                    if let folder = store.library?.directory { NSWorkspace.shared.open(folder) }
+            Tab("Editing", systemImage: "timeline.selection") {
+                Form {
+                    Section {
+                        Toggle("Add imported media to the timeline", isOn: $append)
+                        Toggle("Snap edits to clips, markers and the playhead", isOn: $snap)
+                    } footer: {
+                        Text("Press N in the timeline to turn snapping on or off while you work.")
+                    }
                 }
+                .formStyle(.grouped)
+            }
+            Tab("Library", systemImage: "books.vertical") {
+                Form {
+                    Section {
+                        LabeledContent("Location") {
+                            Text(store.library?.directory.path(percentEncoded: false) ?? "Unavailable")
+                                .textSelection(.enabled)
+                                .truncationMode(.middle)
+                                .lineLimit(2)
+                        }
+                        Button("Show Library in Finder") {
+                            if let folder = store.library?.directory { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
+                        }
+                        .disabled(store.library == nil)
+                    } footer: {
+                        Text("Projects and imported media stay on this Mac. Back up this folder to keep your edits. Unfinished work files left by a crash are removed the next time ClipShadows opens.")
+                    }
+                }
+                .formStyle(.grouped)
             }
         }
-        .formStyle(.grouped)
-        .frame(width: 460, height: 340)
+        .frame(width: 520, height: 330)
         .preferredColorScheme(appearance.scheme)
     }
 }

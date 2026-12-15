@@ -21,7 +21,7 @@ struct SheetHeader: View {
     var detail: String?
     var body: some View {
         HStack(spacing: 13) {
-            Image(systemName: symbol).font(.system(size: 26, weight: .medium)).foregroundStyle(.tint)
+            Image(systemName: symbol).font(.title.weight(.medium)).foregroundStyle(.tint).accessibilityHidden(true)
                 .frame(width: 34)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.title2.weight(.semibold))
@@ -134,9 +134,11 @@ private struct ProjectBrowser: View {
             }
         }
         .padding(22).frame(width: 540)
-        .onAppear {
+        .task {
             store.flush()
-            entries = store.projects
+            // Reading every project file happens off the main thread.
+            guard let library = store.library else { return }
+            entries = await Task.detached(priority: .userInitiated) { library.list() }.value
             selection = store.revision?.url ?? entries.first?.url
         }
         .onChange(of: search) { _, query in
@@ -314,12 +316,14 @@ struct SilenceReviewSheet: View {
 private struct ShortcutSheet: View {
     @Environment(\.dismiss) private var dismiss
     let rows = [
-        ("Import media", "⌘I"), ("Play or pause", "Space"), ("Step one frame", "←  →"),
+        ("Import media", "⌘I"), ("Play or pause", "Space"), ("Play backward, stop, forward", "J  K  L"),
+        ("Step one frame", "←  →"),
         ("Split at playhead", "⌘B"), ("Trim start or end", "⌥[  ⌥]"), ("Duplicate clip", "⌘D"),
         ("Move clip earlier or later", "⌥⌘←  ⌥⌘→"),
         ("Mark in or out", "I  O"), ("Clear export range", "⌥X"),
         ("Delete and close the gap", "⌘Delete"), ("Add marker", "M"), ("Jump to marker", "⌥←  ⌥→"),
-        ("Toggle snapping", "N"), ("Zoom to fit", "⇧Z"), ("Add caption", "⌘T"),
+        ("Toggle snapping", "N"), ("Zoom in or out", "⌘+  ⌘−  or pinch"), ("Zoom to fit", "⇧Z"),
+        ("Find in the sidebar", "⌘F"), ("Add caption", "⌘T"),
         ("Edit, color or captions", "⌘1  ⌘2  ⌘3"), ("Library or inspector", "⌥⌘1  ⌥⌘2"),
         ("Undo or redo", "⌘Z  ⇧⌘Z"), ("Export", "⌘E")
     ]

@@ -1,3 +1,4 @@
+import CoreImage
 import AVFoundation
 import Foundation
 import ImageIO
@@ -109,6 +110,20 @@ actor MediaPreviews {
 
     init() {
         images.totalCostLimit = 32 * 1024 * 1024
+    }
+
+    func thumbnail(for media: MediaAsset, url: URL, at time: Double = 0, look: ColorLookPreset?) async throws -> CGImage {
+        guard let look, look != .neutral else { return try await thumbnail(for: media, url: url, at: time) }
+        let key = "\(url.absoluteString)-\(Int(time * 10))-\(look.rawValue)" as NSString
+        if let cached = images.object(forKey: key) { return cached }
+        let plain = try await thumbnail(for: media, url: url, at: time)
+        let source = CIImage(cgImage: plain)
+        let graded = ColorPipeline.applyGrade(to: source, grade: look.grade, canvasSize: source.extent.size)
+        guard let image = ColorPipeline.sharedCIContext.createCGImage(graded, from: source.extent) else {
+            throw EditorError("Cannot grade the thumbnail.")
+        }
+        images.setObject(image, forKey: key, cost: image.bytesPerRow * image.height)
+        return image
     }
 
     func thumbnail(for media: MediaAsset, url: URL, at time: Double = 0) async throws -> CGImage {

@@ -212,13 +212,26 @@ struct IconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: size, weight: .medium))
+                .font(Self.style(for: size).weight(.medium))
                 .frame(minWidth: 24, minHeight: 24)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(title)
         .help(title)
+    }
+}
+
+extension IconButton {
+    /// Symbol sizes follow text styles so they scale with the system text size.
+    static func style(for size: CGFloat) -> Font {
+        switch size {
+        case ..<12: .caption
+        case ..<13: .callout
+        case ..<15: .body
+        case ..<18: .title3
+        default: .title2
+        }
     }
 }
 

@@ -13,7 +13,7 @@ struct ProjectLibrary: Sendable {
         fileprivate let bytes: Data
     }
 
-    struct Entry: Identifiable {
+    struct Entry: Identifiable, Sendable {
         let url: URL
         let name: String
         let date: Date

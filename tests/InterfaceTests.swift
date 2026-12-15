@@ -1,0 +1,206 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import ClipShadows
+
+/// Editing controls, feedback and accessibility of the main window.
+@Suite(.serialized)
+struct InterfaceTests {
+    @Test func shuttleSpeedsDoubleAndReverse() {
+        var rate = 0.0
+        var forward: [Double] = []
+        for _ in 0..<5 { rate = EditorStore.shuttle(from: rate, forward: true); forward.append(rate) }
+        #expect(forward == [1, 2, 4, 8, 8])
+        #expect(EditorStore.shuttle(from: 4, forward: false) == -1)
+        #expect(EditorStore.shuttle(from: -1, forward: false) == -2)
+        #expect(EditorStore.shuttle(from: -8, forward: false) == -8)
+        #expect(EditorStore.shuttle(from: -2, forward: true) == 1)
+    }
+
+    @Test @MainActor func jklDriveTheStoreAndKStops() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.edit("Setup") { $0 = Fixture.project() }
+        editor.seek(to: 0)
+        editor.shuttle(forward: false)
+        #expect(!editor.isPlaying && editor.shuttleRate == 0, "nothing plays backward from the start")
+        editor.seek(to: 4)
+        editor.shuttle(forward: true)
+        editor.shuttle(forward: true)
+        #expect(editor.isPlaying && editor.shuttleRate == 2)
+        editor.shuttle(forward: false)
+        #expect(editor.shuttleRate == -1)
+        editor.pause()
+        #expect(!editor.isPlaying && editor.shuttleRate == 0)
+        editor.togglePlay()
+        #expect(editor.isPlaying && editor.shuttleRate == 1)
+        editor.stepFrame(delta: 1)
+        #expect(!editor.isPlaying && abs(editor.playhead - (4 + 1.0 / 30)) < 1e-9)
+    }
+
+    @Test func exportTimeRemainingIsPlain() {
+        #expect(EditorStore.remainingText(progress: 0.02, elapsed: 10) == nil)
+        #expect(EditorStore.remainingText(progress: 0.5, elapsed: 0.5) == nil)
+        #expect(EditorStore.remainingText(progress: 0.9, elapsed: 9) == "Almost done")
+        let seconds = EditorStore.remainingText(progress: 0.5, elapsed: 21)
+        #expect(seconds?.hasPrefix("About 20 sec") == true, "\(seconds ?? "nil")")
+        let minutes = EditorStore.remainingText(progress: 0.25, elapsed: 100)
+        #expect(minutes?.hasPrefix("About 5 min") == true, "\(minutes ?? "nil")")
+    }
+
+    @Test @MainActor func problemsOfferTheNextStepOnlyWhileTheyApply() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.edit("Setup") { $0 = Fixture.project() }
+        editor.errorBanner = "Export failed."
+        editor.errorRecovery = .exportAgain
+        editor.errorBanner = "Another problem."
+        #expect(editor.errorRecovery == nil)
+        editor.errorBanner = "Export failed."
+        editor.errorRecovery = .exportAgain
+        editor.recover(.exportAgain)
+        #expect(editor.errorBanner == nil && editor.sheet == .export)
+    }
+
+    // MARK: Accessibility and rendering
+
+    @MainActor private func host<V: View>(_ view: V, size: CGSize, dark: Bool = false) -> (NSWindow, NSView) {
+        let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: 40, y: 40), size: size),
+                              styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        let hosting = NSHostingView(rootView: view)
+        window.contentView = hosting
+        window.orderFrontRegardless()
+        hosting.layoutSubtreeIfNeeded()
+        return (window, hosting)
+    }
+
+    @MainActor private func labels(in element: Any, depth: Int = 0) -> [String] {
+        guard depth < 40, let object = element as? NSObject else { return [] }
+        var found: [String] = []
+        for key in ["accessibilityLabel", "accessibilityTitle"] where object.responds(to: NSSelectorFromString(key)) {
+            if let text = object.value(forKey: key) as? String, !text.isEmpty { found.append(text) }
+        }
+        if object.responds(to: NSSelectorFromString("accessibilityChildren")) {
+            for child in (object.value(forKey: "accessibilityChildren") as? [Any]) ?? [] {
+                found += labels(in: child, depth: depth + 1)
+            }
+        }
+        return found
+    }
+
+    /// Spin the main run loop so SwiftUI and AppKit finish layout, as the app's event loop would.
+    @MainActor private func spin(_ seconds: Double) {
+        RunLoop.main.run(until: .now.addingTimeInterval(seconds))
+    }
+
+    @MainActor private func settle(_ seconds: Double = 0.4) async {
+        let end = Date.now.addingTimeInterval(seconds)
+        while Date.now < end {
+            spin(0.02)
+            await Task.yield()
+        }
+    }
+
+    /// Icon-only buttons must carry a spoken name. IconButton always sets one from its title,
+    /// so check every other button whose label is just a symbol, and every IconButton title.
+    @Test func iconOnlyControlsHaveAccessibleNames() throws {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Sources/ClipShadows")
+        let files = try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "swift" }
+        #expect(files.count > 20)
+        let iconOnly = try Regex(#"label:\s*\{\s*Image\(systemName:[^}]*\}"#)
+        let iconButton = try Regex(#"IconButton\(\s*("[^"]*"|[^,]+),"#)
+        var checked = 0
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for match in text.matches(of: iconOnly) {
+                let after = text[match.range.upperBound...].prefix(260)
+                #expect(after.contains(".accessibilityLabel(") || after.contains(".help("),
+                        "\(file.lastPathComponent): icon-only button without a name near \(text[match.range].prefix(60))")
+                checked += 1
+            }
+            for match in text.matches(of: iconButton) {
+                let title = String(text[match.range]).dropFirst("IconButton(".count).dropLast()
+                #expect(title != "\"\"", "\(file.lastPathComponent): empty IconButton title")
+                checked += 1
+            }
+        }
+        #expect(checked >= 25, "checked \(checked)")
+    }
+
+    /// A misspelled or unavailable symbol renders as nothing, leaving an empty control.
+    @Test func everySymbolNameExists() throws {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Sources/ClipShadows")
+        let literal = try Regex(#"(?:systemImage|systemName): "([a-z0-9.]+)"|IconButton\([^,\n]+, "([a-z0-9.]+)""#)
+        var names = Set<String>()
+        for file in try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
+        where file.pathExtension == "swift" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for match in text.matches(of: literal) {
+                for index in 1..<match.output.count {
+                    if let name = match.output[index].substring { names.insert(String(name)) }
+                }
+            }
+        }
+        #expect(names.count > 30)
+        for name in names.sorted() {
+            #expect(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil, "missing symbol \(name)")
+        }
+    }
+
+    @Test func clipsAnnounceStateThatColorShows() {
+        var clip = Fixture.project(count: 1).clips[0]
+        let clock = { (t: Double) in TimecodeFormatter.format(t, fps: 30) }
+        #expect(clip.accessibilityDescription(clock: clock) == "Video, Sample, 00:00:00:00, 5.0 s")
+        clip.speed = 2
+        clip.muted = true
+        clip.endTransform = ClipTransform(scale: 2)
+        let spoken = clip.accessibilityDescription(clock: clock)
+        #expect(spoken.hasSuffix("2.5 s, 2× speed, muted, animated"), "\(spoken)")
+    }
+
+    /// Renders the main window, settings and the export sheet in light and dark appearances.
+    /// Set CLIPSHADOWS_SCREENSHOT_DIR to an unused folder to keep the PNG files.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CLIPSHADOWS_SCREENSHOT_DIR"] != nil))
+    @MainActor func renderReviewScreenshots() async throws {
+        let output = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["CLIPSHADOWS_SCREENSHOT_DIR"]))
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        let empty = EditorStore(root: fixture.root.appending(path: "Empty"), previewEnabled: false)
+        let sample = try await SampleProject.make(in: editor.mediaDir)
+        editor.makeProject(sample)
+        editor.selectClip(editor.project.clips.dropFirst().first?.id)
+        editor.seek(to: 5)
+        editor.exportRange = 4..<8
+        let views: [(String, AnyView, CGSize)] = [
+            ("main-minimum", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1040, height: 620)),
+            ("main-standard", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1340, height: 840)),
+            ("main-empty", AnyView(ClipShadowsRootView().environmentObject(empty)), CGSize(width: 1100, height: 700)),
+            ("settings", AnyView(EditorSettings().environmentObject(editor)), CGSize(width: 520, height: 330)),
+            ("export-sheet", AnyView(WorkspaceSheet(choice: .export).environmentObject(editor)), CGSize(width: 480, height: 470)),
+            ("shortcuts", AnyView(WorkspaceSheet(choice: .shortcuts).environmentObject(editor)), CGSize(width: 420, height: 720))
+        ]
+        for (name, view, size) in views {
+            for dark in [false, true] {
+                let (window, hosting) = host(view, size: size, dark: dark)
+                await settle(0.8)
+                let frame = window.contentView?.superview ?? hosting
+                let bitmap = try #require(frame.bitmapImageRepForCachingDisplay(in: frame.bounds))
+                frame.cacheDisplay(in: frame.bounds, to: bitmap)
+                let png = try #require(bitmap.representation(using: .png, properties: [:]))
+                try png.write(to: output.appending(path: "\(name)-\(dark ? "dark" : "light").png"))
+                window.close()
+            }
+        }
+    }
+}

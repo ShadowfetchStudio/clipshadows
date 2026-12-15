@@ -30,8 +30,8 @@ struct ViewerPane: View {
                 let aspect = store.project.canvas.aspectRatio
                 let width = max(1, min(geo.size.width - 32, (geo.size.height - 26) * aspect))
                 ZStack {
-                    Color(white: 0.075)
                     if store.hasTimeline {
+                        // The picture itself sits on black, as in any video player.
                         ZStack {
                             Color.black
                             ProgramMonitor(player: store.player)
@@ -39,15 +39,15 @@ struct ViewerPane: View {
                         }
                         .frame(width: width, height: width / aspect)
                         .clipped()
-                        .shadow(color: .black.opacity(0.4), radius: 8, y: 2)
+                        .overlay(Rectangle().strokeBorder(.separator))
                     } else {
                         emptyViewer
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             transport
         }
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var viewerHeader: some View {
@@ -92,32 +92,23 @@ struct ViewerPane: View {
     }
 
     private var emptyViewer: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "rectangle.stack.badge.play")
-                .symbolRenderingMode(.hierarchical)
-                .font(.system(size: 44, weight: .light))
-                .foregroundStyle(Color.white.opacity(0.78))
-                .accessibilityHidden(true)
-            Text(store.project.mediaPool.isEmpty ? "Start with a clip" : "Your timeline is empty")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
-            Text(store.project.mediaPool.isEmpty ? "Drop videos, photos or audio here." : "Add media from the library to begin.")
-                .foregroundStyle(Color.white.opacity(0.72))
-                .multilineTextAlignment(.center)
-            HStack(spacing: 10) {
-                Button("Import Media…") { store.presentImportMediaPanel(addToTimeline: true) }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(store.isImporting)
-                if store.project.mediaPool.isEmpty {
-                    Button("Try a Sample") { store.createSample() }
-                        .buttonStyle(.bordered).disabled(store.busy)
-                }
+        ContentUnavailableView {
+            Label(store.project.mediaPool.isEmpty ? "Start with a Clip" : "Your Timeline Is Empty",
+                  systemImage: "rectangle.stack.badge.play")
+        } description: {
+            Text(store.project.mediaPool.isEmpty
+                 ? "Drop movies, photos or audio into this window, or import them."
+                 : "Double-click media in the library to add it to the timeline.")
+        } actions: {
+            Button("Import Media…") { store.presentImportMediaPanel(addToTimeline: true) }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(store.isImporting)
+            if store.project.mediaPool.isEmpty {
+                Button("Try a Sample") { store.createSample() }
+                    .disabled(store.busy)
             }
-            .controlSize(.large)
-            .padding(.top, 6)
         }
-        .environment(\.colorScheme, .dark)
-        .padding()
     }
 
     private var transport: some View {
@@ -127,7 +118,7 @@ struct ViewerPane: View {
                 invalidTimecode = false
                 showTimecode = true
             } label: {
-                Text(store.clock(store.playhead)).font(.system(.callout, design: .monospaced).weight(.medium))
+                Text(store.clock(store.playhead)).font(.callout.monospacedDigit().weight(.medium))
             }
             .buttonStyle(.plain).help("Go to timecode")
             .accessibilityLabel("Playhead \(store.clock(store.playhead)). Go to timecode")
@@ -146,16 +137,23 @@ struct ViewerPane: View {
             Spacer(minLength: 0)
             HStack(spacing: 4) {
                 IconButton("Start (⌘←)", "backward.end.fill", size: 12) { store.seek(to: 0) }
+                IconButton("Play backward (J)", "backward.fill", size: 12) { store.shuttle(forward: false) }
                 IconButton("Previous frame (←)", "backward.frame.fill") { store.stepFrame(delta: -1) }
                 IconButton(store.isPlaying ? "Pause (Space)" : "Play (Space)",
                            store.isPlaying ? "pause.fill" : "play.fill", size: 21) { store.togglePlay() }
                     .frame(width: 30)
                 IconButton("Next frame (→)", "forward.frame.fill") { store.stepFrame(delta: 1) }
+                IconButton("Play forward, faster with each press (L)", "forward.fill", size: 12) { store.shuttle(forward: true) }
                 IconButton("End (⌘→)", "forward.end.fill", size: 12) { store.seek(to: store.project.totalDuration) }
             }.buttonStyle(.plain).tint(.primary)
             Spacer(minLength: 0)
+            if store.shuttleRate != 0 && store.shuttleRate != 1 {
+                Text(store.shuttleRate.formatted(.number.precision(.fractionLength(0))) + "×")
+                    .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                    .accessibilityLabel("Playing at \(Int(store.shuttleRate)) times speed")
+            }
             Text(store.clock(store.project.totalDuration))
-                .font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
+                .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
                 .accessibilityLabel("Total duration \(store.clock(store.project.totalDuration))")
         }
         .disabled(!store.hasTimeline)
