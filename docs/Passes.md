@@ -599,3 +599,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** MomentTests, TranscriptTests
 - **Files** Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, tests/MomentTests.swift
 - **Next** Consider ranking exact phrase matches above scattered words if long transcripts return too many results.
+
+## 061 · Reopen Find in Timeline with the last query · 2026-12-15 · PASS
+
+- **Problem** Each Find in Timeline sheet started empty, so returning to the same shot or caption meant retyping the query.
+- **Change** Keep the last query per project in the editor for the session and pass it to the sheet. The native field selects it on focus, so typing replaces it as in Spotlight. Nothing is written to the project.
+- **Evidence** The hosted InterfaceTests case failed five expectations before the change and now confirms the restored text, full selection, replacement by typing and an empty field for another project.
+- **Checks** planner 12 tests passed (0.1s), focused 23 tests passed (7.2s), full 156 tests passed (8.0s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** InterfaceTests, MomentTests
+- **Files** Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/InterfaceTests.swift
+- **Next** Check the restored query with a person using VoiceOver and Full Keyboard Access.

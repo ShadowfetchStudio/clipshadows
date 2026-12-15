@@ -10,7 +10,7 @@ struct WorkspaceSheet: View {
         case .projects: ProjectBrowser()
         case .export: ExportSheet(project: store.project)
         case .silence, .transcribe: AudioToolSheet(transcribe: choice == .transcribe)
-        case .moments: MomentSearchSheet(project: store.project)
+        case .moments: MomentSearchSheet(project: store.project, query: store.momentQuery(for: store.project.id))
         case .nameMarker(let draft): MarkerNameSheet(draft: draft)
         case .shortcuts: ShortcutSheet()
         }

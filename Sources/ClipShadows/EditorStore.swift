@@ -32,6 +32,9 @@ final class EditorStore: ObservableObject {
     @Published var showIndex = false
     /// Consumed by the sidebar once Find (⌘F) has focused its search field.
     @Published var findRequest = false
+    /// The last Find in Timeline query per project, kept for this session only. Not published,
+    /// so typing does not redraw the editor.
+    var momentQueries: [UUID: String] = [:]
     @Published var gradeMaster = false
     @Published var sheet: EditorSheet?
     @Published var addOnImport = true

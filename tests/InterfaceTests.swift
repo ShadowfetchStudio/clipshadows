@@ -198,6 +198,52 @@ struct InterfaceTests {
         #expect(editor.playhead == 5)
     }
 
+    /// Reopening Find in Timeline shows the last query for this project, selected so that typing
+    /// replaces it. Another project starts empty.
+    @Test @MainActor func momentSearchRemembersTheSelectedLastQuery() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.makeProject(Fixture.project())
+        let first = editor.project.id
+        func field(_ view: NSView) -> NSSearchField? {
+            if let search = view as? NSSearchField { return search }
+            for child in view.subviews {
+                if let found = field(child) { return found }
+            }
+            return nil
+        }
+        func open() async throws -> (NSWindow, NSSearchField, NSTextView) {
+            let (window, view) = host(WorkspaceSheet(choice: .moments).environmentObject(editor),
+                                      size: CGSize(width: 600, height: 454))
+            await settle()
+            let search = try #require(field(view))
+            let input = try #require(search.currentEditor() as? NSTextView)
+            return (window, search, input)
+        }
+        var (window, search, input) = try await open()
+        #expect(search.stringValue.isEmpty)
+        input.insertText("sample take", replacementRange: input.selectedRange())
+        await settle(0.15)
+        #expect(editor.momentQuery(for: first) == "sample take")
+        window.close()
+
+        (window, search, input) = try await open()
+        #expect(search.stringValue == "sample take")
+        #expect(input.selectedRange() == NSRange(location: 0, length: 11), "the whole query is selected")
+        input.insertText("s", replacementRange: input.selectedRange())
+        await settle(0.15)
+        #expect(search.stringValue == "s", "typing replaces the remembered query")
+        #expect(editor.momentQuery(for: first) == "s")
+        window.close()
+
+        editor.makeProject(Fixture.project())
+        (window, search, _) = try await open()
+        #expect(search.stringValue.isEmpty, "each project keeps its own query")
+        window.close()
+        #expect(editor.momentQuery(for: first) == "s")
+    }
+
     @Test @MainActor func recoverUsingProjectSearchAndReturn() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

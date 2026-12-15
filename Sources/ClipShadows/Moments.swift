@@ -130,6 +130,13 @@ struct MomentIndex: Sendable {
 }
 
 extension EditorStore {
+    /// Find in Timeline reopens with the last query for the project, selected so typing replaces it.
+    func momentQuery(for project: UUID) -> String { momentQueries[project] ?? "" }
+
+    func rememberMomentQuery(_ query: String, for project: UUID) {
+        momentQueries[project] = query.isEmpty ? nil : query
+    }
+
     func beginNamingMarker() {
         guard hasTimeline, sheet == nil else { return }
         let time = min(project.totalDuration, project.frame(playhead))

@@ -173,6 +173,7 @@ struct MomentSearchSheet: View {
         .onChange(of: query) { _, value in
             if pendingReturn != value { pendingReturn = nil }
             cursor = 0
+            store.rememberMomentQuery(value, for: project.id)
         }
         .task(id: index == nil ? nil : query) {
             let requested = query
