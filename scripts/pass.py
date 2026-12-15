@@ -38,22 +38,38 @@ def known_suite(suite):
     return bool(re.fullmatch(r"\w+Tests", suite) and (ROOT / "tests" / (suite + ".swift")).is_file())
 
 
+def evidence(sections, files):
+    """Connect a failing test-only pass to the implementation fixed in a later pass."""
+    linked = set()
+    for age, section in enumerate(reversed(sections)):
+        touched = set(field(section, "Files").split(", "))
+        matches = len(files & touched)
+        suites = {s for s in field(section, "Regression").split(", ") if known_suite(s)}
+        failure = section.splitlines()[0].endswith(" · FAIL")
+        if matches:
+            linked.update(suites)
+        elif failure and suites & linked:
+            suites &= linked
+            matches = 1
+        if matches or (failure and age == 0):
+            score = matches * (3 if failure else 1) / (age + 1)
+            if failure and age == 0:
+                score += 100
+            yield section, suites, score
+
+
+def relevant_history(sections, files):
+    return [section for section, _, _ in evidence(sections, files)]
+
+
 def priorities(sections, files):
     scores = {}
     for path in files:
         if path.startswith("tests/") and path.endswith(".swift") and known_suite(Path(path).stem):
             scores[Path(path).stem] = 50
-    for age, section in enumerate(reversed(sections)):
-        touched = set(field(section, "Files").split(", "))
-        weight = len(touched & files)
-        if " · FAIL" in section.splitlines()[0]:
-            weight *= 3
-            if age == 0:
-                weight += 100
-        if weight:
-            for suite in field(section, "Regression").split(", "):
-                if known_suite(suite):
-                    scores[suite] = scores.get(suite, 0) + weight / (age + 1)
+    for _, suites, score in evidence(sections, files):
+        for suite in suites:
+            scores[suite] = scores.get(suite, 0) + score
     return sorted(scores, key=lambda s: (-scores[s], s))[:3]
 
 
@@ -92,11 +108,12 @@ def main():
         print("Clean tree → showing the last regression suites. Use --file to preview another edit.")
     print("Prioritize →", ", ".join(priority) or "Full suite")
     if args.mode == "plan":
-        relevant = [s for s in reversed(sections)
-                    if files.intersection(field(s, "Files").split(", "))]
+        relevant = relevant_history(sections, files)
         for section in relevant[:3]:
             print("Related →", section.splitlines()[0])
             print("  ", field(section, "Problem"))
+            if field(section, "Change"):
+                print("   Change →", field(section, "Change"))
         if priority:
             print("Quick check → swift test --filter '" + "|".join(priority) + "'")
         return 0

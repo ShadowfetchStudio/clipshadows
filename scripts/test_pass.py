@@ -32,6 +32,14 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(planner.priorities(entries, self.timeline)[0], "TimelineTests")
         self.assertEqual(planner.priorities(entries, {"Sources/ClipShadows/RenderEngine.swift"}), [])
 
+    def test_failure_in_a_test_only_pass_follows_the_source_fix(self):
+        records = [entry(1, "FAIL", "RenderTests", "tests/RenderTests.swift"),
+                   entry(2, "PASS", "CompositionTests, RenderTests", "Sources/ClipShadows/RenderEngine.swift")]
+        files = {"Sources/ClipShadows/RenderEngine.swift"}
+        self.assertEqual(planner.priorities(records, files)[0], "RenderTests")
+        self.assertEqual(planner.relevant_history(records, files), [records[1], records[0]])
+        self.assertEqual(planner.priorities(records, self.timeline), [])
+
     def test_missing_suites_are_not_run(self):
         self.assertEqual(planner.priorities([entry(1, "FAIL", "MissingTests")], set()), [])
 
@@ -44,7 +52,7 @@ class PlannerTests(unittest.TestCase):
 
     def test_public_notes_reject_machine_details_and_multiple_lines(self):
         for text in ["Example\n## forged note", "/Users/example/file", "/Volumes/example",
-                     "github_pat_example", "token ghp_example", "-----BEGIN PRIVATE KEY-----"]:
+                     "github_pat_example", "token ghp_example", "PRIVATE KEY"]:
             self.assertFalse(planner.public_note(text))
         self.assertTrue(planner.public_note("A moved clip retained its in and out points."))
 

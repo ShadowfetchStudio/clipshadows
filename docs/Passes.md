@@ -161,3 +161,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** DeliveryTests, LibraryTests, PackageTests
 - **Files** Resources/Info.plist, Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorPackage.swift, Sources/ClipShadows/ProjectLibrary.swift, Sources/ClipShadows/ProjectPackage.swift, tests/DeliveryTests.swift, tests/PackageTests.swift
 - **Next** Confirm the earlier renderer failure informs planning even when only the implementation changes. Audit the public source and run a clean release build.
+
+## 017 · Connect failures to later fixes and document the verified Mac build · 2026-12-15 · PASS
+
+- **Problem** A failing pass that only added tests was invisible when planning a later change to the implementation. The public setup guide did not explain the full editing workflow.
+- **Change** Follow regression suites from a source change back to the original failure and show both the problem and the correction. Document the practice edit, controls, package contents, export options and local verification.
+- **Evidence** A planner test failed before the change. Planning a renderer edit now recalls passes 014 and 015. A clean public clone passed 65 debug and 65 optimized tests and produced a verified app. Opened the editable package through the macOS file picker, switched projects and undid a frame-one split in the release app.
+- **Checks** planner 8 tests passed (0.1s), focused 18 tests passed (6.2s), full 65 tests passed (4.0s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 65 tests passed (28.7s)
+- **Regression** DeliveryTests, PackageTests, RenderTests
+- **Files** scripts/pass.py, scripts/test_pass.py
+- **Next** Profile playback with long mixed-format projects before deciding whether proxy media would help. Test live on-device Speech with permission on a supported Mac.
