@@ -114,15 +114,15 @@ extension EditorStore {
         }
     }
 
-    func exportSRTSubtitles() {
+    func exportSRTSubtitles(format: SubtitleFile.Format = .srt) {
         guard !project.captions.isEmpty else { return }
         let panel = NSSavePanel()
         panel.title = "Export Subtitles"
-        panel.nameFieldStringValue = "\(ProjectLocation.filename(project.name)).srt"
-        panel.allowedContentTypes = [UTType(filenameExtension: "srt") ?? .plainText]
+        panel.nameFieldStringValue = "\(ProjectLocation.filename(project.name)).\(format.rawValue)"
+        panel.allowedContentTypes = [UTType(filenameExtension: format.rawValue) ?? .plainText]
         guard panel.runModal() == .OK, let dest = panel.url, allowedOutput(dest) else { return }
         do {
-            try HardwareExporter.exportSRT(captions: project.captions, to: dest)
+            try SubtitleFile.serialize(project.captions, as: format).write(to: dest, atomically: true, encoding: .utf8)
             lastExport = [dest]
             statusBanner = "Saved \(dest.lastPathComponent)"
         } catch {

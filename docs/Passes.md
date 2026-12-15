@@ -61,3 +61,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** AudioTests, HistoryTests, ImportTests
 - **Files** Sources/ClipShadows/AudioAnalysis.swift, Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/EditorSmartTools.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/SmartAutoTools.swift, tests/AudioTests.swift, tests/ImportTests.swift
 - **Next** Implement round-trip subtitle interchange and adjust generated word times for retimed and trimmed sources.
+
+## 007 · Round-trip subtitles and keep generated cues in sync · 2026-12-15 · PASS
+
+- **Problem** The original SRT writer lost a second on rounding. There was no import path, speech ignored speed and long requests could run without a timeout.
+- **Change** Add plain-text SRT and WebVTT codecs with validation, editing and replacement. Chunk local transcription, cancel it safely, and map generated cues through clip splits, trims, retiming, moves and silence removal.
+- **Evidence** Verified UTF-8 BOM, non-English text, multiline cues, timestamp carries, malformed input, clips at double speed and linked versus manual timing. Decoded title-only exports to verify visible text and a clean alternative of equal duration. Live speech permission was not requested.
+- **Checks** focused 23 tests passed (4.0s), full 36 tests passed (3.9s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** ExportTests, SubtitleTests, TimelineTests
+- **Files** Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorSmartTools.swift, Sources/ClipShadows/EditorSubtitles.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/Models.swift, Sources/ClipShadows/SmartAutoTools.swift, Sources/ClipShadows/SubtitleFile.swift, Sources/ClipShadows/TimelineEditing.swift, tests/ExportTests.swift, tests/SubtitleTests.swift
+- **Next** Bring the new capabilities into a native Mac window with accessible commands and inspect the result at multiple sizes.

@@ -245,6 +245,7 @@ struct CaptionCue: Identifiable, Codable, Hashable {
     var yPosition: Double = 0.78      // 0.1 top ... 0.9 bottom
     var fontSize: Double = 54.0       // scaled to canvas height
     var isUppercased: Bool = false
+    var linkedClipID: UUID?
 
     var duration: Double {
         max(0, endTime - startTime)

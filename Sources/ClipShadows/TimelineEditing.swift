@@ -49,7 +49,8 @@ extension ClipProject {
     mutating func split(_ id: UUID, at time: Double) -> UUID? {
         guard let i = clipIndex(id) else { return nil }
         let t = frame(time)
-        var right = clips[i]
+        let original = clips[i]
+        var right = original
         guard t > right.timelineStart + 0.0001, t < right.timelineEnd - 0.0001 else { return nil }
         let source = right.sourceStart + (t - right.timelineStart) * right.speed
         clips[i].sourceEnd = source
@@ -60,6 +61,7 @@ extension ClipProject {
         right.transitionIn = .cut
         right.fadeIn = 0
         clips.insert(right, at: i + 1)
+        remapCaptions(from: original, to: [clips[i], right])
         return right.id
     }
 
@@ -70,19 +72,29 @@ extension ClipProject {
         var clip = newValue
         clip.speed = min(4, max(0.25, clip.speed))
         clips[i] = clip
+        if old.speed != clip.speed { remapCaptions(from: old, to: [clip]) }
         shiftFollowing(old, by: clip.timelineDuration - old.timelineDuration)
     }
 
     mutating func shiftFollowing(_ old: TimelineClip, by delta: Double) {
         guard abs(delta) > 0.0000001 else { return }
+        var moved = Set<UUID>()
         for i in clips.indices where clips[i].track == old.track && clips[i].timelineStart > old.timelineStart {
             clips[i].timelineStart = max(0, clips[i].timelineStart + delta)
+            moved.insert(clips[i].id)
         }
+        for i in captions.indices {
+            guard let id = captions[i].linkedClipID, moved.contains(id) else { continue }
+            captions[i].startTime = max(0, captions[i].startTime + delta)
+            captions[i].endTime += delta
+        }
+        captions.sort { $0.startTime < $1.startTime }
     }
 
     mutating func removeClip(_ id: UUID, ripple: Bool) {
         guard let i = clipIndex(id) else { return }
         let removed = clips.remove(at: i)
+        captions.removeAll { $0.linkedClipID == id }
         if ripple { shiftFollowing(removed, by: -removed.timelineDuration) }
     }
 
@@ -105,6 +117,7 @@ extension ClipProject {
             let newTime = max(clip.timelineStart + minimum, min(upper, frame(time)))
             clip.sourceEnd = min(asset.duration, clip.sourceStart + (newTime - clip.timelineStart) * clip.speed)
         }
+        remapCaptions(from: clips[i], to: [clip])
         clips[i] = clip
     }
 
@@ -127,13 +140,17 @@ extension ClipProject {
 
     mutating func move(_ id: UUID, to time: Double) {
         guard let i = clipIndex(id) else { return }
-        clips[i].timelineStart = freeStart(for: clips[i], near: frame(time))
+        let original = clips[i]
+        clips[i].timelineStart = freeStart(for: original, near: frame(time))
+        remapCaptions(from: original, to: [clips[i]])
     }
 
     mutating func closeGaps(on track: TrackKind) {
         var cursor = 0.0
         for i in clips.indices.filter({ clips[$0].track == track }).sorted(by: { clips[$0].timelineStart < clips[$1].timelineStart }) {
+            let original = clips[i]
             clips[i].timelineStart = cursor
+            remapCaptions(from: original, to: [clips[i]])
             cursor = clips[i].timelineEnd
         }
     }

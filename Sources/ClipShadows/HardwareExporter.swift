@@ -253,24 +253,7 @@ enum HardwareExporter {
     }
 
     nonisolated static func exportSRT(captions: [CaptionCue], to url: URL) throws {
-        let sorted = captions.sorted { $0.startTime < $1.startTime }
-        var lines: [String] = []
-        for (idx, cue) in sorted.enumerated() {
-            lines.append("\(idx + 1)")
-            lines.append("\(srtTime(cue.startTime)) --> \(srtTime(cue.endTime))")
-            lines.append(cue.text)
-            lines.append("")
-        }
-        try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
-    }
-
-    nonisolated private static func srtTime(_ seconds: Double) -> String {
-        let clamped = max(0, seconds)
-        let ms = Int((clamped * 1000).rounded()) % 1000
-        let totalS = Int(clamped)
-        let s = totalS % 60
-        let m = (totalS / 60) % 60
-        let h = totalS / 3600
-        return String(format: "%02d:%02d:%02d,%03d", h, m, s, ms)
+        let text = try SubtitleFile.serialize(captions, as: .srt)
+        try text.write(to: url, atomically: true, encoding: .utf8)
     }
 }

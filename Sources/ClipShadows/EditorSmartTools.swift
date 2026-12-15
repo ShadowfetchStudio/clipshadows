@@ -48,6 +48,7 @@ extension EditorStore {
                 pieces.append(piece)
                 cursor += piece.timelineDuration
             }
+            project.remapCaptions(from: clip, to: pieces)
             project.clips.replaceSubrange(index...index, with: pieces)
             selectClip(pieces.first?.id)
         }
@@ -67,19 +68,19 @@ extension EditorStore {
         }
     }
 
-    func generateAutoCaptions(style: CaptionStyle = .cleanBox, wordsPerCue: Int = 4) {
+    func generateAutoCaptions(style: CaptionStyle = .cleanBox, wordsPerCue: Int = 4, locale: String = "en-US") {
         guard let clip = selectedClip, selectedHasAudio, let url = resolveMediaURL(for: clip.mediaId) else {
             errorBanner = "Select a clip with sound to transcribe."
             return
         }
         beginTool("Transcribing on this Mac…") {
-            let cues = try await SmartAutoTools.generateAutoCaptions(from: url, timelineOffset: clip.timelineStart,
-                                                                     sourceStart: clip.sourceStart, sourceEnd: clip.sourceEnd,
+            let cues = try await SmartAutoTools.generateAutoCaptions(from: url, clip: clip, locale: locale,
                                                                      style: style, wordsPerCue: wordsPerCue)
             try Task.checkCancellation()
             guard self.project.clips.contains(clip) else { throw EditorError("The clip changed. Transcribe it again.") }
             guard !cues.isEmpty else { throw EditorError("No speech was detected.") }
             self.edit("Transcribe Clip") { project in
+                project.captions.removeAll { $0.linkedClipID == clip.id }
                 project.captions += cues
                 project.captions.sort { $0.startTime < $1.startTime }
                 self.selectCaption(cues.first?.id)

@@ -40,6 +40,28 @@ struct ExportTests {
         #expect(RenderTests.pixel(CIImage(cgImage: result.image), x: 100, y: 100)[0] > 220)
     }
 
+    @Test func captionsCanBeBurnedInOrOmittedWithoutChangingDuration() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        var project = ClipProject()
+        project.captions = [CaptionCue(id: UUID(), text: "HELLO", startTime: 0, endTime: 0.25,
+                                       style: .cleanBox, yPosition: 0.5)]
+        for burn in [true, false] {
+            let url = fixture.root.appending(path: burn ? "title.mp4" : "clean.mp4")
+            try await HardwareExporter.export(project: project, resolveURL: { _ in nil }, codec: .h264,
+                                              canvas: .square1x1, fps: .fps24, destinationURL: url,
+                                              burnCaptions: burn) { _, _ in }
+            let asset = AVURLAsset(url: url)
+            let duration = try await asset.load(.duration)
+            #expect(abs(duration.seconds - 0.25) < 0.01)
+            let shot = try await AVAssetImageGenerator(asset: asset).image(at: .zero)
+            let image = CIImage(cgImage: shot.image)
+            let maximum = image.applyingFilter("CIAreaMaximum", parameters: [kCIInputExtentKey: CIVector(cgRect: image.extent)])
+            let brightness = RenderTests.pixel(maximum, x: 0, y: 0)[0]
+            #expect(burn ? brightness > 200 : brightness < 20)
+        }
+    }
+
     @Test func cancellationPreservesAnExistingMovie() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

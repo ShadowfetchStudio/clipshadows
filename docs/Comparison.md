@@ -18,4 +18,7 @@ Reviewed December 15, 2026. The baseline was a single-project SwiftUI editor. It
 - Apple’s [AVVideoCompositing protocol](https://developer.apple.com/documentation/AVFoundation/AVVideoCompositing) lets playback and export share the same layer rendering. Use generated media to verify the actual output, including gaps and multiple sources.
 - [AVFoundation composition debugging](https://developer.apple.com/documentation/avfoundation/debugging-avfoundation-audio-mixes-compositions-and-video-compositions) highlights track timing, valid ranges and instructions. Check those boundaries independently of how the timeline looks.
 
+- [SubRip file conventions](https://www.loc.gov/preservation/digital/formats/fdd/fdd000569.shtml) and the [WebVTT specification](https://www.w3.org/TR/webvtt/) informed the plain-text cue parser, timestamp delimiters and WebVTT block handling. It does not interpret rich styling or regions.
+- Apple’s [speech recognizer guidance](https://developer.apple.com/documentation/speech/sfspeechrecognizer) recommends allowing for a one-minute request limit. ClipShadows sends short local slices to the recognizer, with source-time offsets retained.
+
 [Pass records](Passes.md) distinguish changes that shipped from ideas still under consideration.
