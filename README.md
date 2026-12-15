@@ -24,9 +24,20 @@ open dist/ClipShadows.app
 
 The command builds an ad-hoc signed copy for local use. The repository distributes source code. A notarized installer is not available.
 
+### Install into Applications
+
+```sh
+./scripts/install.sh            # build Release, sign, verify and install /Applications/ClipShadows.app
+INSTALL_DIR=~/Desktop/Test ./scripts/install.sh   # install somewhere else
+```
+
+The script signs with your Apple Development identity when one is in the keychain and ad hoc otherwise. It assembles the new copy under a hidden name in the same folder and swaps it in, keeping the previous copy until the swap succeeds, so a Dock icon keeps working after updates. It refuses to replace a copy that is running unless you pass `--force`. It never touches your projects or settings.
+
 ### First launch
 
-Downloaded builds require macOS 15 or later on a Mac with Apple silicon. They are signed but not yet notarized by Apple, so macOS blocks the first launch. Unzip, move ClipShadows.app to Applications and open it. When macOS says it can't verify the app, click **Done**, then open **System Settings → Privacy & Security** and click **Open Anyway** next to ClipShadows. After that it opens normally. Check the download first with `shasum -a 256 ClipShadows-1.0.0.zip` against SHA256SUMS on the release page. Building from source skips this step.
+Downloaded builds require macOS 15 or later on a Mac with Apple silicon. They are signed but not yet notarized by Apple, so macOS blocks the first launch. Unzip, move ClipShadows.app to Applications and open it. When macOS says it can't verify the app, click **Done**, then open **System Settings → Privacy & Security** and click **Open Anyway** next to ClipShadows. After that it opens normally. Check a download against SHA256SUMS on the release page with `shasum -a 256`. Building from source skips this step.
+
+On first launch the window offers **Import Media…** and **Try a Sample**. Drop files anywhere in the window to import them. Speech recognition is requested only when you first choose **Transcribe Clip**.
 
 ## Try the editor
 
@@ -38,7 +49,7 @@ Downloaded builds require macOS 15 or later on a Mac with Apple silicon. They ar
 
 In **Captions**, Delete affects the selected caption. Clip commands are disabled until you select a clip or return to **Edit**. Transcribe uses the source of a linked caption or the previously selected clip if it has sound. Check the source name in the transcription sheet before starting.
 
-Use **View → Workspace Size** for Compact or Standard. Hide the library or inspector for a larger viewer. Appearance follows macOS by default and can be changed in Settings.
+Use **View → Workspace Size** for Compact or Standard. Hide the sidebar or inspector for a larger viewer. Press **⌘F** to search the sidebar. Appearance follows macOS by default and can be changed in Settings.
 
 ## Editing tools
 
@@ -50,7 +61,10 @@ Use **View → Workspace Size** for Compact or Standard. Hide the library or ins
 | Color | Start from seven looks and adjust exposure, contrast, shadows, highlights, temperature, tint, saturation, vibrance, sharpness and vignette. Bypass adjustments to compare. |
 | Sound | Inspect waveforms, detach sound, mix Voice and Music, adjust fades and review silence cuts before applying them. |
 | Captions | Type captions, import or export plain-text SRT and WebVTT, or request on-device transcription. Generated text follows its source through edits. Manual and imported cues keep their timeline positions. |
-| Delivery | Export H.264 or HEVC MP4, or Apple ProRes 422 HQ MOV. Choose landscape, vertical, portrait or square at 24, 30 or 60 fps. Paired export creates a 4K landscape movie and an HD vertical movie. |
+| Playback | Play, step frames, shuttle backward and forward at up to 8× with J, K and L, scrub the ruler and pinch to zoom. |
+| Delivery | Export H.264 or HEVC MP4, or Apple ProRes 422 HQ MOV. Choose landscape, vertical, portrait or square at 24, 30 or 60 fps. Paired export creates a 4K landscape movie and an HD vertical movie. Every movie has a stereo track, silent when the edit has no sound. Marked ranges snap to whole frames of the export rate. |
+
+Exports check free space before they start, show time remaining and can be cancelled with ⌘.. If the disk fills up or the destination folder disappears, the message says what happened and no partial file is left. Hidden work files from an interrupted export, package or import are removed at the next launch.
 
 Playback and export share a Rec. 709 compositor. The 720p and 1080p preview settings affect the viewer only. Viewer guides never appear in the movie. Check the crop when changing aspect ratios. You can burn captions into the movie, save an SRT alongside it, or export SRT and WebVTT separately. Range exports shift subtitle times to the start of the excerpt.
 
@@ -59,16 +73,21 @@ Playback and export share a Rec. 709 compositor. The 720p and 1080p preview sett
 | Action | Keys |
 | --- | --- |
 | Play or pause · Step one frame | Space · ← or → |
+| Play backward · Stop · Play forward (press again for 2×, 4×, 8×) | J · K · L |
+| Go to start or end | ⌘← or ⌘→ |
+| New project · Open project · Save | ⌘N · ⌘O · ⌘S |
 | Import media · Import subtitles | ⌘I · ⇧⌘I |
+| Export movie · Cancel export | ⌘E · ⌘. |
 | Split · Trim start or end | ⌘B · ⌥[ or ⌥] |
-| Move earlier or later | ⌥⌘← or ⌥⌘→ |
+| Move earlier or later · Duplicate | ⌥⌘← or ⌥⌘→ · ⌘D |
 | Delete leaving a gap · Ripple delete | Delete · ⌘Delete |
 | Add marker · Jump between markers | M · ⌥← or ⌥→ |
-| Toggle snapping · Zoom to fit | N · ⇧Z |
+| Toggle snapping · Zoom in or out · Zoom to fit | N · ⌘= or ⌘− (or pinch) · ⇧Z |
 | Add caption · Switch workspaces | ⌘T · ⌘1, ⌘2, ⌘3 |
 | Mark range · Mark clip · Clear range | I then O · X · ⌥X |
-| Show or hide library · Inspector | ⌥⌘1 · ⌥⌘2 |
-| Undo · Redo · Keyboard help | ⌘Z · ⇧⌘Z · ⌘/ |
+| Find in the sidebar | ⌘F |
+| Show or hide sidebar · Inspector | ⌥⌘1 · ⌥⌘2 |
+| Undo · Redo · Settings · Keyboard help | ⌘Z · ⇧⌘Z · ⌘, · ⌘/ |
 
 ## Projects and privacy
 

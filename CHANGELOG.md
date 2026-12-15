@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.1.0 — 2026-12-15
+
+### New
+- **J, K and L** play backward, stop and play forward. Press J or L again to go 2×, 4× or 8×.
+- **Pinch** on a trackpad to zoom the timeline. ⌘= and ⌘− still work.
+- **Find (⌘F)** jumps to the search field at the top of the sidebar. It searches media, the edit index, looks or caption text, depending on the workspace.
+- Export shows **time remaining** next to the progress, and **⌘.** cancels.
+- **Install script.** `scripts/install.sh` builds, signs and installs the app, keeping the same path so the Dock icon stays valid.
+
+### Changed
+- The library is now a standard Mac sidebar and the inspector a standard inspector column. Both remember whether they were open.
+- Settings has General, Editing and Library tabs, with a note under each option explaining what it changes.
+- Empty libraries, timelines and searches explain what to do next and offer a button to do it.
+- Movies without sound, and marked ranges where nothing is playing, now carry a **silent stereo track**. Upload sites and editing apps that expect sound accept them.
+- The playhead and selected clip use your accent color instead of red and yellow.
+- The window’s smallest size is now 1040 × 620 so the sidebar, viewer, timeline and inspector all fit.
+
+### Fixed
+- Exporting at a different frame rate from the project no longer ends a marked range partway through a frame. Marking a sped-up or slowed-down clip with X marks whole frames.
+- Camera files whose picture starts a moment after their sound now play and export. The first frame is held until the picture begins, and dissolves into and out of such clips work.
+- Hidden work files left behind by a crash or Force Quit, from exports, project packages and imports, are removed the next time ClipShadows opens. Only files ClipShadows created are touched.
+- An interrupted import no longer leaves a half-copied file in the library.
+- If the disk fills up, the export explains which disk is full before it starts or as soon as it happens. If the destination folder is moved, renamed or disconnected during an export, the message says so. In every case no partial movie is left behind.
+- The Trim button in the timeline shows its icon again.
+
 ## 1.0.0 — 2026-12-15
 
 First public release of ClipShadows, a native video editor for macOS 15 and later. This build is signed with an Apple Development certificate but is not notarized.

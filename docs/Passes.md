@@ -330,3 +330,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** InterfaceTests
 - **Files** Sources/ClipShadows/EditorSmartTools.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/ProjectLibrary.swift, Sources/ClipShadows/SmartAutoTools.swift, tests/InterfaceTests.swift
 - **Next** Bump to 1.1.0 and update the README, changelog and project notes.
+
+## 034 · Release 1.1.0 · 2026-12-15 · PASS
+
+- **Problem** Cycle 2 changes (passes 027 to 033) needed a version, user-facing notes, install instructions and updated project notes.
+- **Change** Version 1.1.0 build 2 in Info.plist; changelog entry; README features, shortcuts, first launch and install.sh usage; .ai-learning audit checklist, performance before and after, test history, known issues, backlog, failed approaches and reusable learnings.
+- **Evidence** check --release before recording: 97 tests passed in debug and release with warnings as errors. Launch measured over 9 alternating runs: 369 ms (1.0.0) vs 437 ms (1.1.0) first window, idle CPU 0.03 % both, footprint 55.9 vs 58.5 MB. install.sh tested only in the scratch folder.
+- **Checks** planner 11 tests passed (0.1s), focused 41 tests passed (4.3s), full 97 tests passed (3.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 97 tests passed (16.1s)
+- **Regression** CleanupTests, ExportTests, InterfaceTests, RangeTests, ReliabilityTests
+- **Files** Resources/Info.plist
+- **Next** Move autosave off the main actor, and have a person check the new layout on screen with VoiceOver, Increase Contrast and Full Keyboard Access.

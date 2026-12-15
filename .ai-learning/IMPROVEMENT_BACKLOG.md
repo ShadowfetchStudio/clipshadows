@@ -2,9 +2,10 @@
 
 Ordered by value. Verify each against the code before starting.
 
-1. Sweep stale `.import-*` staging in the library media folder at launch, with protection for an import that is still running. Consider recoverable names for export staging (KNOWN_ISSUES 1).
-2. Snap export ranges to the export frame grid and cover a cross-rate range (30 fps marks exported at 24 fps) with a decode test (KNOWN_ISSUES 2).
-3. Add a fixture whose picture starts after its sound to test the held head frame from pass 024, including a dissolve into and out of such a clip.
-4. Decide on a silent audio track for picture-only excerpts in paired social exports.
-5. Profile sustained 4K playback with real long-form sources (carried over from passes 018 to 023).
-6. Release work: license, versioning policy, Developer ID signing, notarization and stapling.
+1. Move autosave off the main actor while keeping the on-quit save synchronous and the conflict check (KNOWN_ISSUES 1). Measure with a 1,000-clip project first.
+2. A person should check the new layout on screen: the 1040 × 620 minimum, sidebar and inspector toggles, Increase Contrast, VoiceOver order through the timeline, and Full Keyboard Access. Offscreen renders cannot show focus rings or the selected segment of glass controls.
+3. Reverse playback: test `canPlayReverse` on real H.264/HEVC sources; if false is common, decode a reverse cache for J at 1×.
+4. Hold-K-and-tap-J/L for single-frame shuttle steps (onKeyPress with phases on the timeline).
+5. Developer ID signing, notarization and stapling in `scripts/install.sh` or a release script.
+6. Profile sustained 4K playback with real long-form sources (carried over since pass 018).
+7. Liquid Glass: only the system toolbar uses it today. Consider `.glassEffect()` for the transport bar on macOS 26+ with the material fallback, keeping glass off the picture.

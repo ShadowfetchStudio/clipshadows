@@ -6,3 +6,20 @@
 - `AVAssetExportSession` passthrough of a generated composition failed with -12780 in tests. Use `Fixture.camera` (`AVAssetWriter`) to build multi-track fixtures.
 - `pass.py record` attributes every uncommitted change to the pass. Commit each pass before starting the next, or move later edits aside.
 - `pass.py` runs `swift test` in the repository `.build`. For ad hoc runs use `--scratch-path` outside the repo so the two builds do not contend.
+- A camera file whose picture starts after its sound has an empty edit at the head of the picture track; `timeRange` still starts at zero. Use the span of non-empty `segments` (pass 029).
+- `AVAssetWriter` keeps source times behind an edit list. A range export starting at 0.083 s has samples stamped from 0.083 s in the file; compare frame spacing relative to the first sample, or decode through `AVAssetImageGenerator` at presentation times.
+- `VideoCompositor` blends dissolves in linear light, so a 50 percent mix reads well above 128 in 8-bit gamma values. Test mixes with ranges, not midpoints.
+- `AVAssetWriterInput` accepts generated LPCM silence (`CMAudioSampleBufferCreateReadyWithPacketDescriptions`) and encodes it to AAC or 24-bit PCM like reader output (pass 030).
+- An `hdiutil` 4 MB HFS+ image is a reliable real disk-full test; AVFoundation reports it as AVError -11807 or an underlying ENOSPC. Keep such tests opt-in (`CLIPSHADOWS_DISK_TESTS=1`).
+- `@MainActor` types make their static helpers main-actor isolated too; mark pure helpers `nonisolated` so tests can call them synchronously.
+- `RunLoop.run(until:)` is unavailable in async tests; wrap it in a synchronous `@MainActor` helper to let SwiftUI lay out an `NSHostingView`.
+
+## Reusable across ShadowCode apps
+
+- **Crash-safe staging ledger** (`StagingLedger.swift`): register every hidden temp item with pid and process start time (`sysctl KERN_PROC_PID`), unregister on commit, sweep at launch in a detached task. Delete only strictly generated names; never scan folders the user chose. Copy imports under a hidden name and rename when complete.
+- **Plain export failures** (`ExportFailure`): walk the `NSUnderlyingErrorKey` chain for out-of-space (Cocoa 640, POSIX ENOSPC/EDQUOT, AVError.diskFull), check whether the destination folder still exists, and map permission errors. Preflight free space with `volumeAvailableCapacityForImportantUsage`.
+- **Opt-in offscreen renders**: host the root view in an `NSWindow` at alpha 0 with `.aqua`/`.darkAqua`, spin the run loop, `cacheDisplay` the window's frame view to PNG. Gate on an environment variable naming the output folder. Note that selected segments of glass controls render blank offscreen.
+- **Source-level accessibility and symbol checks**: scan `Sources` for icon-only `Button` labels without `.accessibilityLabel`/`.help`, and assert every `systemImage:`/`systemName:` literal resolves with `NSImage(systemSymbolName:)`. Caught a missing symbol here.
+- **Launch measurement without instrumentation**: spawn the binary inside a test-bundle-ID copy of the app with an isolated data root, poll `CGWindowListCopyWindowInfo` for the pid's first layer-0 window, read CPU and footprint with `proc_pid_rusage`. Alternate old and new builds run by run; parallel builds on the same Mac add hundreds of milliseconds of noise.
+- **Install script pattern** (`scripts/install.sh`): resolve the install folder with `pwd -P`, refuse when a process runs from the bundle (compare resolved folders), stage under a hidden name in the same folder, verify the signature, move the old copy to `.previous`, move the new one in, then delete `.previous`; an EXIT trap restores the old copy on failure. Choose the Apple Development identity by the certificate's OU, not the name.
+- **Bare-key menu shortcuts are safe** next to text fields in AppKit: the field editor receives the key first.

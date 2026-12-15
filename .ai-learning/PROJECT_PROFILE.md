@@ -1,7 +1,8 @@
 # Project profile
 
 - **What**: ClipShadows, a native macOS 15+ video editor (SwiftUI, AppKit, AVFoundation, Core Image, Speech). No third-party dependencies.
-- **Size**: about 7.9k lines of Swift in `Sources/ClipShadows` (one executable target) and `tests/` (Swift Testing, 17 suites).
+- **Size**: about 9k lines of Swift in `Sources/ClipShadows` (one executable target) and `tests/` (Swift Testing, 20 suites, 97 tests of which 2 are opt-in).
+- **Version**: 1.1.0 (build 2), 2026-12-15.
 - **Toolchain verified**: Swift 6.4 (Xcode toolchain), arm64 macOS 27.2, on 2026-12-15.
 - **Focus**: frame accuracy, export quality, encoding reliability, media workflows. Stability and correctness before visuals.
 - **Workflow**: `AGENTS.md` defines the pass loop: `python3 scripts/pass.py plan`, a regression test first, then `pass.py record`. History lives in `docs/Passes.md`.

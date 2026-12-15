@@ -7,5 +7,15 @@ Full per-pass check results are in [docs/Passes.md](../docs/Passes.md) under **C
 | 2026-12-15 | baseline at 023 | 72 passed | 72 passed | 0 warnings |
 | 2026-12-15 | 024 | 73 passed | 73 passed | New `CompositionTests.shortVideoTrackKeepsItsTimingBesideLongerSound` failed 3 frame checks before the fix |
 | 2026-12-15 | 025 | 74 passed | 74 passed | New `RangeTests.rangeAfterTheLastSoundStillExports` failed with "missing its audio mix" before the fix. Debug build has 0 warnings |
+| 2026-12-15 | cycle 2 baseline at 026 (5fa43c6) | 74 passed | 74 passed | 0 warnings; planner 11 passed |
+| 2026-12-15 | 027 | 79 passed | — | New CleanupTests (5). Reproduction by code review: no sweep existed |
+| 2026-12-15 | 028 | 82 passed | — | New RangeTests cross-rate export failed frame count and durations; retimed clip mark was 0.43 frames off grid |
+| 2026-12-15 | 029 | 83 passed | — | New CompositionTests late-picture test failed with “No video frame for late” |
+| 2026-12-15 | 030 | 84 passed | — | Silent-track tests for H.264 and ProRes; pass 025 and replace tests updated to expect a silent track |
+| 2026-12-15 | 031 | 88 passed | — | New ReliabilityTests; removed-folder test caught raw -17913 before. Opt-in disk image test passed with CLIPSHADOWS_DISK_TESTS=1 |
+| 2026-12-15 | 032 | 96 passed | — | New InterfaceTests; symbol test failed on `trim` before the fix. Screenshot test opt-in |
+| 2026-12-15 | 033 | 97 passed (2 opt-in skipped) | 97 passed (check --release) | 0 warnings with -warnings-as-errors |
 
-Not run: live Speech transcription (requires permission and a supported device), UI checks in light and dark windows (these passes did not change UI), and long-form 4K playback.
+Opt-in tests (skipped unless their variable is set): `ReliabilityTests.fullDiskIsExplainedAndLeavesNothing` (`CLIPSHADOWS_DISK_TESTS=1`, mounts a 4 MB disk image) and `InterfaceTests.renderReviewScreenshots` (`CLIPSHADOWS_SCREENSHOT_DIR`). Both were run and passed this cycle.
+
+Not run: live Speech transcription and permission denial (requires a person to answer the prompt), on-screen UI checks by a person (offscreen light and dark renders were reviewed instead), trackpad pinch, VoiceOver and Full Keyboard Access, and long-form 4K playback.

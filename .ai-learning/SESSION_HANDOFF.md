@@ -1,15 +1,16 @@
 # Session handoff
 
-**2026-12-15. Claude Code, one improvement cycle.**
+**2026-12-15. Claude Code, flagship cycle 2 (passes 027 to 034), version 1.1.0 build 2.**
 
-- Baseline at `10498ee`: planner 11, debug 72 and release 72 tests passed, 0 warnings.
-- Pass 024 (`39c6ff1`) keeps picture timing when a source's sound outlasts its video (`CompositionBuilder.swift`). Pass 025 (`b0b6464`) exports a marked range that contains no sound (`HardwareExporter.swift`).
-- After: planner 11, debug 74 and release 74 tests passed, 0 warnings.
-- Nothing was pushed. `dist/` was not touched.
-- Next: IMPROVEMENT_BACKLOG.md items 1 to 3.
+- Baseline at `5fa43c6` (1.0.0): planner 11, debug 74 and release 74 tests passed, 0 warnings. First window 369 ms median, idle CPU 0.03 %, footprint 55.9 MB.
+- After: planner 11, debug 97 and release 97 tests passed (95 run by default; the disk-image and screenshot tests are opt-in and were run separately), 0 warnings. First window 437 ms, idle CPU 0.03 %, footprint 58.5 MB. The launch cost comes from the required `NavigationSplitView` plus `.inspector` layout (PERFORMANCE_BASELINE.md).
+- Fixed: crash staging cleanup (027), export-rate range snapping (028), late picture start (029), silent stereo track (030), plain disk-full and removed-folder errors with a space preflight (031), missing Trim symbol (032), Speech Recognition settings route (033).
+- UI: sidebar library and inspector, searchable sidebar with ⌘F, ContentUnavailableView empty states, tabbed Settings, J/K/L shuttle, pinch zoom, export time remaining and ⌘. cancel, recovery buttons in banners, text-style symbols, accent selection, accessibility and symbol checks. Minimum window 1040 × 620.
+- `scripts/install.sh` was tested only with `INSTALL_DIR` in the session scratch folder: fresh install, update, refusal while running, `--force`, `/tmp` vs `/private/tmp` paths, signature verification with the team MJ53Q33F9P Apple Development identity. Nothing was installed into /Applications and the Dock was not touched.
+- Nothing was pushed or tagged. `dist/` was not touched.
+- Next: IMPROVEMENT_BACKLOG.md items 1 and 2 (autosave off the main actor; a person checks the new layout on screen, with VoiceOver, Increase Contrast and Full Keyboard Access).
 
-Release blockers:
-- Licensed under MIT (LICENSE added 2026-12-15).
-- `build-app.sh` signs ad hoc or with an Apple Development identity. There is no Developer ID signing, notarization or stapling.
-- Version 1.0.0 (build 1) is the first public release, packaged 2026-12-15 (Apple Development signed, not notarized).
+Release blockers (unchanged):
+- Licensed under MIT.
+- Apple Development signing only. No Developer ID signing, notarization or stapling.
 - Entitlements are empty. The app is not sandboxed, which is acceptable outside the Mac App Store.
