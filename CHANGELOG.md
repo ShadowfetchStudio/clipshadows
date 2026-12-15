@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 · Build 4 — 2026-12-15
+
+- Press **⇧M** while reviewing video to name the frame under the playhead. Playback can continue as you type. At an existing marker this renames it.
+- Press **⇧⌘F** to search markers, timeline clips and captions together. Arrow through results and press Return to jump. Escape leaves playback and your workspace alone.
+- Automatically numbered markers avoid name collisions after deletion.
+
 ## 1.2.0 · Build 3 — 2026-12-15
 
 ### A wider editing workspace

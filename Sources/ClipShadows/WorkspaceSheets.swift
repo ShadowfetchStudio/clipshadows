@@ -10,6 +10,8 @@ struct WorkspaceSheet: View {
         case .projects: ProjectBrowser()
         case .export: ExportSheet(project: store.project)
         case .silence, .transcribe: AudioToolSheet(transcribe: choice == .transcribe)
+        case .moments: MomentSearchSheet(project: store.project)
+        case .nameMarker(let draft): MarkerNameSheet(draft: draft)
         case .shortcuts: ShortcutSheet()
         }
     }
@@ -324,6 +326,7 @@ private struct ShortcutSheet: View {
         ("Mark in or out", "I  O"), ("Clear export range", "⌥X"),
         ("Delete and close the gap", "⌘Delete"), ("Add marker", "M"), ("Jump to marker", "⌥←  ⌥→"),
         ("Toggle snapping", "N"), ("Zoom in or out", "⌘=  ⌘−  or pinch"), ("Zoom to fit", "⇧Z"),
+        ("Name marker at playhead", "⇧M"), ("Find in timeline", "⇧⌘F"),
         ("Find in the sidebar", "⌘F"), ("Add caption", "⌘T"),
         ("Edit, color or captions", "⌘1  ⌘2  ⌘3"), ("Library or inspector", "⌥⌘1  ⌥⌘2"),
         ("Show or hide timeline", "⌥⌘3"), ("Mark clip range", "X"),

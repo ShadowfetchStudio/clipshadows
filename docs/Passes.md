@@ -419,3 +419,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Checks** planner 12 tests passed (0.1s), focused 41 tests passed (4.2s), full 131 tests passed (4.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 131 tests passed (30.1s)
 - **Regression** AutosaveTests, DataProtectionTests, DeliveryTests, ExportTests, InterfaceTests, PlaybackDeliveryTests, ReleaseTests, StudioTests
 - **Next** Check installed launch, range export and remote artifact digest.
+
+## 043 · Name a frame during playback and find it across the timeline · 2026-12-15 · PASS
+
+- **Problem** Two default markers could share a label after deletion. Finding a phrase while grading required leaving Color.
+- **Change** Avoid default label collisions, snapshot the marker frame and search one transient index. Seek only on confirmation.
+- **Evidence** Duplicate label reproduced. Hosted arrow and Return test reached five seconds. Inspected light and dark captures. On 2000 rows 100 queries took 39.6 ms with 1.57 ms setup versus 175.8 ms for separate filters.
+- **Checks** planner 12 tests passed (0.1s), focused 31 tests passed (20.7s), full 136 tests passed (7.2s), resources passed (0.0s), diff passed (0.1s), index passed (0.1s), release 136 tests passed (71.7s)
+- **Regression** InterfaceTests, MomentTests, ReleaseTests, TimelineTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineEditing.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/InterfaceTests.swift, tests/MomentTests.swift
+- **Next** Test long transcripts with assistive input and verify the first search after project switching.

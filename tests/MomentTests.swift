@@ -1,0 +1,97 @@
+import Foundation
+import Testing
+@testable import ClipShadows
+
+struct MomentTests {
+    @Test func deletingThenMarkingDoesNotReuseAnExistingLabel() {
+        var project = Fixture.project()
+        project.addMarker(at: 1)
+        project.addMarker(at: 2)
+        project.markers.removeFirst()
+        project.addMarker(at: 3)
+        #expect(Set(project.markers.map(\.name)).count == 2)
+    }
+
+    @Test @MainActor func nameWhileRollingUndoRenameAndReopen() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let store = EditorStore(root: fixture.root, previewEnabled: false)
+        store.makeProject(Fixture.project())
+        store.seek(to: 2.001)
+        store.isPlaying = true
+        store.beginNamingMarker()
+        guard case .nameMarker(let draft) = store.sheet else { Issue.record("No marker draft"); return }
+        #expect(store.project.markers.isEmpty)
+        store.seek(to: 6)
+        store.commitMarker(draft, name: "  First take  ")
+        store.sheet = nil
+        #expect(store.isPlaying && store.playhead == 6)
+        #expect(store.project.markers.first?.time == 2)
+        let id = try #require(store.project.markers.first?.id)
+        store.pause()
+        store.seek(to: 2)
+        store.beginNamingMarker()
+        guard case .nameMarker(let rename) = store.sheet else { Issue.record("No rename"); return }
+        store.commitMarker(rename, name: "Keep")
+        #expect(store.project.markers.count == 1 && store.project.markers.first?.id == id)
+        store.undoManager.undo()
+        #expect(store.project.markers.first?.name == "First take")
+        store.undoManager.redo()
+        #expect(store.flush())
+        store.openProject(try #require(store.revision?.url))
+        #expect(store.project.markers.first?.name == "Keep")
+        store.makeProject(Fixture.project())
+        store.commitMarker(draft, name: "Stale")
+        #expect(store.project.markers.isEmpty)
+    }
+
+    @Test @MainActor func searchDoesNotMoveUntilCommitted() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        var project = Fixture.project()
+        project.clips[1].name = "River"
+        project.markers = [TimelineMarker(time: 3, name: "River bend")]
+        project.captions = [CaptionCue(id: UUID(), text: "Down the rivière", startTime: 1, endTime: 2)]
+        let store = EditorStore(root: fixture.root, previewEnabled: false)
+        store.makeProject(project)
+        store.page = .color
+        store.showLibrary = false
+        let index = MomentIndex(project)
+        #expect(index.matches("  RIV  ").map(\.time) == [1, 3, 5])
+        #expect(index.matches("riviere").first?.time == 1)
+        #expect(index.matches("absent").isEmpty)
+        #expect(store.playhead == 0)
+        let hit = try #require(index.matches("bend").first)
+        store.jump(to: hit)
+        #expect(store.playhead == 3 && store.page == .color && !store.showLibrary)
+        #expect(!store.hasUnsavedChanges)
+        store.edit("Remove") { $0.markers = [] }
+        store.seek(to: 0)
+        store.jump(to: hit)
+        #expect(store.playhead == 0)
+    }
+
+    @Test func measureRepeatedLookup() {
+        var project = Fixture.project(count: 1000)
+        project.captions = (0..<1000).map { CaptionCue(id: UUID(), text: "Review take \($0)", startTime: Double($0), endTime: Double($0+1)) }
+        let terms = ["r", "re", "review", "take 999", "absent"]
+        let baseline = ContinuousClock.now
+        var previous = 0
+        for _ in 0..<20 {
+            for term in terms {
+                previous += project.clips.filter { $0.name.localizedCaseInsensitiveContains(term) }.count
+                previous += project.captions.filter { $0.text.localizedCaseInsensitiveContains(term) }.count
+            }
+        }
+        let start = ContinuousClock.now
+        print("Separate clip and caption filters: \(baseline.duration(to: start))")
+        let index = MomentIndex(project)
+        let ready = ContinuousClock.now
+        var count = 0
+        for _ in 0..<20 {
+            for term in terms { count += index.matches(term).count }
+        }
+        #expect(count == 60020 && count == previous)
+        print("Moment index 2000 rows: \(start.duration(to: ready)), 100 queries: \(ready.duration(to: .now))")
+    }
+}

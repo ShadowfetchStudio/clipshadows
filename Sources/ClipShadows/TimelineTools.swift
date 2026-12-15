@@ -39,8 +39,15 @@ struct TimelineTools: View {
             Divider().frame(height: 16)
             Button { store.insertCaption() } label: { Label("Caption", systemImage: "captions.bubble") }
                 .help("Add caption (⌘T)")
-            Button { store.addMarker() } label: { Label("Marker", systemImage: "bookmark") }
-                .help("Add marker (M)").disabled(!store.hasTimeline)
+            Menu {
+                Button("Name Marker at Playhead…  ⇧M") { store.beginNamingMarker() }
+                Button("Find in Timeline…  ⇧⌘F") { store.sheet = .moments }
+            } label: {
+                Label("Marker", systemImage: "bookmark")
+            } primaryAction: {
+                store.addMarker()
+            }
+            .fixedSize().help("Add marker (M), name a marker or search the timeline").disabled(!store.hasTimeline)
             Menu {
                 Button("Detach Audio") { store.detachAudio() }.disabled(!store.canDetachAudio)
                 Button("Find Silence…") { store.sheet = .silence }

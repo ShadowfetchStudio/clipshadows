@@ -167,6 +167,35 @@ struct InterfaceTests {
         #expect(spoken.hasSuffix("2.5 s, 2× speed, muted, animated"), "\(spoken)")
     }
 
+    @Test @MainActor func momentSearchKeyboardCommit() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.makeProject(Fixture.project())
+        let (window, view) = host(WorkspaceSheet(choice: .moments).environmentObject(editor),
+                                  size: CGSize(width: 510, height: 454))
+        defer { window.close() }
+        func field(_ view: NSView) -> NSSearchField? {
+            if let search = view as? NSSearchField { return search }
+            for child in view.subviews {
+                if let found = field(child) { return found }
+            }
+            return nil
+        }
+        await settle()
+        let search = try #require(field(view))
+        let input = try #require(search.currentEditor() as? NSTextView)
+        search.stringValue = "sample"
+        NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: search)
+        await settle(0.15)
+        input.doCommand(by: #selector(NSResponder.moveDown(_:)))
+        await settle(0.1)
+        #expect(editor.playhead == 0)
+        input.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        await settle(0.1)
+        #expect(editor.playhead == 5)
+    }
+
     @Test @MainActor func findSurvivesAHiddenSidebarAndNoMatches() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -258,6 +287,7 @@ struct InterfaceTests {
             ("main-standard", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1340, height: 840)),
             ("main-empty", AnyView(ClipShadowsRootView().environmentObject(empty)), CGSize(width: 1100, height: 700)),
             ("settings", AnyView(EditorSettings().environmentObject(editor)), CGSize(width: 520, height: 330)),
+            ("moments", AnyView(WorkspaceSheet(choice: .moments).environmentObject(editor)), CGSize(width: 510, height: 454)),
             ("export-sheet", AnyView(WorkspaceSheet(choice: .export).environmentObject(editor)), CGSize(width: 480, height: 470)),
             ("shortcuts", AnyView(WorkspaceSheet(choice: .shortcuts).environmentObject(editor)), CGSize(width: 450, height: 650))
         ]

@@ -24,11 +24,23 @@ extension ClipProject {
         return frame(time)
     }
 
-    mutating func addMarker(at time: Double) {
+    func marker(at time: Double) -> TimelineMarker? {
+        markers.first { abs($0.time - time) < frameDuration * 0.5 }
+    }
+
+    mutating func addMarker(at time: Double, name: String? = nil) {
         let t = min(totalDuration, frame(time))
-        guard !markers.contains(where: { abs($0.time - t) < frameDuration * 0.5 }) else { return }
-        markers.append(TimelineMarker(time: t, name: "Marker \(markers.count + 1)"))
+        guard marker(at: t) == nil else { return }
+        let title = name ?? nextMarkerName()
+        markers.append(TimelineMarker(time: t, name: title))
         markers.sort { $0.time < $1.time }
+    }
+
+    private func nextMarkerName() -> String {
+        var n = markers.count + 1
+        let used = Set(markers.map(\.name))
+        while used.contains("Marker \(n)") { n += 1 }
+        return "Marker \(n)"
     }
 
     func markerTime(from time: Double, forward: Bool) -> Double? {

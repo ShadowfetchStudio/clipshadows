@@ -48,6 +48,8 @@ struct EditorCommands: Commands {
                 store.findRequest = true
             }
             .keyboardShortcut("f")
+            Button("Find in Timeline…") { store.sheet = .moments }
+                .keyboardShortcut("f", modifiers: [.shift, .command]).disabled(!store.hasTimeline)
         }
         CommandGroup(after: .toolbar) {
             Button(store.showLibrary ? "Hide Library" : "Show Library") { store.showLibrary.toggle() }
@@ -102,6 +104,8 @@ struct EditorCommands: Commands {
             Divider()
             Toggle("Snapping", isOn: $store.snapping).keyboardShortcut("n", modifiers: [])
             Button("Add Marker") { store.addMarker() }.keyboardShortcut("m", modifiers: []).disabled(!store.hasTimeline)
+            Button("Name Marker at Playhead…") { store.beginNamingMarker() }
+                .keyboardShortcut("m", modifiers: [.shift]).disabled(!store.hasTimeline)
             Button("Previous Marker") { store.moveToMarker(forward: false) }.keyboardShortcut(.leftArrow, modifiers: [.option])
             Button("Next Marker") { store.moveToMarker(forward: true) }.keyboardShortcut(.rightArrow, modifiers: [.option])
             Divider()

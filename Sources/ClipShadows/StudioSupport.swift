@@ -1,9 +1,10 @@
 import AppKit
 import SwiftUI
 
-enum EditorSheet: String, Identifiable {
+enum EditorSheet: Hashable, Identifiable {
     case projects, create, details, export, transcribe, silence, shortcuts
-    var id: String { rawValue }
+    case moments, nameMarker(MarkerDraft)
+    var id: Self { self }
 }
 
 extension CanvasPreset {
@@ -273,8 +274,10 @@ struct FilterField: NSViewRepresentable {
     let prompt: String
     @Binding var text: String
     @Binding var request: Bool
+    var command: ((Selector) -> Bool)?
 
-    init(prompt: String, text: Binding<String>, request: Binding<Bool> = .constant(false)) {
+    init(prompt: String, text: Binding<String>, request: Binding<Bool> = .constant(false), command: ((Selector) -> Bool)? = nil) {
+        self.command = command
         self.prompt = prompt
         _text = text
         _request = request
@@ -283,6 +286,11 @@ struct FilterField: NSViewRepresentable {
     @MainActor final class Coordinator: NSObject, NSSearchFieldDelegate {
         var field: FilterField
         init(_ field: FilterField) { self.field = field }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            guard !textView.hasMarkedText() else { return false }
+            return field.command?(selector) ?? false
+        }
 
         func controlTextDidChange(_ notification: Notification) {
             if let search = notification.object as? NSSearchField { field.text = search.stringValue }
