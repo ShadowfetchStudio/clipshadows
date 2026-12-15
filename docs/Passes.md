@@ -439,3 +439,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** AutosaveTests, LibraryTests, RevisionTests
 - **Files** Sources/ClipShadows/ProjectLibrary.swift, tests/RevisionTests.swift
 - **Next** Check a missing primary file and a damaged recovery revision.
+
+## 045 · Recover orphaned saves in Projects · 2026-12-15 · PASS
+
+- **Problem** A missing primary disappeared from Projects. Damaged edits lost their searchable title and an unavailable folder appeared empty.
+- **Change** List both revision filenames, validate previous saves, present loading and retry states, and recover a readable prior edit under a new identity.
+- **Evidence** Both recovery cases failed before. A missing primary now restores the previous title with the original bytes untouched. Wrong IDs, links and an inaccessible folder have tests.
+- **Checks** planner 12 tests passed (0.1s), focused 34 tests passed (6.8s), full 142 tests passed (18.3s), resources passed (0.0s), diff passed (0.1s), index passed (0.5s)
+- **Regression** HistoryTests, LibraryTests, PackageTests, RecoveryTests
+- **Files** Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/ProjectLibrary.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/AutosaveTests.swift, tests/HistoryTests.swift, tests/InterfaceTests.swift, tests/LibraryTests.swift, tests/PackageTests.swift, tests/ProjectBoundsTests.swift, tests/RecoveryTests.swift
+- **Next** Inspect the picker with mixed healthy and missing primary files.

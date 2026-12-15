@@ -126,7 +126,7 @@ struct ProjectBoundsTests {
         project.clips[0].sourceEnd = 1e15 + 1
         try ProjectLibrary.encoded(project).write(to: package.appending(path: "project.json"))
         await #expect(throws: EditorError.self) { try await ProjectPackage.read(package, into: library) }
-        #expect(library.list().isEmpty)
+        #expect(try library.list().isEmpty)
         #expect(try FileManager.default.contentsOfDirectory(atPath: library.media.path).isEmpty)
     }
 

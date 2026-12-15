@@ -53,7 +53,7 @@ struct AutosaveTests {
         await Task.yield()
         #expect(editor.project.name == "Other")
         #expect(try library.current()?.project.name == "Other")
-        let previous = try #require(library.list().first { $0.name == "Second" })
+        let previous = try #require(try library.list().first { $0.name == "Second" })
         #expect(try library.open(library.backupURL(previous.url)).project.name == "First")
         #expect(!editor.hasUnsavedChanges)
         #expect(!editor.saveFailed)
@@ -114,7 +114,7 @@ struct AutosaveTests {
         try await Task.sleep(for: .milliseconds(80))
         #expect(editor.revision?.project.id == sample.id)
         #expect(try library.current()?.project.id == sample.id)
-        #expect(library.list().count == 2)
+        #expect(try library.list().count == 2)
     }
 
     @Test func pointerFailureKeepsCreatedRevisionForRetry() throws {
@@ -134,6 +134,6 @@ struct AutosaveTests {
         #expect(!editor.saveFailed)
         #expect(editor.errorBanner == nil)
         #expect(try library.current()?.project.name == "New")
-        #expect(library.list().count == 1)
+        #expect(try library.list().count == 1)
     }
 }

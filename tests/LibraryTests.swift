@@ -23,7 +23,7 @@ struct LibraryTests {
         let other = try library.create(ClipProject())
         try library.activate(other)
         #expect(try library.current()?.project.id == other.project.id)
-        #expect(library.list().count == 2)
+        #expect(try library.list().count == 2)
         original.name = "Third revision"
         revision = try library.save(original, replacing: revision)
         #expect(try library.backup(of: revision).name == "Second revision")

@@ -95,15 +95,15 @@ private struct ProjectBrowser: View {
         entries.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
     }
     private var selected: ProjectLibrary.Entry? { filtered.first { $0.id == selection } }
-    private var canRecover: Bool {
-        guard let url = selected?.url, let library = store.library else { return false }
-        return FileManager.default.fileExists(atPath: library.backupURL(url).path)
-    }
+    @State private var loading = true
+    @State private var failure: String?
+    @State private var retry = 0
+    @State private var focusSearch = true
 
     var body: some View {
         VStack(spacing: 14) {
             SheetHeader(symbol: "folder", title: "Projects", detail: "Open an edit or recover its previous save as a copy.")
-            FilterField(prompt: "Search projects", text: $search)
+            FilterField(prompt: "Search projects", text: $search, request: $focusSearch, command: navigate)
             List(selection: $selection) {
                 ForEach(filtered) { entry in
                     HStack(spacing: 12) {
@@ -111,9 +111,17 @@ private struct ProjectBrowser: View {
                             .font(.title3)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(entry.name).font(.headline).lineLimit(1)
-                            if entry.isReadable {
-                                Text("\(entry.date.formatted(date: .abbreviated, time: .shortened)) · \(entry.duration.durationText)")
-                                    .font(.callout).foregroundStyle(.secondary)
+                            if entry.isReadable || entry.needsRecovery {
+                                HStack(spacing: 6) {
+                                    if entry.needsRecovery {
+                                        Text("Previous save").fontWeight(.medium).foregroundStyle(.primary)
+                                    }
+                                    Text(entry.date.formatted(date: .abbreviated, time: .shortened))
+                                    Text("·").accessibilityHidden(true)
+                                    Text(entry.duration.durationText).monospacedDigit()
+                                }.font(.callout).foregroundStyle(.secondary)
+                            } else {
+                                Text("No readable save found").font(.callout).foregroundStyle(.secondary)
                             }
                         }
                         Spacer()
@@ -122,9 +130,17 @@ private struct ProjectBrowser: View {
                     .padding(.vertical, 5).contentShape(Rectangle()).tag(entry.url)
                 }
             }
-            .onSubmit { open(false) }
+            .onSubmit { open(selected?.needsRecovery == true) }
             .overlay {
-                if !entries.isEmpty && filtered.isEmpty { NoMatches() }
+                if loading {
+                    ProgressView("Reading projects…").controlSize(.small)
+                } else if let failure {
+                    VStack(spacing: 10) {
+                        Label("Couldn’t Read Projects", systemImage: "exclamationmark.triangle").font(.headline)
+                        Text(failure).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        Button("Try Again") { retry += 1 }
+                    }.padding()
+                } else if !entries.isEmpty && filtered.isEmpty { NoMatches() }
                 else if entries.isEmpty {
                     LibraryPlaceholder(symbol: "film.stack", title: "No saved projects", detail: "Create a project or import media to get started.")
                 }
@@ -133,27 +149,65 @@ private struct ProjectBrowser: View {
             .clipShape(RoundedRectangle(cornerRadius: 8))
             HStack {
                 Button("New Project…") { store.sheet = .create }
-                Button("Recover Copy") { open(true) }.disabled(!canRecover)
+                if selected?.isReadable == true && selected?.canRecover == true {
+                    Button("Recover Copy") { open(true) }.help("Open the previous save as a separate project")
+                }
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Open") { open(false) }.keyboardShortcut(.defaultAction).disabled(selected?.isReadable != true)
+                Button(selected?.needsRecovery == true ? "Recover Copy" : "Open") {
+                    open(selected?.needsRecovery == true)
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(selected?.isReadable != true && selected?.needsRecovery != true)
             }
         }
         .padding(22).frame(width: 540)
-        .task {
-            store.flush()
-            // Reading every project file happens off the main thread.
-            guard let library = store.library else { return }
-            entries = await Task.detached(priority: .userInitiated) { library.list() }.value
-            selection = store.revision?.url ?? entries.first?.url
+        .task(id: retry) {
+            loading = true
+            failure = nil
+            guard store.flush(), let library = store.library else {
+                loading = false
+                failure = store.errorBanner ?? "Check access to the library and try again."
+                return
+            }
+            let scan = Task.detached(priority: .userInitiated) { try library.list() }
+            do {
+                let files = try await withTaskCancellationHandler {
+                    try await scan.value
+                } onCancel: { scan.cancel() }
+                try Task.checkCancellation()
+                entries = files
+                selection = store.revision?.url
+                if selected == nil { selection = filtered.first?.url }
+            } catch is CancellationError {
+                return
+            } catch {
+                failure = error.localizedDescription
+            }
+            loading = false
         }
         .onChange(of: search) { _, _ in
             if selected == nil { selection = filtered.first?.url }
         }
     }
 
+    private func navigate(_ action: Selector) -> Bool {
+        switch action {
+        case #selector(NSResponder.insertNewline(_:)):
+            open(selected?.needsRecovery == true)
+        case #selector(NSResponder.moveUp(_:)), #selector(NSResponder.moveDown(_:)):
+            let rows = filtered
+            guard !rows.isEmpty else { return true }
+            let delta = action == #selector(NSResponder.moveUp(_:)) ? -1 : 1
+            let current = rows.firstIndex { $0.url == selection } ?? 0
+            selection = rows[min(rows.count - 1, max(0, current + delta))].url
+        default: return false
+        }
+        return true
+    }
+
     private func open(_ recover: Bool) {
-        guard let selection = selected?.url, recover ? canRecover : selected?.isReadable == true else { return }
+        guard let selection = selected?.url, recover ? selected?.canRecover == true : selected?.isReadable == true else { return }
         store.openProject(selection, recovering: recover)
         dismiss()
     }

@@ -282,7 +282,15 @@ struct InterfaceTests {
             }
             return view.subviews.contains { showFrame(in: $0) }
         }
+        let library = try #require(editor.library)
+        var previous = Fixture.project()
+        previous.name = "Evening on the lake"
+        let saved = try library.create(previous)
+        previous.name = "Later edit"
+        _ = try library.save(previous, replacing: saved)
+        try FileManager.default.removeItem(at: saved.url)
         let views: [(String, AnyView, CGSize)] = [
+            ("projects", AnyView(WorkspaceSheet(choice: .projects).environmentObject(editor)), CGSize(width: 540, height: 440)),
             ("main-minimum", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1040, height: 620)),
             ("main-standard", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1340, height: 840)),
             ("main-empty", AnyView(ClipShadowsRootView().environmentObject(empty)), CGSize(width: 1100, height: 700)),

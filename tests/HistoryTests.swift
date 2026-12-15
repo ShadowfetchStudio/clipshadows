@@ -41,7 +41,7 @@ struct HistoryTests {
         #expect(editor.project.name == "B")
         editor.openProject(first, recovering: true)
         #expect(editor.project.name == "A Recovered")
-        #expect(editor.projects.count == 3)
+        #expect(try editor.library?.list().count == 3)
         editor.openProject(first)
         #expect(editor.project.name == "B")
     }

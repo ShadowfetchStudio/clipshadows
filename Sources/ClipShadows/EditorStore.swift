@@ -100,7 +100,7 @@ final class EditorStore: ObservableObject {
                 clipContextID = project.clips.first?.id
             }
         } catch {
-            errorBanner = "The last project couldn’t be opened. Its file is intact. Open Projects to recover a previous save."
+            errorBanner = "Couldn’t open the last project. Open Projects to check for a previous save."
             errorRecovery = .openProjects
         }
         refreshMediaIndex()
@@ -140,8 +140,6 @@ final class EditorStore: ObservableObject {
     }
 
     // MARK: Project lifecycle
-
-    var projects: [ProjectLibrary.Entry] { library?.list() ?? [] }
 
     private func snapshotForSave() -> ProjectSave {
         ProjectSave(project: project, base: revision, library: library, generation: editGeneration)
@@ -244,7 +242,7 @@ final class EditorStore: ObservableObject {
         guard let library, flush() else { return }
         do {
             if recovering {
-                var copy = try library.open(library.backupURL(url)).project
+                var copy = try library.recoveryProject(for: url)
                 copy.id = UUID()
                 copy.name += " Recovered"
                 copy.updatedAt = .now

@@ -25,6 +25,8 @@ struct ProjectLibrary: Sendable {
         let date: Date
         let duration: Double
         let isReadable: Bool
+        let canRecover: Bool
+        var needsRecovery: Bool { !isReadable && canRecover }
         var id: URL { url }
     }
 
@@ -106,11 +108,15 @@ struct ProjectLibrary: Sendable {
             if let id = UUID(uuidString: key) { return try open(projectURL(id)) }
         }
         if fm.fileExists(atPath: legacyURL.path) { return try open(legacyURL) }
-        if let first = list().first { return try open(first.url) }
+        if let first = try list().first(where: { $0.isReadable }) { return try open(first.url) }
         return nil
     }
 
     func open(_ url: URL) throws -> Revision {
+        let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard info.isRegularFile == true, info.isSymbolicLink != true else {
+            throw EditorError("This project must be a regular file, not a link or folder.")
+        }
         let bytes = try Data(contentsOf: url)
         return Revision(project: try decode(bytes), url: url, bytes: bytes)
     }
@@ -161,16 +167,38 @@ struct ProjectLibrary: Sendable {
         return Revision(project: project, url: revision.url, bytes: bytes)
     }
 
-    func list() -> [Entry] {
-        var files = ((try? fm.contentsOfDirectory(at: projects, includingPropertiesForKeys: nil)) ?? [])
-            .filter { $0.pathExtension == "json" && UUID(uuidString: $0.deletingPathExtension().lastPathComponent) != nil }
-        if fm.fileExists(atPath: legacyURL.path) { files.append(legacyURL) }
-        return files.map { url in
-            let project = try? open(url).project
-            return Entry(url: url, name: project?.name ?? "Unreadable project", date: project?.updatedAt ?? .distantPast,
-                         duration: project?.totalDuration ?? 0, isReadable: project != nil)
-        }.sorted { $0.date > $1.date }
+    func recoveryProject(for url: URL) throws -> ClipProject {
+        let recovered = try open(backupURL(url)).project
+        guard url == legacyURL || UUID(uuidString: url.deletingPathExtension().lastPathComponent) == recovered.id else {
+            throw EditorError("This previous save belongs to a different project.")
+        }
+        return recovered
     }
+
+    func list() throws -> [Entry] {
+        let filenames = try fm.contentsOfDirectory(atPath: projects.path)
+        var urls = Set<URL>()
+        for filename in filenames {
+            let url = projects.appending(path: filename, directoryHint: .notDirectory)
+            let primary = url.pathExtension == "previous" ? url.deletingPathExtension() : url
+            if primary.pathExtension == "json", UUID(uuidString: primary.deletingPathExtension().lastPathComponent) != nil {
+                urls.insert(primary)
+            }
+        }
+        if fm.fileExists(atPath: legacyURL.path) || fm.fileExists(atPath: backupURL(legacyURL).path) {
+            urls.insert(legacyURL)
+        }
+        return try urls.map { url in
+            try Task.checkCancellation()
+            let current = try? open(url).project
+            let previous = fm.fileExists(atPath: backupURL(url).path) ? try? recoveryProject(for: url) : nil
+            let display = current ?? previous
+            return Entry(url: url, name: display?.name ?? "Unreadable project",
+                         date: display?.updatedAt ?? .distantPast, duration: display?.totalDuration ?? 0,
+                         isReadable: current != nil, canRecover: previous != nil)
+        }.sorted { $0.date == $1.date ? $0.url.path < $1.url.path : $0.date > $1.date }
+    }
+
 }
 
 private extension ClipTransform {

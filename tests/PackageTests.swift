@@ -31,7 +31,7 @@ struct PackageTests {
         #expect(first.project.mediaPool.map(\.name) == source.mediaPool.prefix(4).map(\.name))
         let second = try await ProjectPackage.read(target, into: receiver)
         #expect(second.project.id != first.project.id)
-        #expect(receiver.list().count == 2)
+        #expect(try receiver.list().count == 2)
         for (a, b) in zip(first.project.mediaPool, second.project.mediaPool) {
             #expect(a.relativePath != b.relativePath)
             #expect(try Data(contentsOf: receiver.media.appending(path: a.relativePath)) ==
@@ -60,7 +60,7 @@ struct PackageTests {
         try fm.removeItem(at: file)
         try Data("broken".utf8).write(to: file)
         await #expect(throws: (any Error).self) { try await ProjectPackage.read(url, into: receiver) }
-        #expect(receiver.list().isEmpty)
+        #expect(try receiver.list().isEmpty)
         #expect(try fm.contentsOfDirectory(atPath: receiver.media.path).isEmpty)
     }
 
