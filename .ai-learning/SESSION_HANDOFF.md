@@ -1,5 +1,9 @@
 # Session handoff
 
+## 1.6.0 build 7 · 2026-12-15
+
+Start with [startup, stress and accessibility results](1.6-ProductExcellence.md) and passes 054–057. Keep fresh and returning launches separate. Run PlaybackDeliveryTests, InterfaceTests and MomentTests before changing search or preview setup. Protect stale matches and the empty player lifecycle. Recheck the slow save and fitted seek tail on an idle Mac. Run a spoken VoiceOver session before claiming end-to-end screen reader validation.
+
 ## 1.5.0 build 6 · 2026-12-15
 
 Read [the excerpt review](1.5-ProductExcellence.md) and passes 049–053. Run ExcerptTests, MomentTests, RangeTests, RenderTests and ExportTests. Keep transition tails when narrowing dependencies. Preserve explicit marks across Undo. Match sample counts to the selected output rate. Use CS_PARALLEL=1 with --filter concurrentDelivery to stress three isolated editors. Separate first-use setup from returning exports. Next, profile long camera files and filter-to-action latency under load. Developer ID, notarization and assisted accessibility testing remain open.
