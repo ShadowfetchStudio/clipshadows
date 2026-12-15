@@ -1,0 +1,91 @@
+import SwiftUI
+
+struct TimelineTools: View {
+    @EnvironmentObject private var store: EditorStore
+
+    var body: some View {
+        HStack(spacing: 9) {
+            Button { store.splitSelectedOrPlayhead() } label: { Label("Split", systemImage: "scissors") }
+                .disabled(!store.canSplit).help("Split at playhead (⌘B)")
+            Menu {
+                Button("Trim Start to Playhead") { store.trimToPlayhead(.start) }.disabled(!store.canSplit)
+                Button("Trim End to Playhead") { store.trimToPlayhead(.end) }.disabled(!store.canSplit)
+                Divider()
+                Button("Close Track Gaps") { store.closeGaps() }.disabled(store.project.clips.isEmpty)
+            } label: { Label("Trim", systemImage: "trim") }.fixedSize()
+            IconButton("Duplicate clip (⌘D)", "plus.square.on.square") { store.duplicateSelectedClip() }
+                .disabled(store.selectedClip == nil)
+            IconButton("Delete selection (Delete)", "trash") { store.deleteSelectedClip(ripple: false) }
+                .disabled(!store.hasSelection)
+            Divider().frame(height: 16)
+            Button { store.insertCaption() } label: { Label("Caption", systemImage: "captions.bubble") }
+                .help("Add caption (⌘T)")
+            Button { store.addMarker() } label: { Label("Marker", systemImage: "bookmark") }
+                .help("Add marker (M)").disabled(!store.hasTimeline)
+            Menu {
+                Button("Find Silence…") { store.sheet = .silence }
+                Button("Transcribe Clip…") { store.sheet = .transcribe }
+            } label: { Label("Audio", systemImage: "waveform") }.fixedSize().disabled(!store.selectedHasAudio || store.busy)
+            Spacer()
+            Toggle(isOn: $store.snapping) { Label("Snapping", systemImage: "arrow.right.and.line.vertical.and.arrow.left") }
+                .toggleStyle(.button).labelStyle(.iconOnly).help("Snap to clips, markers and playhead (N)")
+            Divider().frame(height: 16)
+            HStack(spacing: 3) {
+                IconButton("Zoom out (⌘−)", "minus.magnifyingglass", size: 12) { store.setZoom(store.timelineZoom / 1.5) }
+                Slider(value: Binding(get: { log2(max(store.timelineZoom, 0.0001)) },
+                                      set: { store.setZoom(pow(2, $0)) }),
+                       in: log2(min(1, store.fitZoom, store.timelineZoom))...log2(500))
+                    .frame(width: 90).accessibilityLabel("Timeline zoom")
+                IconButton("Zoom in (⌘+)", "plus.magnifyingglass", size: 12) { store.setZoom(store.timelineZoom * 1.5) }
+                IconButton("Zoom to fit (⇧Z)", "arrow.left.and.right.square", size: 14) { store.setZoom(store.fitZoom) }
+            }
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 14)
+        .frame(height: 38)
+    }
+}
+
+struct TimelineStatus: View {
+    @EnvironmentObject private var store: EditorStore
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if store.isExporting {
+                ProgressView(value: store.exportProgress).frame(width: 125)
+                Text(store.exportStatus)
+                Text(store.exportProgress.formatted(.percent.precision(.fractionLength(0)))).monospacedDigit()
+                Button("Cancel") { store.cancelExport() }.controlSize(.mini)
+            } else if store.isProcessingTool || store.isImporting {
+                ProgressView().controlSize(.mini)
+                Text(store.isImporting ? store.importStatus : store.toolStatus)
+                if store.isProcessingTool {
+                    Button("Cancel") { store.toolTask?.cancel() }.controlSize(.mini)
+                }
+            } else if let message = store.statusBanner {
+                Text(message).lineLimit(1)
+                    .task(id: message) {
+                        do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                        if store.statusBanner == message { store.statusBanner = nil }
+                    }
+            } else {
+                Label(store.hasUnsavedChanges ? "Saving…" : store.revision == nil ? "New project" : "Saved",
+                      systemImage: store.hasUnsavedChanges ? "clock" : "checkmark.circle")
+                if let clip = store.selectedClip {
+                    Divider().frame(height: 12)
+                    Text("\(clip.name) · \(clip.timelineDuration.durationText)").lineLimit(1)
+                }
+            }
+            if !store.lastExport.isEmpty, !store.isExporting {
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(store.lastExport) }
+                    .buttonStyle(.link)
+            }
+            Spacer()
+            Text("\(store.project.clips.count) \(store.project.clips.count == 1 ? "clip" : "clips") · \(store.project.captions.count) captions")
+            Divider().frame(height: 12)
+            IconButton("Keyboard shortcuts (⌘/)", "keyboard", size: 13) { store.sheet = .shortcuts }
+        }
+        .font(.caption).foregroundStyle(.secondary)
+        .padding(.horizontal, 14).frame(height: 26)
+    }
+}

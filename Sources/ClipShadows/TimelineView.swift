@@ -1,382 +1,437 @@
-import AVKit
 import SwiftUI
 
-enum CSTheme {
-    static let bg = Color(red: 0.055, green: 0.065, blue: 0.085)
-    static let panel = Color(red: 0.095, green: 0.11, blue: 0.14)
-    static let card = Color(red: 0.125, green: 0.14, blue: 0.175)
-    static let border = Color.white.opacity(0.09)
-    static let accent = Color(red: 1.0, green: 0.31, blue: 0.17) // Vermilion ember
-    static let silver = Color(red: 0.78, green: 0.84, blue: 0.92)
-    static let videoTrack = Color(red: 0.18, green: 0.44, blue: 0.78)
-    static let voiceTrack = Color(red: 0.16, green: 0.62, blue: 0.46)
-    static let musicTrack = Color(red: 0.48, green: 0.34, blue: 0.76)
-    static let captionTrack = Color(red: 0.92, green: 0.64, blue: 0.16)
-    static let good = Color(red: 0.24, green: 0.84, blue: 0.56)
-}
-
-// MARK: - Live AVPlayerView Wrapper (No Chrome, Crisp Aspect)
-
-struct ProgramMonitorView: NSViewRepresentable {
-    let player: AVPlayer
-
-    func makeNSView(context: Context) -> AVPlayerView {
-        let view = AVPlayerView()
-        view.player = player
-        view.controlsStyle = .none
-        view.videoGravity = .resizeAspect
-        view.wantsLayer = true
-        view.layer?.backgroundColor = NSColor.black.cgColor
-        return view
-    }
-
-    func updateNSView(_ nsView: AVPlayerView, context: Context) {
-        if nsView.player !== player {
-            nsView.player = player
-        }
-    }
-}
-
-// MARK: - Social Media & Broadcast Safe-Zone Overlay
-
-struct SafeZoneGuideView: View {
-    let overlay: SafeZoneOverlay
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            switch overlay {
-            case .none:
-                EmptyView()
-            case .tiktok, .reels, .shorts:
-                ZStack {
-                    // Right-side social action buttons zone
-                    Rectangle()
-                        .fill(Color.red.opacity(0.14))
-                        .frame(width: w * 0.18, height: h * 0.45)
-                        .position(x: w * 0.91, y: h * 0.62)
-                    // Bottom caption & handle zone
-                    Rectangle()
-                        .fill(Color.red.opacity(0.14))
-                        .frame(width: w, height: h * 0.20)
-                        .position(x: w * 0.5, y: h * 0.90)
-                    // Top status bar / search zone
-                    Rectangle()
-                        .fill(Color.red.opacity(0.10))
-                        .frame(width: w, height: h * 0.11)
-                        .position(x: w * 0.5, y: h * 0.055)
-                    // Clean safe box outline
-                    RoundedRectangle(cornerRadius: 4)
-                        .strokeBorder(CSTheme.accent.opacity(0.75), style: StrokeStyle(lineWidth: 1.2, dash: [6, 4]))
-                        .frame(width: w * 0.78, height: h * 0.66)
-                        .position(x: w * 0.42, y: h * 0.46)
-                }
-                .allowsHitTesting(false)
-            case .broadcast:
-                ZStack {
-                    Rectangle()
-                        .strokeBorder(Color.yellow.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
-                        .frame(width: w * 0.90, height: h * 0.90)
-                    Rectangle()
-                        .strokeBorder(Color.cyan.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                        .frame(width: w * 0.80, height: h * 0.80)
-                }
-                .allowsHitTesting(false)
-            }
-        }
-    }
-}
-
-// MARK: - Multi-Track Non-Linear Timeline
-
 struct MultiTrackTimelineView: View {
-    @EnvironmentObject var store: EditorStore
-
-    private let headerWidth: CGFloat = 92
+    @EnvironmentObject private var store: EditorStore
+    @State private var offset = 0.0
+    @State private var position = ScrollPosition(x: 0)
+    private let header: CGFloat = 106
+    private let laneOrder: [TrackKind] = [.videoOverlay, .videoMain, .audioVoice, .audioMusic]
 
     var body: some View {
         VStack(spacing: 0) {
-            timelineToolbar
-            Divider().overlay(CSTheme.border)
-
-            let totalSec = max(20.0, store.project.totalDuration + 10.0)
-            let pps = CGFloat(store.timelineZoom)
-            let trackWidth = max(760, CGFloat(totalSec) * pps)
-
-            HStack(spacing: 0) {
-                // Track Labels Column
-                VStack(spacing: 0) {
-                    Text("TC")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .frame(width: headerWidth, height: 24)
-                        .background(CSTheme.panel)
-                    Divider().overlay(CSTheme.border)
-
-                    trackHeader(tag: "T1", label: "Captions", color: CSTheme.captionTrack, height: 34)
-                    Divider().overlay(CSTheme.border)
-                    trackHeader(tag: "V1", label: "Video 4K", color: CSTheme.videoTrack, height: 54)
-                    Divider().overlay(CSTheme.border)
-                    trackHeader(tag: "A1", label: "Voice", color: CSTheme.voiceTrack, height: 42)
-                    Divider().overlay(CSTheme.border)
-                    trackHeader(tag: "A2", label: "Music", color: CSTheme.musicTrack, height: 38)
-                    Spacer(minLength: 0)
-                }
-                .frame(width: headerWidth)
-                .background(CSTheme.panel)
-                .overlay(alignment: .trailing) {
-                    Rectangle().fill(CSTheme.border).frame(width: 1)
-                }
-
-                // Scrollable Tracks + Playhead
-                ScrollView(.horizontal, showsIndicators: true) {
-                    ZStack(alignment: .topLeading) {
-                        VStack(spacing: 0) {
-                            // Time Ruler
-                            timeRuler(totalSeconds: totalSec, pps: pps, width: trackWidth)
-                            Divider().overlay(CSTheme.border)
-
-                            // T1 Captions Track
-                            captionLane(width: trackWidth, pps: pps, height: 34)
-                            Divider().overlay(CSTheme.border)
-
-                            // V1 Video Track
-                            clipLane(track: .videoMain, color: CSTheme.videoTrack, width: trackWidth, pps: pps, height: 54)
-                            Divider().overlay(CSTheme.border)
-
-                            // A1 Voiceover Track
-                            clipLane(track: .audioVoice, color: CSTheme.voiceTrack, width: trackWidth, pps: pps, height: 42)
-                            Divider().overlay(CSTheme.border)
-
-                            // A2 Music Track
-                            clipLane(track: .audioMusic, color: CSTheme.musicTrack, width: trackWidth, pps: pps, height: 38)
-                            Spacer(minLength: 0)
+            TimelineTools()
+            Divider()
+            GeometryReader { geo in
+                let available = max(1, geo.size.width - header)
+                let duration = store.project.totalDuration
+                let zoom = store.timelineZoom
+                let width = max(available, duration * zoom + 100)
+                let unit = max(1, (geo.size.height - 26) / 5.45)
+                let viewport = TimelineViewport(left: offset, width: available, zoom: zoom)
+                HStack(spacing: 0) {
+                    labels(unit: unit)
+                        .frame(width: header)
+                        .overlay(alignment: .trailing) { Divider() }
+                    ScrollView(.horizontal) {
+                        ZStack(alignment: .topLeading) {
+                            VStack(spacing: 0) {
+                                TimelineRuler(viewport: viewport)
+                                    .frame(width: width, height: 26)
+                                CaptionLane(viewport: viewport, height: unit * 0.78)
+                                    .frame(width: width, height: unit * 0.78)
+                                ForEach(laneOrder, id: \.self) { lane in
+                                    let height = laneHeight(lane, unit: unit)
+                                    ClipLane(lane: lane, viewport: viewport, height: height)
+                                        .frame(width: width, height: height)
+                                }
+                            }
+                            playhead(height: geo.size.height).offset(x: store.playhead * zoom - 5)
                         }
-
-                        // Playhead Line
-                        let px = CGFloat(store.playhead) * pps
-                        VStack(spacing: 0) {
-                            Image(systemName: "arrowtriangle.down.fill")
-                                .font(.system(size: 10))
-                                .foregroundStyle(CSTheme.accent)
-                            Rectangle()
-                                .fill(CSTheme.accent)
-                                .frame(width: 1.5, height: 190)
-                        }
-                        .offset(x: px - 5)
-                        .allowsHitTesting(false)
+                        .frame(width: width, height: geo.size.height, alignment: .topLeading)
+                        .coordinateSpace(name: "timeline")
                     }
-                    .frame(width: trackWidth, alignment: .leading)
+                    .scrollIndicators(.hidden)
+                    .scrollPosition($position)
+                    .onScrollGeometryChange(for: CGFloat.self) { max(0, $0.contentOffset.x) } action: { _, x in
+                        offset = x
+                    }
                 }
-                .background(CSTheme.bg)
-            }
-        }
-        .background(CSTheme.panel)
-    }
-
-    private var timelineToolbar: some View {
-        HStack(spacing: 10) {
-            Button {
-                store.splitSelectedOrPlayhead()
-            } label: {
-                Label("Split (⌘B)", systemImage: "scissors")
-                    .font(.system(size: 11.5, weight: .semibold))
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-
-            Button {
-                store.deleteSelectedClip(ripple: true)
-            } label: {
-                Label("Ripple Delete", systemImage: "trash")
-                    .font(.system(size: 11.5, weight: .semibold))
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .disabled(store.selectedClip == nil)
-
-            Button {
-                store.duplicateSelectedClip()
-            } label: {
-                Label("Duplicate", systemImage: "plus.square.on.square")
-                    .font(.system(size: 11.5, weight: .semibold))
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .disabled(store.selectedClip == nil)
-
-            Divider().frame(height: 16)
-
-            Button {
-                store.removeDeadAirOnSelectedClip()
-            } label: {
-                Label("Remove Dead Air", systemImage: "waveform.path.badge.minus")
-                    .font(.system(size: 11.5, weight: .semibold))
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .disabled(store.selectedClip == nil || store.isProcessingTool)
-
-            Button {
-                store.generateAutoCaptions()
-            } label: {
-                Label("Auto-Captions", systemImage: "captions.bubble.fill")
-                    .font(.system(size: 11.5, weight: .semibold))
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .disabled(store.project.clips.isEmpty || store.isProcessingTool)
-
-            Button {
-                store.addManualCaption()
-            } label: {
-                Label("+ Title", systemImage: "textformat")
-                    .font(.system(size: 11.5, weight: .semibold))
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-
-            Spacer()
-
-            HStack(spacing: 6) {
-                Image(systemName: "minus.magnifyingglass")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                Slider(value: $store.timelineZoom, in: 16...120)
-                    .frame(width: 90)
-                Image(systemName: "plus.magnifyingglass")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-    }
-
-    private func trackHeader(tag: String, label: String, color: Color, height: CGFloat) -> some View {
-        HStack(spacing: 6) {
-            Text(tag)
-                .font(.system(size: 10, weight: .black, design: .monospaced))
-                .padding(.horizontal, 5)
-                .padding(.vertical, 2)
-                .background(color.opacity(0.25))
-                .foregroundStyle(color)
-                .clipShape(RoundedRectangle(cornerRadius: 4))
-            Text(label)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(CSTheme.silver)
-                .lineLimit(1)
-            Spacer()
-        }
-        .padding(.horizontal, 8)
-        .frame(width: headerWidth, height: height)
-    }
-
-    private func timeRuler(totalSeconds: Double, pps: CGFloat, width: CGFloat) -> some View {
-        let step = pps < 28 ? 5 : (pps < 60 ? 2 : 1)
-        return ZStack(alignment: .leading) {
-            Rectangle().fill(CSTheme.panel.opacity(0.7))
-            ForEach(Array(stride(from: 0, through: Int(totalSeconds), by: step)), id: \.self) { sec in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(String(format: "%02d:%02d", sec / 60, sec % 60))
-                        .font(.system(size: 9.5, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                    Rectangle()
-                        .fill(Color.white.opacity(0.2))
-                        .frame(width: 1, height: 6)
+                .onChange(of: available, initial: true) { _, w in updateFit(w, duration) }
+                .onChange(of: duration) { _, value in updateFit(available, value) }
+                .onChange(of: zoom) { _, newZoom in
+                    position.scrollTo(x: max(0, min(width - available, store.playhead * newZoom - available * 0.44)))
                 }
-                .offset(x: CGFloat(sec) * pps)
-            }
-        }
-        .frame(width: width, height: 24)
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { value in
-                    let sec = max(0, Double(value.location.x / pps))
-                    store.seek(to: sec)
+                .onChange(of: store.playhead) { _, time in
+                    let x = time * zoom
+                    if x < offset || x > offset + available - 2 {
+                        position.scrollTo(x: max(0, min(width - available, x - available * (store.isPlaying ? 0.12 : 0.5))))
+                    }
                 }
-        )
+            }
+            Divider()
+            TimelineStatus()
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    private func captionLane(width: CGFloat, pps: CGFloat, height: CGFloat) -> some View {
+    private func updateFit(_ width: Double, _ duration: Double) {
+        store.fitZoom = min(500, max(0.0001, (width - 28) / max(1, duration)))
+    }
+
+    private func laneHeight(_ lane: TrackKind, unit: CGFloat) -> CGFloat {
+        switch lane {
+        case .videoMain: return unit * 1.55
+        case .videoOverlay: return unit * 1.12
+        case .audioVoice, .audioMusic: return unit
+        }
+    }
+
+    private func labels(unit: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            Button {
+                store.showLibrary = true
+                store.showPage(.edit)
+                store.showIndex = true
+            } label: {
+                Label("Index", systemImage: "list.bullet").font(.caption.weight(.medium))
+                    .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+                    .padding(.leading, 12).contentShape(Rectangle())
+            }.buttonStyle(.plain).help("Open the timeline index")
+            laneTitle("Captions", code: "T1", color: .orange, height: unit * 0.78)
+            ForEach(laneOrder, id: \.self) { lane in
+                laneTitle(lane.title, code: lane.code, color: lane.color, height: laneHeight(lane, unit: unit))
+            }
+        }
+    }
+
+    private func laneTitle(_ title: String, code: String, color: Color, height: CGFloat) -> some View {
+        HStack(spacing: 7) {
+            Text(code).font(.system(.caption, design: .monospaced).bold())
+                .frame(width: 24, height: 18)
+                .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
+            Text(title).font(.callout.weight(.medium)).lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 10)
+        .frame(height: height)
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    private func playhead(height: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            Image(systemName: "arrowtriangle.down.fill").font(.system(size: 11))
+            Rectangle().frame(width: 1.5)
+        }.frame(width: 10, height: height)
+            .foregroundStyle(Color.red)
+            .shadow(color: .black.opacity(0.28), radius: 1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+struct TimelineViewport {
+    let left: Double
+    let width: Double
+    let zoom: Double
+    var lower: Double { max(0, left - 120) / zoom }
+    var upper: Double { (left + width + 120) / zoom }
+
+    func visible(_ start: Double, _ end: Double) -> Bool { start < upper && end > lower }
+    func x(_ start: Double) -> Double { max(lower, start) * zoom }
+    func length(_ start: Double, _ end: Double) -> Double { max(2, (min(end, upper) - max(start, lower)) * zoom) }
+
+    var step: Double {
+        let base = 64 / zoom
+        let unit = pow(10.0, floor(log10(base)))
+        return ([1.0, 2, 5, 10].first { $0 * unit >= base } ?? 10) * unit
+    }
+}
+
+private struct TimelineRuler: View {
+    @EnvironmentObject private var store: EditorStore
+    let viewport: TimelineViewport
+
+    var body: some View {
         ZStack(alignment: .leading) {
-            Rectangle().fill(CSTheme.bg)
-            ForEach(store.project.captions) { cue in
-                let x = CGFloat(cue.startTime) * pps
-                let w = max(24, CGFloat(cue.duration) * pps)
-                let selected = store.selectedCaptionId == cue.id
-                HStack(spacing: 4) {
-                    Text(cue.text)
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .lineLimit(1)
-                        .foregroundStyle(.black)
+            Rectangle().fill(Color(nsColor: .controlBackgroundColor).opacity(0.48))
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("timeline")).onChanged { value in
+                    if store.isPlaying { store.pause() }
+                    let time = value.location.x / viewport.zoom
+                    store.seek(to: store.snapping ? store.project.snap(time, threshold: 5 / viewport.zoom) : store.project.frame(time))
+                })
+            Canvas { context, size in
+                let step = viewport.step
+                let start = max(0, floor(viewport.left / viewport.zoom / step) * step)
+                let end = (viewport.left + viewport.width) / viewport.zoom
+                for time in stride(from: start, through: end, by: step) {
+                    let x = time * viewport.zoom - viewport.left
+                    let label = step < 1 ? String(format: "%.1fs", time)
+                        : String(format: "%02d:%02d", Int(time) / 60, Int(time) % 60)
+                    context.draw(Text(label).font(.system(size: 10, design: .monospaced)).foregroundColor(.secondary),
+                                 at: CGPoint(x: x + 5, y: 4), anchor: .topLeading)
+                    for n in 0..<5 {
+                        let tick = x + Double(n) * step * viewport.zoom / 5
+                        let h = n == 0 ? 8.0 : 4.0
+                        context.fill(Path(CGRect(x: tick, y: size.height - h, width: 1, height: h)),
+                                     with: .color(.secondary.opacity(0.5)))
+                    }
                 }
-                .padding(.horizontal, 6)
-                .frame(width: w, height: height - 8, alignment: .leading)
-                .background(CSTheme.captionTrack.opacity(selected ? 0.95 : 0.72))
-                .clipShape(RoundedRectangle(cornerRadius: 5))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 5)
-                        .stroke(selected ? Color.white : Color.clear, lineWidth: 1.5)
-                )
-                .offset(x: x)
-                .onTapGesture {
-                    store.selectedCaptionId = cue.id
-                    store.seek(to: cue.startTime + 0.05)
+            }
+            .frame(width: viewport.width, height: 26).offset(x: viewport.left)
+            .allowsHitTesting(false)
+            ForEach(store.project.markers.filter { viewport.visible($0.time, $0.time) }) { marker in
+                Button { store.seek(to: marker.time) } label: {
+                    Image(systemName: "bookmark.fill").foregroundStyle(Color.orange).font(.system(size: 14))
+                        .shadow(color: .black.opacity(0.3), radius: 1)
+                }
+                .buttonStyle(.plain)
+                .offset(x: marker.time * viewport.zoom - 5, y: 5)
+                .help("\(marker.name) · \(store.clock(marker.time))")
+                .accessibilityLabel(marker.name)
+                .contextMenu {
+                    Button("Remove Marker", role: .destructive) {
+                        store.edit("Remove Marker", preview: false) { $0.markers.removeAll { $0.id == marker.id } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct LaneFloor: View {
+    @EnvironmentObject private var store: EditorStore
+    var body: some View {
+        Color(nsColor: .controlBackgroundColor).opacity(0.64)
+            .overlay(alignment: .top) { Divider() }
+            .contentShape(Rectangle())
+            .onTapGesture(coordinateSpace: .named("timeline")) { p in
+                store.selectClip(nil)
+                store.pause()
+                store.seek(to: store.project.frame(p.x / store.timelineZoom))
+            }
+    }
+}
+
+private struct ClipLane: View {
+    @EnvironmentObject private var store: EditorStore
+    let lane: TrackKind
+    let viewport: TimelineViewport
+    let height: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            LaneFloor()
+            ForEach(store.project.clips.filter { $0.track == lane && viewport.visible($0.timelineStart, $0.timelineEnd) }) { clip in
+                ClipBlock(clip: clip, viewport: viewport, height: max(12, height - 6))
+            }
+        }
+    }
+}
+
+private struct ClipBlock: View {
+    @EnvironmentObject private var store: EditorStore
+    let clip: TimelineClip
+    let viewport: TimelineViewport
+    let height: CGFloat
+    @State private var draft: TimelineClip?
+    private var selected: Bool { store.selectedClipId == clip.id && store.selectedCaptionId == nil }
+    private var asset: MediaAsset? { store.project.mediaPool.first { $0.id == clip.mediaId } }
+
+    var body: some View {
+        let current = draft ?? clip
+        let width = viewport.length(current.timelineStart, current.timelineEnd)
+        ZStack {
+            clipContents(current, width: width)
+                .frame(width: width, height: height, alignment: .leading)
+                .background(clip.track.color)
+                .contentShape(Rectangle())
+                .gesture(moveGesture)
+                .onTapGesture(coordinateSpace: .named("timeline")) { p in
+                    store.pause()
+                    store.focus(clip, at: min(clip.timelineEnd, max(clip.timelineStart, store.project.frame(p.x / viewport.zoom))))
+                }
+            if selected && width > 42 {
+                HStack(spacing: 0) {
+                    if current.timelineStart >= viewport.lower { handle(.start) }
+                    Spacer(minLength: 1)
+                    if current.timelineEnd <= viewport.upper { handle(.end) }
                 }
             }
         }
         .frame(width: width, height: height)
+        .clipShape(RoundedRectangle(cornerRadius: 5))
+        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(selected ? Color.yellow : .black.opacity(0.2), lineWidth: selected ? 2.2 : 0.7))
+        .opacity(draft == nil ? 1 : 0.86)
+        .offset(x: viewport.x(current.timelineStart))
+        .help("\(clip.name) · \(clip.timelineDuration.durationText)\nDrag to move. Select and drag an edge to trim.")
+        .contextMenu { clipMenu }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(clip.track.title), \(clip.name), \(store.clock(clip.timelineStart)), \(clip.timelineDuration.durationText)")
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { store.focus(clip, at: clip.timelineStart) }
     }
 
-    private func clipLane(track: TrackKind, color: Color, width: CGFloat, pps: CGFloat, height: CGFloat) -> some View {
-        let trackClips = store.project.clips.filter { $0.track == track }
-        return ZStack(alignment: .leading) {
-            Rectangle().fill(CSTheme.bg.opacity(0.95))
-            ForEach(trackClips) { clip in
-                let x = CGFloat(clip.timelineStart) * pps
-                let w = max(28, CGFloat(clip.timelineDuration) * pps)
-                let selected = store.selectedClipId == clip.id
-
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(clip.name)
-                            .font(.system(size: 11, weight: .bold))
-                            .lineLimit(1)
-                        Spacer(minLength: 2)
-                        if abs(clip.speed - 1.0) > 0.02 {
-                            Text(String(format: "%.2gx", clip.speed))
-                                .font(.system(size: 9, weight: .black, design: .monospaced))
-                                .padding(.horizontal, 4)
-                                .background(Color.black.opacity(0.35))
-                                .clipShape(RoundedRectangle(cornerRadius: 3))
+    @ViewBuilder
+    private func clipContents(_ current: TimelineClip, width: CGFloat) -> some View {
+        if width > 16 {
+            HStack(spacing: 0) {
+                if clip.track.isVideo, let asset, width > 104, height >= 30 {
+                    Thumbnail(asset: asset, url: store.resolveMediaURL(for: asset.id), time: clip.sourceStart)
+                        .frame(width: min(height * 1.5, 80), height: height)
+                        .clipped()
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 5) {
+                        if clip.muted, asset?.hasAudio == true {
+                            Image(systemName: "speaker.slash.fill").font(.caption2)
                         }
-                        if clip.muted {
-                            Image(systemName: "speaker.slash.fill")
-                                .font(.system(size: 9))
+                        Text(current.name).font(.caption.weight(.semibold)).lineLimit(1)
+                        Spacer(minLength: 0)
+                        if width > 178 {
+                            if current.speed != 1 { Text(String(format: "%.2g×", current.speed)).font(.caption2.bold()) }
+                            Text(current.timelineDuration.durationText).font(.caption2.monospacedDigit()).opacity(0.86)
                         }
                     }
-                    Text(String(format: "%.1fs", clip.timelineDuration))
-                        .font(.system(size: 9.5, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.8))
+                    if let asset, asset.hasAudio, !clip.muted, height > 26 {
+                        Waveform(asset: asset, url: store.resolveMediaURL(for: asset.id),
+                                 clip: current, viewport: viewport)
+                    }
+                }.padding(.horizontal, selected ? 11 : 7).padding(.vertical, 3)
+            }.foregroundStyle(.white)
+        }
+    }
+
+    private var moveGesture: some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named("timeline"))
+            .onChanged { value in
+                if draft == nil { store.pause(); store.focus(clip) }
+                let time = clip.timelineStart + value.translation.width / viewport.zoom
+                let snapped = snap(time)
+                var copy = clip
+                copy.timelineStart = store.project.freeStart(for: copy, near: snapped)
+                draft = copy
+            }
+            .onEnded { _ in
+                if let draft {
+                    store.edit("Move Clip") { $0.move(clip.id, to: draft.timelineStart) }
                 }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 5)
-                .frame(width: w, height: height - 8, alignment: .topLeading)
-                .background(color.opacity(selected ? 0.85 : 0.55))
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(selected ? CSTheme.accent : Color.white.opacity(0.18), lineWidth: selected ? 2 : 1)
-                )
-                .offset(x: x)
-                .onTapGesture {
-                    store.selectedClipId = clip.id
+                draft = nil
+            }
+    }
+
+    private func snap(_ time: Double) -> Double {
+        store.snapping ? store.project.snap(time, threshold: 7 / viewport.zoom, excluding: clip.id, playhead: store.playhead)
+                       : store.project.frame(time)
+    }
+
+    private func handle(_ edge: TrimEdge) -> some View {
+        Rectangle()
+            .fill(Color.yellow)
+            .frame(width: 9)
+            .overlay(Capsule().fill(.black.opacity(0.6)).frame(width: 1.5, height: min(15, height / 2)))
+            .contentShape(Rectangle())
+            .help(edge == .start ? "Trim start" : "Trim end")
+            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("timeline"))
+                .onChanged { value in
+                    if draft == nil { store.pause() }
+                    let origin = edge == .start ? clip.timelineStart : clip.timelineEnd
+                    var project = store.project
+                    project.trim(clip.id, edge: edge, to: snap(origin + value.translation.width / viewport.zoom))
+                    draft = project.clips.first { $0.id == clip.id }
                 }
+                .onEnded { _ in
+                    if let draft {
+                        let time = edge == .start ? draft.timelineStart : draft.timelineEnd
+                        store.edit("Trim Clip") { $0.trim(clip.id, edge: edge, to: time) }
+                    }
+                    draft = nil
+                })
+    }
+
+    @ViewBuilder private var clipMenu: some View {
+        Button("Show in Inspector") { store.focus(clip); store.showInspector = true }
+        Button("Duplicate") { store.selectClip(clip.id); store.duplicateSelectedClip() }
+        if let asset, asset.hasAudio {
+            Button(clip.muted ? "Unmute" : "Mute") { store.selectClip(clip.id); store.selectedClip?.muted.toggle() }
+            Button("Find Silence…") { store.selectClip(clip.id); store.sheet = .silence }.disabled(store.busy)
+            Button("Transcribe…") { store.selectClip(clip.id); store.sheet = .transcribe }.disabled(store.busy)
+        }
+        Divider()
+        Button("Delete", role: .destructive) { store.selectClip(clip.id); store.deleteSelectedClip(ripple: false) }
+        Button("Ripple Delete", role: .destructive) { store.selectClip(clip.id); store.deleteSelectedClip() }
+    }
+}
+
+private struct Waveform: View {
+    let asset: MediaAsset
+    let url: URL?
+    let clip: TimelineClip
+    let viewport: TimelineViewport
+    @State private var peaks: [Float] = []
+
+    var body: some View {
+        Canvas { context, size in
+            guard !peaks.isEmpty, size.width > 1, asset.duration > 0 else { return }
+            let start = max(clip.timelineStart, viewport.lower)
+            let end = min(clip.timelineEnd, viewport.upper)
+            var path = Path()
+            for x in stride(from: 0.0, to: size.width, by: 2.5) {
+                let t = start + (end - start) * x / size.width
+                let source = clip.sourceStart + (t - clip.timelineStart) * clip.speed
+                let index = min(peaks.count - 1, max(0, Int(Double(peaks.count) * source / asset.duration)))
+                let volume = sqrt(Double(peaks[index])) * clip.volume
+                let h = max(1, size.height * min(1, volume * 1.25))
+                path.addRect(CGRect(x: x, y: (size.height - h) / 2, width: 1.5, height: h))
+            }
+            context.fill(path, with: .color(.white.opacity(0.72)))
+        }
+        .task(id: asset.relativePath) {
+            guard let url else { return }
+            peaks = (try? await MediaPreviews.shared.waveform(for: asset, url: url)) ?? []
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct CaptionLane: View {
+    @EnvironmentObject private var store: EditorStore
+    let viewport: TimelineViewport
+    let height: CGFloat
+    @State private var moving: (id: UUID, time: Double)?
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            LaneFloor()
+            ForEach(store.project.captions.filter { viewport.visible($0.startTime, $0.endTime) }) { cue in
+                let selected = store.selectedCaptionId == cue.id
+                let start = moving?.id == cue.id ? moving?.time ?? cue.startTime : cue.startTime
+                let width = viewport.length(start, start + cue.duration)
+                Text(cue.text)
+                    .lineLimit(1).font(.caption.weight(.medium))
+                    .foregroundStyle(.black.opacity(0.85))
+                    .padding(.horizontal, 6)
+                    .frame(width: width, height: max(12, height - 5), alignment: .leading)
+                    .background(Color(red: 0.99, green: 0.74, blue: 0.31))
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(selected ? Color.accentColor : .black.opacity(0.2),
+                                                                           lineWidth: selected ? 2 : 0.6))
+                    .offset(x: viewport.x(start))
+                    .onTapGesture { store.focus(cue) }
+                    .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("timeline"))
+                        .onChanged { value in
+                            let time = cue.startTime + value.translation.width / viewport.zoom
+                            let snap = store.snapping ? store.project.snap(time, threshold: 7 / viewport.zoom,
+                                                                             excluding: cue.id, playhead: store.playhead)
+                                                      : store.project.frame(time)
+                            moving = (cue.id, max(0, snap))
+                        }
+                        .onEnded { _ in
+                            if let moving {
+                                var copy = cue
+                                copy.startTime = moving.time
+                                copy.endTime = moving.time + cue.duration
+                                copy.linkedClipID = nil
+                                store.selectCaption(cue.id)
+                                store.selectedCaption = copy
+                            }
+                            moving = nil
+                        })
+                    .help(cue.text)
+                    .contextMenu { Button("Delete Caption", role: .destructive) { store.deleteCaption(cue) } }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { store.focus(cue) }
             }
         }
-        .frame(width: width, height: height)
     }
 }

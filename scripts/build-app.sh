@@ -10,13 +10,14 @@ esac
 
 swift build -c "$config"
 bin_dir="$(swift build -c "$config" --show-bin-path)"
-mkdir -p dist
-stage="$(mktemp -d "$PWD/dist/.build-app.XXXXXXXX")"
+output_dir="${CLIPSHADOWS_DIST:-$PWD/dist}"
+mkdir -p "$output_dir"
+stage="$(mktemp -d "$output_dir/.build-app.XXXXXXXX")"
 app="$stage/ClipShadows.app"
 previous="$stage/previous.app"
 cleanup() {
-    if [[ -d "$previous" && ! -e dist/ClipShadows.app ]]; then
-        mv "$previous" dist/ClipShadows.app || return 1
+    if [[ -d "$previous" && ! -e "$output_dir/ClipShadows.app" ]]; then
+        mv "$previous" "$output_dir/ClipShadows.app" || return 1
     fi
     rm -rf "$stage"
 }
@@ -40,6 +41,6 @@ fi
 codesign --force --options runtime --sign "$identity" --entitlements Resources/ClipShadows.entitlements "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 
-if [[ -e dist/ClipShadows.app ]]; then mv dist/ClipShadows.app "$previous"; fi
-mv "$app" dist/ClipShadows.app
-echo "Built $PWD/dist/ClipShadows.app"
+if [[ -e "$output_dir/ClipShadows.app" ]]; then mv "$output_dir/ClipShadows.app" "$previous"; fi
+mv "$app" "$output_dir/ClipShadows.app"
+echo "Built $output_dir/ClipShadows.app"

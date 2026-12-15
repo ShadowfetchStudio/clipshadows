@@ -13,6 +13,15 @@ final class EditorStore: ObservableObject {
     @Published var isPlaying = false
     @Published var timelineZoom = 48.0
     @Published var snapping = true
+    @Published var page = StudioPage.edit
+    @Published var showLibrary = true
+    @Published var showInspector = true
+    @Published var showIndex = false
+    @Published var gradeMaster = false
+    @Published var sheet: EditorSheet?
+    @Published var addOnImport = true
+    @Published var previewWidth = 1280
+    @Published var fitZoom = 48.0
     @Published var isBuildingPreview = false
     @Published var isProcessingTool = false
     @Published var isImporting = false
@@ -139,7 +148,7 @@ final class EditorStore: ObservableObject {
         makeProject(copy)
     }
 
-    private func makeProject(_ project: ClipProject) {
+    func makeProject(_ project: ClipProject) {
         guard let library else { return }
         do {
             try activate(library.create(project))

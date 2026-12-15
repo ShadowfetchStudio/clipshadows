@@ -51,7 +51,7 @@ extension EditorStore {
         rebuildTask?.cancel()
         previewGeneration += 1
         let generation = previewGeneration
-        guard !project.clips.isEmpty else {
+        guard project.totalDuration > 0 else {
             pause()
             player.replaceCurrentItem(with: nil)
             isBuildingPreview = false
@@ -68,7 +68,7 @@ extension EditorStore {
         defer { if generation == previewGeneration { isBuildingPreview = false } }
         let snapshot = project
         let full = snapshot.canvas.size
-        let scale = min(1.0, 1920 / max(full.width, full.height))
+        let scale = min(1.0, CGFloat(previewWidth) / max(full.width, full.height))
         let size = CGSize(width: (full.width * scale / 2).rounded() * 2,
                           height: (full.height * scale / 2).rounded() * 2)
         do {

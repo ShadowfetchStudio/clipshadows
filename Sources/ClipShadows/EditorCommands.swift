@@ -1,0 +1,82 @@
+import SwiftUI
+
+struct EditorCommands: Commands {
+    @ObservedObject var store: EditorStore
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("New Project…") { store.sheet = .create }
+                .keyboardShortcut("n").disabled(store.busy)
+            Button("Open Project…") { store.sheet = .projects }
+                .keyboardShortcut("o").disabled(store.busy)
+            Button("Project Settings…") { store.sheet = .details }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+        }
+        CommandGroup(replacing: .saveItem) {
+            Button("Save") { store.saveProject() }.keyboardShortcut("s")
+            Button("Save a Copy") { store.duplicateProject() }
+                .keyboardShortcut("s", modifiers: [.command, .shift]).disabled(store.busy)
+            Divider()
+            Button("Import Media…") { store.presentImportMediaPanel(addToTimeline: store.addOnImport) }
+                .keyboardShortcut("i").disabled(store.isImporting)
+            Button("Import Subtitles…") { store.showPage(.captions); store.presentSubtitlePanel() }
+                .keyboardShortcut("i", modifiers: [.command, .shift]).disabled(store.isProcessingTool)
+            Divider()
+            Button("Export Movie…") { store.sheet = .export }
+                .keyboardShortcut("e").disabled(!store.hasTimeline || store.isExporting)
+            Menu("Export Subtitles") {
+                ForEach(SubtitleFile.Format.allCases) { format in
+                    Button("\(format.name)…") { store.exportSRTSubtitles(format: format) }
+                }
+            }.disabled(store.project.captions.isEmpty)
+        }
+        CommandGroup(after: .toolbar) {
+            Button(store.showLibrary ? "Hide Library" : "Show Library") { store.showLibrary.toggle() }
+                .keyboardShortcut("1", modifiers: [.option, .command])
+            Button(store.showInspector ? "Hide Inspector" : "Show Inspector") { store.showInspector.toggle() }
+                .keyboardShortcut("2", modifiers: [.option, .command])
+            Divider()
+            Button("Edit") { store.showPage(.edit) }.keyboardShortcut("1")
+            Button("Color") { store.showPage(.color) }.keyboardShortcut("2")
+            Button("Captions") { store.showPage(.captions) }.keyboardShortcut("3")
+            Divider()
+            Button("Zoom In") { store.setZoom(store.timelineZoom * 1.5) }.keyboardShortcut("=")
+            Button("Zoom Out") { store.setZoom(store.timelineZoom / 1.5) }.keyboardShortcut("-")
+            Button("Zoom to Fit") { store.setZoom(store.fitZoom) }.keyboardShortcut("z", modifiers: [.shift])
+        }
+        CommandMenu("Timeline") {
+            Group {
+                Button(store.isPlaying ? "Pause" : "Play") { store.togglePlay() }.keyboardShortcut(.space, modifiers: [])
+                Button("Previous Frame") { store.stepFrame(delta: -1) }.keyboardShortcut(.leftArrow, modifiers: [])
+                Button("Next Frame") { store.stepFrame(delta: 1) }.keyboardShortcut(.rightArrow, modifiers: [])
+                Button("Go to Start") { store.seek(to: 0) }.keyboardShortcut(.leftArrow, modifiers: [.command])
+                Button("Go to End") { store.seek(to: store.project.totalDuration) }.keyboardShortcut(.rightArrow, modifiers: [.command])
+            }.disabled(!store.hasTimeline)
+            Divider()
+            Group {
+                Button("Split at Playhead") { store.splitSelectedOrPlayhead() }.keyboardShortcut("b")
+                Button("Trim Start to Playhead") { store.trimToPlayhead(.start) }.keyboardShortcut("[", modifiers: [.option])
+                Button("Trim End to Playhead") { store.trimToPlayhead(.end) }.keyboardShortcut("]", modifiers: [.option])
+            }.disabled(!store.canSplit)
+            Button("Duplicate Clip") { store.duplicateSelectedClip() }.keyboardShortcut("d").disabled(store.selectedClip == nil)
+            Button("Delete Selection") { store.deleteSelectedClip(ripple: false) }
+                .keyboardShortcut(.delete, modifiers: []).disabled(!store.hasSelection)
+            Button("Ripple Delete") { store.deleteSelectedClip() }
+                .keyboardShortcut(.delete, modifiers: [.command]).disabled(!store.hasSelection)
+            Button("Close Track Gaps") { store.closeGaps() }.disabled(store.project.clips.isEmpty)
+            Divider()
+            Toggle("Snapping", isOn: $store.snapping).keyboardShortcut("n", modifiers: [])
+            Button("Add Marker") { store.addMarker() }.keyboardShortcut("m", modifiers: []).disabled(!store.hasTimeline)
+            Button("Previous Marker") { store.moveToMarker(forward: false) }.keyboardShortcut(.leftArrow, modifiers: [.option])
+            Button("Next Marker") { store.moveToMarker(forward: true) }.keyboardShortcut(.rightArrow, modifiers: [.option])
+            Divider()
+            Button("Add Caption") { store.insertCaption() }.keyboardShortcut("t")
+            Button("Transcribe Clip…") { store.sheet = .transcribe }.disabled(!store.selectedHasAudio || store.busy)
+            Button("Find Silence…") { store.sheet = .silence }.disabled(!store.selectedHasAudio || store.busy)
+        }
+        CommandGroup(replacing: .help) {
+            Button("ClipShadows Keyboard Shortcuts") { store.sheet = .shortcuts }
+                .keyboardShortcut("/", modifiers: [.command])
+        }
+    }
+}

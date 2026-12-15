@@ -71,3 +71,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ExportTests, SubtitleTests, TimelineTests
 - **Files** Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorSmartTools.swift, Sources/ClipShadows/EditorSubtitles.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/Models.swift, Sources/ClipShadows/SmartAutoTools.swift, Sources/ClipShadows/SubtitleFile.swift, Sources/ClipShadows/TimelineEditing.swift, tests/ExportTests.swift, tests/SubtitleTests.swift
 - **Next** Bring the new capabilities into a native Mac window with accessible commands and inspect the result at multiple sizes.
+
+## 008 · Build the native Mac workspace and a local practice project · 2026-12-15 · PASS
+
+- **Problem** The editor had one fixed dark layout, a decorative title bar and controls for unavailable actions. Projects, overlays and subtitle workflows needed discoverable entry points.
+- **Change** Use a native window, toolbar, split panes, project settings, accessible commands, transcript, media index, thumbnails and track controls. Generate original practice footage and a score on this Mac.
+- **Evidence** On a 1340 × 840 Mac window the sample played, a split changed four clips to five, Undo restored four, and selecting a cue opened the matching transcript and picture. Automated checks cover viewport bounds and selection changes.
+- **Checks** focused 19 tests passed (43.2s), full 39 tests passed (40.8s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** CompositionTests, HistoryTests, WorkspaceTests
+- **Files** Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorPlayback.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/Models.swift, Sources/ClipShadows/SampleProject.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/ViewerPane.swift, Sources/ClipShadows/WorkspaceSheets.swift, scripts/build-app.sh, tests/WorkspaceTests.swift
+- **Next** Correct initial search focus, excessive slider ticks, default zoom and the hidden waveform on compact lanes. Reduce the roughly one-minute debug sample build and inspect both appearances.

@@ -74,7 +74,7 @@ enum SafeZoneOverlay: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
 }
 
-// MARK: - DaVinci Resolve-Style Color Grading
+// MARK: - Color grading
 
 enum ColorLookPreset: String, CaseIterable, Identifiable, Codable {
     case neutral = "Neutral Rec.709"
@@ -283,17 +283,15 @@ struct ClipProject: Codable, Equatable {
 enum StudioPage: String, CaseIterable, Identifiable {
     case edit = "Edit"
     case color = "Color"
-    case captions = "Captions & Social"
-    case deliver = "Deliver 4K"
+    case captions = "Captions"
 
     var id: String { rawValue }
 
     var icon: String {
         switch self {
-        case .edit: return "film.stack"
+        case .edit: return "slider.horizontal.3"
         case .color: return "paintpalette"
         case .captions: return "captions.bubble"
-        case .deliver: return "square.and.arrow.up.on.square"
         }
     }
 }

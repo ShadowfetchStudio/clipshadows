@@ -1,0 +1,324 @@
+import AppKit
+import SwiftUI
+
+struct WorkspaceSheet: View {
+    let choice: EditorSheet
+    @EnvironmentObject private var store: EditorStore
+    var body: some View {
+        switch choice {
+        case .create, .details: ProjectForm(project: store.project, creating: choice == .create)
+        case .projects: ProjectBrowser()
+        case .export: ExportSheet(project: store.project)
+        case .silence, .transcribe: AudioToolSheet(transcribe: choice == .transcribe)
+        case .shortcuts: ShortcutSheet()
+        }
+    }
+}
+
+struct SheetHeader: View {
+    let symbol: String
+    let title: String
+    var detail: String?
+    var body: some View {
+        HStack(spacing: 13) {
+            Image(systemName: symbol).font(.system(size: 26, weight: .medium)).foregroundStyle(.tint)
+                .frame(width: 34)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.title2.weight(.semibold))
+                if let detail { Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(2) }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+private struct ProjectForm: View {
+    @EnvironmentObject private var store: EditorStore
+    @Environment(\.dismiss) private var dismiss
+    let creating: Bool
+    @State private var name: String
+    @State private var canvas: CanvasPreset
+    @State private var fps: FrameRatePreset
+
+    init(project: ClipProject, creating: Bool) {
+        self.creating = creating
+        _name = State(initialValue: creating ? "" : project.name)
+        _canvas = State(initialValue: project.canvas)
+        _fps = State(initialValue: project.fps)
+    }
+
+    var body: some View {
+        VStack(spacing: 22) {
+            SheetHeader(symbol: "film.stack", title: creating ? "New Project" : "Project Settings")
+            Form {
+                TextField("Name", text: $name, prompt: Text("Untitled Project"))
+                Picker("Canvas", selection: $canvas) {
+                    ForEach(CanvasPreset.allCases) { option in
+                        Text("\(option.title) · \(option.dimensions)").tag(option)
+                    }
+                }
+                Picker("Frame rate", selection: $fps) {
+                    ForEach(FrameRatePreset.allCases) { fps in Text(fps.label).tag(fps) }
+                }.pickerStyle(.segmented)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(creating ? "Create" : "Done") {
+                    let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if creating {
+                        store.newProject(named: title, canvas: canvas, fps: fps)
+                    } else {
+                        store.edit("Project Settings", preview: canvas != store.project.canvas || fps != store.project.fps) {
+                            $0.name = title.isEmpty ? "Untitled Project" : title
+                            $0.canvas = canvas
+                            $0.fps = fps
+                        }
+                    }
+                    dismiss()
+                }.keyboardShortcut(.defaultAction)
+            }
+        }.padding(24).frame(width: 438)
+    }
+}
+
+private struct ProjectBrowser: View {
+    @EnvironmentObject private var store: EditorStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var entries: [ProjectLibrary.Entry] = []
+    @State private var selection: URL?
+    @State private var search = ""
+
+    private var selected: ProjectLibrary.Entry? { entries.first { $0.id == selection } }
+    private var canRecover: Bool {
+        guard let url = selection, let library = store.library else { return false }
+        return FileManager.default.fileExists(atPath: library.backupURL(url).path)
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            SheetHeader(symbol: "folder", title: "Projects", detail: "Open an edit or recover its previous save as a copy.")
+            FilterField(prompt: "Search projects", text: $search)
+            List(selection: $selection) {
+                ForEach(entries.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }) { entry in
+                    HStack(spacing: 12) {
+                        Image(systemName: entry.isReadable ? "film" : "exclamationmark.triangle")
+                            .font(.title3)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(entry.name).font(.headline).lineLimit(1)
+                            if entry.isReadable {
+                                Text("\(entry.date.formatted(date: .abbreviated, time: .shortened)) · \(entry.duration.durationText)")
+                                    .font(.callout).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        if entry.url == store.revision?.url { Text("Current").font(.caption) }
+                    }
+                    .padding(.vertical, 5).contentShape(Rectangle()).tag(entry.url)
+                }
+            }
+            .onSubmit { open(false) }
+            .overlay {
+                if entries.isEmpty {
+                    LibraryPlaceholder(symbol: "film.stack", title: "No saved projects", detail: "Create a project or import media to get started.")
+                }
+            }
+            .frame(height: 235)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            HStack {
+                Button("New Project…") { store.sheet = .create }
+                Button("Recover Copy") { open(true) }.disabled(!canRecover)
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Open") { open(false) }.keyboardShortcut(.defaultAction).disabled(selected?.isReadable != true)
+            }
+        }
+        .padding(22).frame(width: 540)
+        .onAppear {
+            store.flush()
+            entries = store.projects
+            selection = store.revision?.url ?? entries.first?.url
+        }
+        .onChange(of: search) { _, query in
+            if let selected, !query.isEmpty && !selected.name.localizedCaseInsensitiveContains(query) { selection = nil }
+        }
+    }
+
+    private func open(_ recover: Bool) {
+        guard let selection, recover || selected?.isReadable == true else { return }
+        store.openProject(selection, recovering: recover)
+        dismiss()
+    }
+}
+
+private struct ExportSheet: View {
+    @EnvironmentObject private var store: EditorStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var canvas: CanvasPreset
+    @State private var fps: FrameRatePreset
+    @State private var codec: ExportCodecPreset = .h264
+    @State private var batch = false
+    @State private var burn = true
+    @State private var sidecar = false
+
+    init(project: ClipProject) {
+        _canvas = State(initialValue: project.canvas)
+        _fps = State(initialValue: project.fps)
+        _codec = State(initialValue: max(project.canvas.size.width, project.canvas.size.height) >= 3840 ? .hevc : .h264)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            SheetHeader(symbol: "square.and.arrow.up", title: "Export Movie",
+                        detail: "\(store.project.name) · \(store.project.totalDuration.durationText)")
+            Picker("Output", selection: $batch) {
+                Text("Single Movie").tag(false)
+                Text("Landscape + Vertical").tag(true)
+            }.pickerStyle(.segmented).labelsHidden()
+            Form {
+                if batch {
+                    LabeledContent("Landscape", value: "3840 × 2160 · HEVC")
+                    LabeledContent("Vertical", value: "1080 × 1920 · H.264")
+                } else {
+                    Picker("Canvas", selection: $canvas) {
+                        ForEach(CanvasPreset.allCases) { preset in
+                            Text("\(preset.title) · \(preset.dimensions)").tag(preset)
+                        }
+                    }
+                    Picker("Format", selection: $codec) {
+                        ForEach(ExportCodecPreset.allCases) { codec in
+                            Text("\(codec.title) · \(codec.fileExtension.uppercased())").tag(codec)
+                        }
+                    }
+                }
+                Picker("Frame rate", selection: $fps) {
+                    ForEach(FrameRatePreset.allCases) { f in Text(f.label).tag(f) }
+                }.pickerStyle(.segmented)
+                if !store.project.captions.isEmpty {
+                    Toggle("Burn captions into the picture", isOn: $burn)
+                    Toggle("Also save a separate SRT file", isOn: $sidecar)
+                }
+            }
+            if batch || canvas.aspectRatio != store.project.canvas.aspectRatio {
+                Label("A different aspect ratio can change the crop. The project settings stay the same.",
+                      systemImage: "crop").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Text(store.hasAudio ? "Stereo mix · 48 kHz" : "No audible tracks").font(.callout).foregroundStyle(.secondary)
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(batch ? "Choose Folder…" : "Export…") {
+                    dismiss()
+                    Task { @MainActor in
+                        await Task.yield()
+                        if batch { store.batchExportYouTubeAndSocial(fps: fps, burnCaptions: burn, sidecar: sidecar) }
+                        else { store.exportMovie(codec: codec, canvas: canvas, fps: fps, burnCaptions: burn, sidecar: sidecar) }
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(store.isExporting || (!burn && store.project.clips.isEmpty))
+            }
+        }.padding(24).frame(width: 480)
+    }
+}
+
+private struct AudioToolSheet: View {
+    @EnvironmentObject private var store: EditorStore
+    @Environment(\.dismiss) private var dismiss
+    let transcribe: Bool
+    @State private var threshold = -36.0
+    @State private var duration = 0.55
+    @AppStorage("speechLocale") private var locale = "en-US"
+    @AppStorage("wordsPerCue") private var words = 4
+
+    var body: some View {
+        VStack(spacing: 18) {
+            SheetHeader(symbol: transcribe ? "captions.bubble" : "waveform", title: transcribe ? "Transcribe Clip" : "Find Silence",
+                        detail: store.selectedClip?.name)
+            if transcribe {
+                Form {
+                    Picker("Language", selection: $locale) {
+                        ForEach(["en-US", "en-GB", "es-ES", "es-MX", "fr-FR", "de-DE", "it-IT", "pt-BR", "ja-JP", "zh-CN", "ko-KR"], id: \.self) { id in
+                            Text(Locale.current.localizedString(forIdentifier: id) ?? id).tag(id)
+                        }
+                    }
+                    Stepper("Up to \(words) words per caption", value: $words, in: 1...12)
+                }
+                Text("Speech stays on this Mac. Requires offline recognition for the language you choose. Transcribing again replaces generated captions linked to this clip.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Adjustment("Threshold", value: $threshold, range: -60 ... -15, reset: -36, format: "%.0f dB", step: 1)
+                Adjustment("Min. pause", value: $duration, range: 0.25...3, reset: 0.55, format: "%.2f s", step: 0.05)
+                Text("Review the cuts before applying them. A short margin at each cut protects the edges of words.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(transcribe ? "Transcribe" : "Analyze") {
+                    dismiss()
+                    if transcribe {
+                        store.generateAutoCaptions(wordsPerCue: words, locale: locale)
+                        store.showPage(.captions)
+                    } else {
+                        store.removeDeadAirOnSelectedClip(thresholdDb: threshold, minSilence: duration)
+                    }
+                }.keyboardShortcut(.defaultAction).disabled(!store.selectedHasAudio || store.busy)
+            }
+        }.padding(22).frame(width: 432)
+    }
+}
+
+struct SilenceReviewSheet: View {
+    @EnvironmentObject private var store: EditorStore
+    @Environment(\.dismiss) private var dismiss
+    let review: SilenceReview
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            SheetHeader(symbol: "waveform", title: "Remove \(review.removed.durationText) of silence?", detail: review.clip.name)
+            Canvas { context, size in
+                let scale = size.width / review.clip.sourceDuration
+                for span in review.ranges {
+                    let rect = CGRect(x: (span.start - review.clip.sourceStart) * scale, y: 0,
+                                      width: span.duration * scale, height: size.height)
+                    context.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(.green))
+                }
+            }.frame(height: 24).background(.quaternary, in: RoundedRectangle(cornerRadius: 3))
+            Text("The \(review.ranges.count) green section(s) will stay. Later clips on \(review.clip.track.title) move earlier. Other tracks keep their positions.")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Remove Silence") { store.applySilenceReview(review) }.keyboardShortcut(.defaultAction)
+            }
+        }.padding(22).frame(width: 420)
+    }
+}
+
+private struct ShortcutSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let rows = [
+        ("Import media", "⌘I"), ("Play or pause", "Space"), ("Step one frame", "←  →"),
+        ("Split at playhead", "⌘B"), ("Trim start or end", "⌥[  ⌥]"), ("Duplicate clip", "⌘D"),
+        ("Delete and close the gap", "⌘Delete"), ("Add marker", "M"), ("Jump to marker", "⌥←  ⌥→"),
+        ("Toggle snapping", "N"), ("Zoom to fit", "⇧Z"), ("Add caption", "⌘T"),
+        ("Edit, color or captions", "⌘1  ⌘2  ⌘3"), ("Library or inspector", "⌥⌘1  ⌥⌘2"),
+        ("Undo or redo", "⌘Z  ⇧⌘Z"), ("Export", "⌘E")
+    ]
+
+    var body: some View {
+        VStack(spacing: 16) {
+            SheetHeader(symbol: "keyboard", title: "Keyboard Shortcuts")
+            Grid(alignment: .leading, horizontalSpacing: 30, verticalSpacing: 7) {
+                ForEach(rows, id: \.0) { item in
+                    GridRow {
+                        Text(item.0)
+                        Text(item.1).font(.body.weight(.medium)).gridColumnAlignment(.trailing)
+                    }
+                }
+            }
+            HStack { Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction) }
+        }.padding(22).frame(width: 394)
+    }
+}

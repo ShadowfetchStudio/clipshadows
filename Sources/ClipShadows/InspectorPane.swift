@@ -1,0 +1,299 @@
+import SwiftUI
+
+struct InspectorPane: View {
+    @EnvironmentObject private var store: EditorStore
+
+    var body: some View {
+        VStack(spacing: 0) {
+            switch store.page {
+            case .edit:
+                if let clip = store.selectedClip {
+                    PaneTitle(clip.name) {
+                        Text(clip.track.code).font(.caption.monospaced().bold()).foregroundStyle(clip.track.color)
+                    }
+                    Divider()
+                    ScrollView { clipControls(clip).id(clip.id) }
+                } else {
+                    projectControls
+                }
+            case .color:
+                colorControls
+            case .captions:
+                captionControls
+            }
+        }
+    }
+
+    private var projectControls: some View {
+        VStack(spacing: 0) {
+            PaneTitle("Project") {
+                IconButton("Project settings", "slider.horizontal.3", size: 13) { store.sheet = .details }
+            }
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(store.project.name).font(.title3.weight(.semibold)).lineLimit(2).textSelection(.enabled)
+                    LabeledContent("Canvas", value: store.project.canvas.dimensions)
+                    LabeledContent("Frame rate", value: store.project.fps.label)
+                    LabeledContent("Duration", value: store.clock(store.project.totalDuration))
+                    LabeledContent("Clips", value: "\(store.project.clips.count)")
+                    LabeledContent("Captions", value: "\(store.project.captions.count)")
+                    Divider()
+                    Button("Project Settings…") { store.sheet = .details }
+                    if !store.project.clips.isEmpty {
+                        Text("Select a clip in the timeline to adjust its picture, speed or sound.")
+                            .foregroundStyle(.secondary).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .monospacedDigit().padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func clipControls(_ clip: TimelineClip) -> some View {
+        let binding = Binding<TimelineClip>(
+            get: { store.selectedClip?.id == clip.id ? store.selectedClip ?? clip : clip },
+            set: { store.selectedClip = $0 }
+        )
+        let media = store.project.mediaPool.first { $0.id == clip.mediaId }
+        return VStack(spacing: 0) {
+            InspectorSection("Timing", symbol: "clock") {
+                HStack {
+                    Text(clip.timelineDuration.durationText).monospacedDigit().foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Trim Start") { store.trimToPlayhead(.start) }.help("Trim start to playhead (⌥[)")
+                    Button("Trim End") { store.trimToPlayhead(.end) }.help("Trim end to playhead (⌥])")
+                }
+                .disabled(store.playhead <= clip.timelineStart || store.playhead >= clip.timelineEnd)
+                if media?.kind != .image {
+                    Adjustment("Speed", value: binding.speed, range: 0.25...4, reset: 1, format: "%.2f×", step: 0.05)
+                }
+                if clip.track.isVideo {
+                    Picker("Transition", selection: binding.transitionIn) {
+                        ForEach(ClipTransition.allCases) { transition in
+                            Text(transition == .fadeToBlack ? "Fade In" : transition.rawValue).tag(transition)
+                        }
+                    }
+                    if clip.transitionIn != .cut {
+                        Adjustment("Length", value: binding.transitionDuration, range: 0.1...2, reset: 0.35, format: "%.2f s")
+                    }
+                }
+            }
+            if clip.track.isVideo {
+                InspectorSection("Transform", symbol: "crop", reset: { binding.transform.wrappedValue = ClipTransform() }) {
+                    Picker("Framing", selection: binding.transform.fillMode) {
+                        Text("Fill").tag(FillMode.aspectFill)
+                        Text("Fit").tag(FillMode.aspectFit)
+                    }.pickerStyle(.segmented)
+                    Adjustment("Scale", value: binding.transform.scale, range: 0.1...3, reset: 1, format: "%.0f%%", multiplier: 100)
+                    Adjustment("Position X", value: binding.transform.panX, range: -1...1, reset: 0, format: "%+.0f%%", multiplier: 100)
+                    Adjustment("Position Y", value: binding.transform.panY, range: -1...1, reset: 0, format: "%+.0f%%", multiplier: 100)
+                    Adjustment("Rotation", value: binding.transform.rotationDegrees, range: -180...180, reset: 0, format: "%.0f°", step: 1)
+                    Adjustment("Opacity", value: binding.transform.opacity, range: 0...1, reset: 1, format: "%.0f%%", multiplier: 100)
+                    if clip.track == .videoOverlay {
+                        HStack {
+                            Text("Corner")
+                            Spacer()
+                            ForEach([0, 1, 2, 3], id: \.self) { corner in
+                                IconButton(["Top left", "Top right", "Bottom left", "Bottom right"][corner],
+                                           ["arrow.up.left", "arrow.up.right", "arrow.down.left", "arrow.down.right"][corner], size: 11) {
+                                    let inset = max(0, 0.93 - clip.transform.scale)
+                                    var value = clip.transform
+                                    value.panX = corner.isMultiple(of: 2) ? -inset : inset
+                                    value.panY = corner < 2 ? inset : -inset
+                                    binding.transform.wrappedValue = value
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if media?.hasAudio == true {
+                InspectorSection("Audio", symbol: "waveform", reset: {
+                    var copy = clip
+                    copy.volume = 1; copy.muted = false; copy.fadeIn = 0; copy.fadeOut = 0
+                    store.selectedClip = copy
+                }) {
+                    Toggle("Mute", isOn: binding.muted)
+                    Group {
+                        Adjustment("Volume", value: binding.volume, range: 0...1, reset: 1, format: "%.0f%%", multiplier: 100)
+                        Adjustment("Fade in", value: binding.fadeIn, range: 0...3, reset: 0, format: "%.2f s")
+                        Adjustment("Fade out", value: binding.fadeOut, range: 0...3, reset: 0, format: "%.2f s")
+                    }.disabled(clip.muted)
+                    HStack {
+                        Button("Find Silence…") { store.sheet = .silence }
+                        Button("Transcribe…") { store.sheet = .transcribe }
+                    }.disabled(store.busy)
+                }
+            }
+        }.controlSize(.small)
+    }
+
+    private var colorControls: some View {
+        let master = store.gradeMaster || store.selectedClip?.track.isVideo != true
+        let grade = Binding<ColorGrade>(
+            get: { master ? store.project.masterGrade : store.selectedClip?.grade ?? .init() },
+            set: { value in
+                if master {
+                    store.edit("Adjust Timeline Color", merge: "master") { $0.masterGrade = value }
+                } else { store.selectedClip?.grade = value }
+            })
+        return VStack(spacing: 0) {
+            PaneTitle("Color") {
+                IconButton("Reset color", "arrow.counterclockwise", size: 12) { grade.wrappedValue = ColorGrade() }
+            }
+            Divider()
+            ScrollView {
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Picker("Adjust", selection: Binding(get: { master }, set: { store.gradeMaster = $0 })) {
+                            Text("Clip").tag(false)
+                            Text("Timeline").tag(true)
+                        }.pickerStyle(.segmented).labelsHidden().disabled(store.selectedClip?.track.isVideo != true)
+                        Toggle("Bypass adjustments", isOn: grade.bypass)
+                    }.padding(14)
+                    Divider()
+                    InspectorSection("Light", symbol: "sun.max") {
+                        Adjustment("Exposure", value: grade.exposure, range: -2...2, reset: 0, format: "%+.2f")
+                        Adjustment("Contrast", value: grade.contrast, range: 0.5...1.6, reset: 1)
+                        Adjustment("Highlights", value: grade.highlights, range: 0.5...1.2, reset: 1)
+                        Adjustment("Shadows", value: grade.shadows, range: -0.3...0.3, reset: 0)
+                    }
+                    InspectorSection("Color", symbol: "paintpalette") {
+                        Adjustment("Warmth", value: grade.temperature, range: 3500...9500, reset: 6500, format: "%.0f K", step: 50)
+                        Adjustment("Tint", value: grade.tint, range: -50...50, reset: 0, format: "%+.0f", step: 1)
+                        Adjustment("Saturation", value: grade.saturation, range: 0...2, reset: 1)
+                        Adjustment("Vibrance", value: grade.vibrance, range: -0.5...1, reset: 0)
+                    }
+                    InspectorSection("Detail", symbol: "circle.lefthalf.filled") {
+                        Adjustment("Sharpness", value: grade.sharpness, range: 0...1.5, reset: 0)
+                        Adjustment("Vignette", value: grade.vignette, range: 0...1, reset: 0)
+                    }
+                }.controlSize(.small)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var captionControls: some View {
+        PaneTitle("Caption") {
+            IconButton("Add caption (⌘T)", "plus") { store.insertCaption() }
+        }
+        Divider()
+        if let cue = store.selectedCaption {
+            let binding = Binding<CaptionCue>(
+                get: { store.selectedCaption?.id == cue.id ? store.selectedCaption ?? cue : cue },
+                set: { store.selectedCaption = $0 }
+            )
+            ScrollView {
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        TextEditor(text: binding.text).font(.body)
+                            .frame(height: 74).padding(5)
+                            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 7))
+                            .overlay(RoundedRectangle(cornerRadius: 7).stroke(.quaternary))
+                            .accessibilityLabel("Caption text")
+                        HStack {
+                            Text("In")
+                            TextField("Start", value: binding.startTime, format: .number.precision(.fractionLength(3)))
+                            Text("Out")
+                            TextField("End", value: binding.endTime, format: .number.precision(.fractionLength(3)))
+                        }.monospacedDigit().controlSize(.small)
+                        if cue.linkedClipID != nil {
+                            HStack {
+                                Label("Follows clip", systemImage: "link").foregroundStyle(.secondary)
+                                Spacer()
+                                Button("Detach") { binding.linkedClipID.wrappedValue = nil }.controlSize(.small)
+                            }.font(.callout)
+                        }
+                    }.padding(14)
+                    Divider()
+                    InspectorSection("Appearance", symbol: "textformat") {
+                        Picker("Style", selection: binding.style) {
+                            ForEach(CaptionStyle.allCases) { style in Text(style.title).tag(style) }
+                        }
+                        Toggle("Uppercase", isOn: binding.isUppercased)
+                        Adjustment("Size", value: binding.fontSize, range: 24...96, reset: 54, format: "%.0f pt", step: 1)
+                        Adjustment("Position", value: binding.yPosition, range: 0.1...0.9, reset: 0.78, format: "%.0f%%", multiplier: 100)
+                        Button("Apply Style to All") { store.applyStyleToAllCaptions(cue.style) }
+                            .disabled(store.project.captions.count < 2)
+                    }.controlSize(.small)
+                    Button("Delete Caption", role: .destructive) { store.deleteCaption(cue) }.padding(14)
+                }
+            }.id(cue.id)
+        } else {
+            LibraryPlaceholder(symbol: "text.bubble", title: "Select a caption",
+                               detail: "Choose a line in the transcript or add text at the playhead.")
+            Button("Add Caption") { store.insertCaption() }.padding(.bottom, 18)
+        }
+    }
+}
+
+struct InspectorSection<Content: View>: View {
+    let title: String
+    let symbol: String
+    var reset: (() -> Void)?
+    @ViewBuilder let content: Content
+    @State private var expanded = true
+
+    init(_ title: String, symbol: String, reset: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title; self.symbol = symbol; self.reset = reset; self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Button { expanded.toggle() } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(expanded ? 90 : 0))
+                        Label(title, systemImage: symbol).font(.callout.weight(.semibold))
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                Spacer()
+                if let reset { IconButton("Reset \(title)", "arrow.counterclockwise", size: 11, action: reset) }
+            }
+            if expanded { content }
+        }.padding(.horizontal, 14).padding(.vertical, 11)
+        Divider()
+    }
+}
+
+struct Adjustment: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let reset: Double
+    var format: String = "%.2f"
+    var multiplier: Double = 1
+    var step: Double = 0.01
+
+    init(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, reset: Double,
+         format: String = "%.2f", multiplier: Double = 1, step: Double = 0.01) {
+        self.title = title
+        self._value = value
+        self.range = range
+        self.reset = reset
+        self.format = format
+        self.multiplier = multiplier
+        self.step = step
+    }
+
+    private var displayed: String { String(format: format, value * multiplier) }
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Text(title).frame(width: 66, alignment: .leading)
+            Slider(value: $value, in: range, step: step)
+                .accessibilityLabel(title)
+                .accessibilityValue(displayed)
+            Button { value = reset } label: {
+                Text(displayed).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .frame(width: 52, alignment: .trailing)
+            }.buttonStyle(.plain).help("Reset \(title.lowercased())")
+                .accessibilityLabel("Reset \(title.lowercased())")
+        }
+        .font(.callout)
+    }
+}
