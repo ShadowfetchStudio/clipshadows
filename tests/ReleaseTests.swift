@@ -17,5 +17,9 @@ struct ReleaseTests {
         #expect(info["LSMinimumSystemVersion"] as? String == "15.0")
         #expect(info["NSSpeechRecognitionUsageDescription"] as? String != nil)
         #expect(info["NSMicrophoneUsageDescription"] == nil)
+        let entitlements = try Data(contentsOf: root.appending(path: "Resources/ClipShadows.entitlements"))
+        let permissions = try #require(PropertyListSerialization.propertyList(from: entitlements, format: nil) as? [String: Any])
+        #expect(permissions["com.apple.security.get-task-allow"] == nil)
+        #expect(permissions["com.apple.security.cs.disable-library-validation"] == nil)
     }
 }

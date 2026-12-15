@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 · Build 5 — 2026-12-15
+
+- If a project is missing or unreadable, Projects can find a valid previous save by its title. Choose **Recover Copy** to open it as a separate edit. Loading problems now offer a retry.
+- Press **⌘O**, type part of a project name, use the arrow keys and press Return to open or recover it.
+- Search long transcripts without waiting for indexing on the interface thread. Matching words are emphasized with surrounding text. Full titles remain available to assistive technology.
+- Competing ClipShadows saves now refuse a busy revision. Keep your unsaved work with **Retry Save** or **Save a Copy**. Ordinary autosaves no longer replace an unchanged project pointer.
+
 ## 1.3.0 · Build 4 — 2026-12-15
 
 - Press **⇧M** while reviewing video to name the frame under the playhead. Playback can continue as you type. At an existing marker this renames it.

@@ -469,3 +469,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** InterfaceTests, RecoveryTests, TranscriptTests
 - **Files** Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/InterfaceTests.swift, tests/TranscriptTests.swift
 - **Next** Recheck the signed package and available distribution credentials.
+
+## 048 · Validate ClipShadows 1.4.0 build 5 · 2026-12-15 · PASS
+
+- **Problem** Recovery, search and concurrent save changes require optimized validation and a distribution permission check.
+- **Change** Update release metadata and guard against debug access and disabled library validation in the signing configuration.
+- **Evidence** All changes retain the project format and use native frameworks. The release check includes full sample decoding. No Developer ID identity is available on this Mac.
+- **Checks** planner 12 tests passed (0.1s), focused 28 tests passed (17.6s), full 146 tests passed (64.5s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 146 tests passed (89.1s)
+- **Regression** DeliveryTests, InterfaceTests, RecoveryTests, ReleaseTests, RevisionTests, TranscriptTests
+- **Files** Resources/Info.plist, tests/ReleaseTests.swift
+- **Next** Check the signed installation, checksum and distribution limitations before public release.
