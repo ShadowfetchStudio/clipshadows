@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 · Build 6 — 2026-12-15
+
+- Find a named section, clip or caption with **⇧⌘F** and press **⌘R** to mark its range. Check the duration before choosing it. Return still goes to the frame.
+- Export a range even when unrelated footage is offline. A dissolve still requires both participating shots. Full project exports still check the whole edit.
+- Undo can recover marks shortened or removed by an edit. Newer manual marks take priority.
+- Check output timecodes, frame count and estimated space before saving. The estimate includes both movies for Landscape + Vertical. Export now reports finishing and validation separately.
+- The library format and permissions are unchanged. This build has been tested locally on Apple silicon. Public notarization remains outstanding.
+
 ## 1.4.0 · Build 5 — 2026-12-15
 
 - If a project is missing or unreadable, Projects can find a valid previous save by its title. Choose **Recover Copy** to open it as a separate edit. Loading problems now offer a retry.

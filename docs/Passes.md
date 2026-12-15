@@ -519,3 +519,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** InterfaceTests, MomentTests, RangeTests
 - **Files** Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/MomentTests.swift, tests/RangeTests.swift
 - **Next** Verify the signed build from an empty library, switch back to the project and check the public source.
+
+## 053 · Validate ClipShadows 1.5.0 build 6 · 2026-12-15 · PASS
+
+- **Problem** Source version, packaging and user instructions must agree before replacing the installed build.
+- **Change** Update the release notes and build number. Verify the README and bundled icon alongside permissions and identity.
+- **Evidence** Compared compact windows and both sheets in both appearances. Optimized validation includes the full sample decode. Signing and launch results are tracked separately in the scorecard.
+- **Checks** planner 12 tests passed (0.1s), focused 23 tests passed (8.2s), full 151 tests passed (6.7s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 151 tests passed (49.3s)
+- **Regression** DeliveryTests, ExcerptTests, ReleaseTests
+- **Files** Resources/Info.plist, tests/ReleaseTests.swift
+- **Next** Repeat isolated and parallel exports with long GOP camera material before generalizing the measured savings.

@@ -10,7 +10,7 @@ A native video editor for macOS 15 and later. Cut a sequence, mix voice and musi
 
 *The 1.2 editor with a four-second range selected. This content-area capture uses a frame from the sample composition in place of the hardware video layer. [Compare the compact workspace in both appearances](docs/StudioReview.md).*
 
-The source tree contains **1.4.0 build 5**. See the [engineering review](docs/PrecisionReview.md) for measurements and distribution limits.
+The source tree contains **1.5.0 build 6**. See the [excerpt workflow review](.ai-learning/1.5-ProductExcellence.md) for measurements and distribution limits.
 
 [Previous download · ClipShadows 1.3.0 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.3.0) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
 
