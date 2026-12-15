@@ -13,7 +13,8 @@ enum CompositionBuilder {
     static func time(_ value: Double) -> CMTime { CMTime(seconds: value, preferredTimescale: timescale) }
 
     static func build(project: ClipProject, resolveURL: @Sendable (UUID) -> URL?,
-                      renderSizeOverride: CGSize? = nil) async throws -> BuiltTimeline {
+                      renderSizeOverride: CGSize? = nil, window: Range<Double>? = nil,
+                      burnCaptions: Bool = true) async throws -> BuiltTimeline {
         guard project.totalDuration > 0 else { throw EditorError("Add a clip or a caption first.") }
         let composition = AVMutableComposition()
         let assets = Dictionary(uniqueKeysWithValues: project.mediaPool.map { ($0.id, $0) })
@@ -39,6 +40,17 @@ enum CompositionBuilder {
             var audioParameters: AVMutableAudioMixInputParameters?
             for (i, clip) in clips.enumerated() {
                 try Task.checkCancellation()
+                var tail = 0.0
+                if i + 1 < clips.count {
+                    let next = clips[i + 1]
+                    if next.transitionIn == .crossDissolve, abs(next.timelineStart - clip.timelineEnd) < 0.0001 {
+                        tail = min(next.timelineDuration, next.transitionDuration)
+                    }
+                }
+
+                // Keep source timestamps and the outgoing side of a dissolve.
+                if let window, time(clip.timelineStart) >= time(window.upperBound)
+                    || time(clip.timelineEnd + tail) <= time(window.lowerBound) { continue }
                 guard let media = assets[clip.mediaId] else {
                     throw EditorError("No media entry for “\(clip.name)”.")
                 }
@@ -55,14 +67,6 @@ enum CompositionBuilder {
                 let start = time(clip.timelineStart)
                 let end = time(clip.timelineEnd)
                 let range = CMTimeRange(start: time(clip.sourceStart), end: time(clip.sourceEnd))
-                var tail = 0.0
-                if i + 1 < clips.count {
-                    let next = clips[i + 1]
-                    if next.transitionIn == .crossDissolve, abs(next.timelineStart - clip.timelineEnd) < 0.0001 {
-                        tail = min(next.timelineDuration, next.transitionDuration)
-                    }
-                }
-
                 if media.kind == .image {
                     guard let image = stills[media.id] ?? CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else {
                         throw EditorError("Cannot open the image “\(clip.name)”.")
@@ -180,7 +184,8 @@ enum CompositionBuilder {
         video.renderSize = renderSizeOverride ?? project.canvas.size
         video.frameDuration = CMTime(value: 1, timescale: Int32(project.fps.rawValue))
         video.customVideoCompositorClass = VideoCompositor.self
-        video.instructions = instructions(project: project, layers: layers, backgroundID: backgroundID)
+        video.instructions = instructions(project: project, layers: layers, backgroundID: backgroundID,
+                                          window: window, burnCaptions: burnCaptions)
         let mix = AVMutableAudioMix()
         mix.inputParameters = inputs
         return BuiltTimeline(composition: composition, videoComposition: video, audioMix: mix)
@@ -197,7 +202,8 @@ enum CompositionBuilder {
     }
 
     /// Sweep the edit events once. At a cut the outgoing frame and cue are removed before adding the next.
-    static func instructions(project: ClipProject, layers: [VisualLayer], backgroundID: CMPersistentTrackID?) -> [FrameInstruction] {
+    static func instructions(project: ClipProject, layers: [VisualLayer], backgroundID: CMPersistentTrackID?,
+                             window: Range<Double>? = nil, burnCaptions: Bool = true) -> [FrameInstruction] {
         let end = time(project.totalDuration).value
         var boundaries: Set<Int64> = [0, end]
         var layerStarts: [Int64: [VisualLayer]] = [:]
@@ -208,7 +214,9 @@ enum CompositionBuilder {
             boundaries.insert(start)
             boundaries.insert(time(layer.end).value)
         }
-        for cue in project.captions {
+        for cue in burnCaptions ? project.captions : [] {
+            if let window, time(cue.startTime) >= time(window.upperBound)
+                || time(cue.endTime) <= time(window.lowerBound) { continue }
             let start = time(cue.startTime).value
             cueStarts[start, default: []].append(cue)
             boundaries.insert(start)

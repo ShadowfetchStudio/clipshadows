@@ -479,3 +479,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** DeliveryTests, InterfaceTests, RecoveryTests, ReleaseTests, RevisionTests, TranscriptTests
 - **Files** Resources/Info.plist, tests/ReleaseTests.swift
 - **Next** Check the signed installation, checksum and distribution limitations before public release.
+
+## 049 · Isolate excerpt dependencies and recover marks · 2026-12-15 · PASS
+
+- **Problem** A half-second render resolved all 100 assets and failed on an unrelated offline shot. Deleting the last shot erased marks across Undo.
+- **Change** Filter by timed intersection including outgoing dissolve tails. Preserve original timestamps. Restore automatically bounded marks unless the user has since changed them.
+- **Evidence** Both failures reproduced on 7885168. ExcerptTests now resolves one asset, checks a real movie duration and rejects an offline transition input.
+- **Checks** planner 12 tests passed (0.1s), focused 28 tests passed (2.6s), full 149 tests passed (6.6s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** ExcerptTests, RangeTests, RenderTests
+- **Files** Sources/ClipShadows/CompositionBuilder.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/HardwareExporter.swift, tests/ExcerptTests.swift
+- **Next** Exercise filtered marker selection and preserve ordinary navigation.

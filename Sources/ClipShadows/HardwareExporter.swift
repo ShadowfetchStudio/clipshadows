@@ -116,14 +116,8 @@ enum HardwareExporter {
         var exportProject = project
         exportProject.canvas = canvas
         exportProject.fps = fps
-        if !burnCaptions {
-            exportProject.captions = project.captions.map { cue in
-                var hidden = cue
-                hidden.text = ""
-                return hidden
-            }
-        }
-        let built = try await CompositionBuilder.build(project: exportProject, resolveURL: resolveURL, renderSizeOverride: canvas.size)
+        let built = try await CompositionBuilder.build(project: exportProject, resolveURL: resolveURL,
+            renderSizeOverride: canvas.size, window: range, burnCaptions: burnCaptions)
 
         try Task.checkCancellation()
         let duration = try await built.composition.load(.duration)

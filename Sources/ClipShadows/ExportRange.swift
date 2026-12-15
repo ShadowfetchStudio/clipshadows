@@ -26,7 +26,7 @@ extension EditorStore {
 
     func boundSelection() {
         guard let range = exportRange, range.upperBound > project.totalDuration else { return }
-        exportRange = range.lowerBound < project.totalDuration ? range.lowerBound..<project.totalDuration : nil
+        adjustMarks(range.lowerBound < project.totalDuration ? range.lowerBound..<project.totalDuration : nil)
     }
 }
 

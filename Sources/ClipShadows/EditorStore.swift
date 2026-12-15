@@ -44,7 +44,18 @@ final class EditorStore: ObservableObject {
     @Published var silenceReview: SilenceReview?
     @Published var toolStatus = ""
     var toolTask: Task<Void, Never>?
-    @Published var exportRange: Range<Double>?
+    // A newer manual selection always wins over marks captured by Undo.
+    private var markRevision = 0
+    private var adjustingMarks = false
+    @Published var exportRange: Range<Double>? {
+        didSet { if !adjustingMarks { markRevision &+= 1 } }
+    }
+
+    func adjustMarks(_ marks: Range<Double>?) {
+        adjustingMarks = true
+        exportRange = marks
+        adjustingMarks = false
+    }
     @Published var isExporting = false
     @Published var lastExport: [URL] = []
     var exportID: UUID?
@@ -287,11 +298,13 @@ final class EditorStore: ObservableObject {
         let cue: UUID?
         let inTranscript: Bool
         let playhead: Double
+        let marks: Range<Double>?
+        let markRevision: Int
     }
 
     private var snapshot: Snapshot {
         Snapshot(project: project, clip: clipContextID, cue: selectedCaptionId,
-                 inTranscript: page == .captions, playhead: playhead)
+                 inTranscript: page == .captions, playhead: playhead, marks: exportRange, markRevision: markRevision)
     }
 
     private func record(_ state: Snapshot, name: String) {
@@ -312,6 +325,9 @@ final class EditorStore: ObservableObject {
                     store.page = .edit
                 }
                 store.playhead = state.playhead
+                if state.markRevision == store.markRevision, state.marks != store.exportRange {
+                    store.adjustMarks(state.marks)
+                }
                 store.changed(preview: true)
             }
         }
