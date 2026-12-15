@@ -62,7 +62,8 @@ enum MediaImporter {
         // Copy under a hidden staging name, then rename. A crash mid-copy leaves only a
         // registered `.import-` item that the next launch removes, never a half-written library file.
         let dest = directory.appendingPathComponent(filename)
-        let partial = directory.appendingPathComponent(".import-\(UUID().uuidString)" + (ext.isEmpty ? "" : ".\(ext)"))
+        // The journal owns this name even when the source has a long or unusual extension.
+        let partial = directory.appendingPathComponent(".import-\(UUID().uuidString)")
         let cleanup = StagingLedger.cleanupAction(for: partial, ledger: ledger)
         defer { cleanup() }
         try FileManager.default.copyItem(at: url, to: partial)

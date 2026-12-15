@@ -390,3 +390,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** InterfaceTests, StudioTests, WorkspaceTests
 - **Files** Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/InterfaceTests.swift
 - **Next** Inspect decoded preview captures and export paths.
+
+## 040 · Preserve zoom, recover previews and clean unusual filenames · 2026-12-15 · PASS
+
+- **Problem** At frame zero, hiding and showing the timeline reset 180 points per second to 87.8. Two export names left staging behind, and a failed preview stayed black after dismissal.
+- **Change** Reset zoom on project activation. Limit temporary suffixes independently of final names. Offer preview retry, disable inactive Trim, enlarge adjustment values and require a verified tiny volume for the opt-in disk test.
+- **Evidence** Reproduced both leftover files. Restoring a missing still rebuilt the preview. The opt-in disk mount returned permission denied and the corrected test stopped before writing. Captures use a real composition frame because cacheDisplay omits video.
+- **Checks** planner 12 tests passed (0.1s), focused 36 tests passed (5.7s), full 128 tests passed (4.0s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** DataProtectionTests, ExportTests, ImportTests, InterfaceTests, PlaybackDeliveryTests, ReliabilityTests
+- **Files** Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/ViewerPane.swift, tests/DataProtectionTests.swift, tests/InterfaceTests.swift, tests/PlaybackDeliveryTests.swift, tests/ReliabilityTests.swift
+- **Next** Repeat the full-volume check on a Mac that permits temporary disk images.

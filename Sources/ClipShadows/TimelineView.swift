@@ -56,7 +56,7 @@ struct MultiTrackTimelineView: View {
                 }
                 .onChange(of: available) { _, width in store.updateFit(width: width, duration: duration) }
                 .onChange(of: store.project.id, initial: true) { _, _ in
-                    store.updateFit(width: available, duration: duration, reset: store.playhead == 0)
+                    store.updateFit(width: available, duration: duration)
                     position.scrollTo(x: max(0, store.playhead * store.timelineZoom - available * 0.44))
                 }
                 .onChange(of: duration) { prior, value in

@@ -110,11 +110,16 @@ struct ReliabilityTests {
             process.standardOutput = FileHandle.nullDevice
             try process.run()
             process.waitUntilExit()
-            #expect(process.terminationStatus == 0, "hdiutil \(arguments)")
+            try #require(process.terminationStatus == 0, "hdiutil \(arguments)")
         }
         try hdiutil(["create", "-size", "4m", "-fs", "HFS+", "-volname", "CSFull", image.path])
         try hdiutil(["attach", "-nobrowse", "-mountpoint", mount.path, image.path])
         defer { try? hdiutil(["detach", "-force", mount.path]) }
+        // Never attempt a real disk-full write unless the tiny test volume mounted.
+        let info = try mount.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeNameKey])
+        try #require(info.volumeName == "CSFull")
+        let capacity = try #require(info.volumeTotalCapacity)
+        try #require(capacity > 0 && capacity <= 5 * 1024 * 1024)
         let p = try project(fixture, seconds: 4)
         let url = mount.appending(path: "Movie.mov")
         // The estimate refuses first.

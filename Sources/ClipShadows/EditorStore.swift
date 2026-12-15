@@ -266,6 +266,7 @@ final class EditorStore: ObservableObject {
         lastEdit = nil
         revision = saved
         project = saved.project
+        timelineZoom = fitZoom
         page = .edit
         clipContextID = project.clips.first?.id
         selectedCaptionId = nil

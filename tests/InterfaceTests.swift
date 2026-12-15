@@ -1,4 +1,5 @@
 import AppKit
+import AVKit
 import SwiftUI
 import Testing
 @testable import ClipShadows
@@ -211,6 +212,12 @@ struct InterfaceTests {
         #expect(editor.timelineZoom == 180)
         #expect(editor.project == before)
         #expect(editor.playhead == 4)
+        editor.seek(to: 0)
+        editor.showTimeline = false
+        await settle(0.2)
+        editor.showTimeline = true
+        await settle(0.2)
+        #expect(editor.timelineZoom == 180, "Panel visibility must preserve manual zoom at frame zero")
     }
 
     /// Renders the main window, settings and the export sheet in light and dark appearances.
@@ -228,21 +235,45 @@ struct InterfaceTests {
         editor.selectClip(editor.project.clips.dropFirst().first?.id)
         editor.seek(to: 5)
         editor.exportRange = 4..<8
+        // AppKit cacheDisplay omits AVPlayer's separate video surface. Supply the very
+        // same frame from the composition, inside the test window only.
+        let timeline = try await CompositionBuilder.build(project: sample, resolveURL: editor.resolver(for: sample))
+        let generator = AVAssetImageGenerator(asset: timeline.composition)
+        generator.videoComposition = timeline.videoComposition
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        let still = try await generator.image(at: CompositionBuilder.time(editor.playhead)).image
+        func showFrame(in view: NSView) -> Bool {
+            if let monitor = view as? AVPlayerView {
+                let image = NSImageView(frame: monitor.bounds)
+                image.image = NSImage(cgImage: still, size: .zero)
+                image.imageScaling = .scaleProportionallyUpOrDown
+                monitor.addSubview(image)
+                return true
+            }
+            return view.subviews.contains { showFrame(in: $0) }
+        }
         let views: [(String, AnyView, CGSize)] = [
             ("main-minimum", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1040, height: 620)),
             ("main-standard", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1340, height: 840)),
             ("main-empty", AnyView(ClipShadowsRootView().environmentObject(empty)), CGSize(width: 1100, height: 700)),
             ("settings", AnyView(EditorSettings().environmentObject(editor)), CGSize(width: 520, height: 330)),
             ("export-sheet", AnyView(WorkspaceSheet(choice: .export).environmentObject(editor)), CGSize(width: 480, height: 470)),
-            ("shortcuts", AnyView(WorkspaceSheet(choice: .shortcuts).environmentObject(editor)), CGSize(width: 420, height: 720))
+            ("shortcuts", AnyView(WorkspaceSheet(choice: .shortcuts).environmentObject(editor)), CGSize(width: 450, height: 650))
         ]
         for (name, view, size) in views {
             for dark in [false, true] {
                 let (window, hosting) = host(view, size: size, dark: dark)
                 await settle(0.8)
+                if name == "main-minimum" || name == "main-standard" {
+                    #expect(showFrame(in: hosting))
+                }
                 let frame = window.contentView?.superview ?? hosting
-                let bitmap = try #require(frame.bitmapImageRepForCachingDisplay(in: frame.bounds))
-                frame.cacheDisplay(in: frame.bounds, to: bitmap)
+                // WindowServer draws the glass toolbar separately. Compare the content
+                // area only, excluding the inactive title bar and its unrendered controls.
+                let content = frame.convert(window.contentLayoutRect, from: nil).intersection(frame.bounds)
+                let bitmap = try #require(frame.bitmapImageRepForCachingDisplay(in: content))
+                frame.cacheDisplay(in: content, to: bitmap)
                 let png = try #require(bitmap.representation(using: .png, properties: [:]))
                 try png.write(to: output.appending(path: "\(name)-\(dark ? "dark" : "light").png"))
                 window.close()

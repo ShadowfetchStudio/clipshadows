@@ -34,8 +34,17 @@ struct ViewerPane: View {
                         // The picture itself sits on black, as in any video player.
                         ZStack {
                             Color.black
-                            ProgramMonitor(player: store.player)
-                            SafeZoneGuide(overlay: store.project.safeZone).allowsHitTesting(false)
+                            if store.previewEnabled && !store.isBuildingPreview && !store.canPlayPreview {
+                                VStack(spacing: 10) {
+                                    Label("Preview Unavailable", systemImage: "film")
+                                        .font(.headline).foregroundStyle(.white)
+                                    Button("Retry Preview") { store.schedulePreviewRebuild() }
+                                        .buttonStyle(.borderedProminent)
+                                }
+                            } else {
+                                ProgramMonitor(player: store.player)
+                                SafeZoneGuide(overlay: store.project.safeZone).allowsHitTesting(false)
+                            }
                         }
                         .frame(width: width, height: width / aspect)
                         .clipped()

@@ -27,9 +27,7 @@ struct InspectorPane: View {
 
     private var projectControls: some View {
         VStack(spacing: 0) {
-            PaneTitle("Project") {
-                IconButton("Project settings", "slider.horizontal.3", size: 13) { store.sheet = .details }
-            }
+            PaneTitle("Project")
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -369,10 +367,14 @@ struct Adjustment: View {
                 .accessibilityLabel(title)
                 .accessibilityValue(displayed)
             Button { value = reset } label: {
-                Text(displayed).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                    .frame(width: 52, alignment: .trailing)
+                Text(displayed).font(.callout.monospacedDigit())
+                    .foregroundStyle(value == reset ? Color.secondary : Color.primary)
+                    .lineLimit(1).minimumScaleFactor(0.85)
+                    .frame(width: 60, height: 22, alignment: .trailing)
+                    .contentShape(Rectangle())
             }.buttonStyle(.plain).help("Reset \(title.lowercased())")
                 .accessibilityLabel("Reset \(title.lowercased())")
+                .accessibilityValue(displayed)
         }
         .font(.callout)
     }

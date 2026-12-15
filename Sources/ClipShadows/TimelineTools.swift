@@ -30,6 +30,8 @@ struct TimelineTools: View {
                 Divider()
                 Button("Close Track Gaps") { store.closeGaps() }.disabled(!store.canCloseGaps)
             } label: { Label("Trim", systemImage: "arrow.left.and.line.vertical.and.arrow.right") }.fixedSize()
+            .disabled(!store.canSplit && !store.canCloseGaps)
+            .help("Trim inside a shot or close gaps on the selected track")
             IconButton("Duplicate clip (⌘D)", "plus.square.on.square") { store.duplicateSelectedClip() }
                 .disabled(store.selectedClip == nil)
             IconButton("Delete selection (Delete)", "trash") { store.deleteSelectedClip(ripple: false) }
@@ -71,6 +73,7 @@ struct TimelineTools: View {
                                           set: { store.setZoom(pow(2, $0)) }),
                            in: log2(min(1, store.fitZoom, store.timelineZoom))...log2(500))
                         .frame(width: 90).accessibilityLabel("Timeline zoom")
+                        .accessibilityValue((store.timelineZoom / store.fitZoom).formatted(.percent.precision(.fractionLength(0))) + " of fit")
                 }
                 IconButton("Zoom in (⌘=)", "plus.magnifyingglass", size: 12) { store.setZoom(store.timelineZoom * 1.5) }
                 IconButton("Zoom to fit (⇧Z)", "arrow.left.and.right.square", size: 14) { store.setZoom(store.fitZoom) }

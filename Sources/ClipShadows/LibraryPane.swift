@@ -83,7 +83,7 @@ struct LibraryPane: View {
                 Text("\(media.count) \(media.count == 1 ? "item" : "items")")
                 Spacer()
                 Text("\(media.reduce(0) { $0 + $1.duration }.durationText)")
-            }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 15).frame(height: 28)
+            }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 15).frame(height: 30)
         }
     }
 
@@ -241,7 +241,7 @@ struct MediaRow: View {
                     Text(offline ? "Offline · Relink" : asset.detail).fixedSize()
                     Text(offline ? "Offline" : asset.duration.durationText)
                 }
-                .font(.caption.monospacedDigit()).lineLimit(1).foregroundStyle(.secondary)
+                .font(.callout.monospacedDigit()).lineLimit(1).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             if offline {

@@ -29,7 +29,9 @@ struct ExportDestination {
         } else {
             existing = nil
         }
-        staging = url.deletingLastPathComponent().appendingPathComponent(".clipshadows-\(UUID()).\(url.pathExtension)")
+        let suffix = url.pathExtension.lowercased()
+        let ext = ["mov", "mp4", "srt", "vtt"].contains(suffix) ? ".\(suffix)" : ""
+        staging = url.deletingLastPathComponent().appendingPathComponent(".clipshadows-\(UUID())\(ext)")
     }
 
     func commit() throws {

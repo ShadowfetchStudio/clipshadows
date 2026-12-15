@@ -19,6 +19,27 @@ struct PlaybackDeliveryTests {
         #expect(editor.playhead == 2)
     }
 
+    @Test func missingSourceCanBeRestoredAfterPreviewFailure() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root)
+        let picture = try fixture.still("Return", color: .red)
+        var project = ClipProject()
+        project.mediaPool = [picture]
+        project.append(picture)
+        editor.makeProject(project)
+        await editor.rebuildTask?.value
+        #expect(!editor.canPlayPreview)
+        #expect(editor.errorBanner != nil)
+        editor.errorBanner = nil
+        try FileManager.default.copyItem(at: fixture.root.appending(path: picture.relativePath),
+                                         to: editor.mediaDir.appending(path: picture.relativePath))
+        editor.schedulePreviewRebuild()
+        await editor.rebuildTask?.value
+        #expect(editor.canPlayPreview)
+        #expect(editor.errorBanner == nil)
+    }
+
     @Test func reverseSurvivesRebuildAndStopsAtStart() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

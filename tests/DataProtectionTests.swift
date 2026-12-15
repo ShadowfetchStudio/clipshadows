@@ -36,6 +36,18 @@ struct DataProtectionTests {
         }
     }
 
+    @Test func unusualDestinationNamesDoNotPreventCleanup() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        for name in ["movie", "my.cut.mov", "movie.with-a-custom-extension"] {
+            let destination = try ExportDestination(url: fixture.root.appending(path: name), replace: false)
+            let cleanup = StagingLedger.cleanupAction(for: destination.staging, ledger: nil)
+            try Data([1]).write(to: destination.staging)
+            cleanup()
+            #expect(!FileManager.default.fileExists(atPath: destination.staging.path))
+        }
+    }
+
     @Test func liveCleanupRefusesReplacedFolder() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
