@@ -80,10 +80,10 @@ extension TrackKind {
     }
     var color: Color {
         switch self {
-        case .videoMain: Color(red: 0.09, green: 0.36, blue: 0.71)
-        case .videoOverlay: Color(red: 0.06, green: 0.46, blue: 0.52)
-        case .audioVoice: Color(red: 0.07, green: 0.46, blue: 0.28)
-        case .audioMusic: Color(red: 0.41, green: 0.28, blue: 0.72)
+        case .videoMain: Color(red: 0.18, green: 0.34, blue: 0.56)
+        case .videoOverlay: Color(red: 0.11, green: 0.39, blue: 0.43)
+        case .audioVoice: Color(red: 0.12, green: 0.38, blue: 0.29)
+        case .audioMusic: Color(red: 0.35, green: 0.28, blue: 0.52)
         }
     }
 }
@@ -255,21 +255,52 @@ struct PaneTitle<Actions: View>: View {
     }
 }
 
+struct TrackBadge: View {
+    let code: String
+    let color: Color
+
+    var body: some View {
+        Text(code).font(.system(.caption, design: .monospaced).bold())
+            .foregroundStyle(.white)
+            .frame(width: 26, height: 18)
+            .background(color, in: RoundedRectangle(cornerRadius: 4))
+    }
+}
+
 struct FilterField: View {
     let prompt: String
     @Binding var text: String
+    @Binding var request: Bool
+
+    init(prompt: String, text: Binding<String>, request: Binding<Bool> = .constant(false)) {
+        self.prompt = prompt
+        _text = text
+        _request = request
+    }
+    @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(prompt, text: $text).textFieldStyle(.plain)
+            TextField(prompt, text: $text)
+                .textFieldStyle(.plain)
+                .focused($focused)
+                .onChange(of: request, initial: true) { _, wantsFocus in
+                    if wantsFocus { focused = true; request = false }
+                }
+                .onExitCommand {
+                    if text.isEmpty { focused = false } else { text = "" }
+                }
             if !text.isEmpty {
                 Button { text = "" } label: { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Clear filter")
             }
         }
         .padding(.horizontal, 8)
-        .frame(height: 26)
-        .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 7))
+        .frame(height: 28)
+        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 7))
+        .overlay(RoundedRectangle(cornerRadius: 7)
+            .strokeBorder(focused ? Color(nsColor: .keyboardFocusIndicatorColor) : Color(nsColor: .separatorColor),
+                          lineWidth: focused ? 2 : 0.5))
     }
 }

@@ -73,31 +73,34 @@ struct ClipShadowsRootView: View {
     @SceneStorage("showLibrary") private var savedLibrary = true
     @SceneStorage("showInspector") private var savedInspector = true
 
-    private var libraryVisibility: Binding<NavigationSplitViewVisibility> {
-        Binding(get: { store.showLibrary ? .all : .detailOnly },
-                set: { store.showLibrary = $0 != .detailOnly })
-    }
-
     var body: some View {
-        NavigationSplitView(columnVisibility: libraryVisibility) {
-            LibraryPane()
-                .navigationSplitViewColumnWidth(min: 208, ideal: 258, max: 410)
-        } detail: {
-            VSplitView {
+        VSplitView {
+            HSplitView {
+                if store.showLibrary {
+                    LibraryPane()
+                        .frame(minWidth: 220, idealWidth: 258, maxWidth: 390, maxHeight: .infinity)
+                        .background(.regularMaterial)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel("Library")
+                }
                 ViewerPane()
-                    .frame(minWidth: 320, maxWidth: .infinity, minHeight: 230, idealHeight: 520, maxHeight: .infinity)
+                    .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
                     .layoutPriority(1)
-                MultiTrackTimelineView()
-                    .frame(minHeight: 260, idealHeight: 312, maxHeight: 520)
-                    .focusable()
-                    .focusEffectDisabled()
-                    .focused($timelineFocused)
-                    .simultaneousGesture(TapGesture().onEnded { timelineFocused = true })
+                if store.showInspector {
+                    InspectorPane()
+                        .frame(minWidth: 276, idealWidth: 300, maxWidth: 400, maxHeight: .infinity, alignment: .top)
+                        .background(Color(nsColor: .windowBackgroundColor))
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel("Inspector")
+                }
             }
-        }
-        .inspector(isPresented: $store.showInspector) {
-            InspectorPane()
-                .inspectorColumnWidth(min: 266, ideal: 302, max: 420)
+            .frame(minHeight: 292, idealHeight: 500, maxHeight: .infinity)
+            .layoutPriority(1)
+            MultiTrackTimelineView()
+                .frame(minHeight: 264, idealHeight: 306, maxHeight: 520)
+                .focusable()
+                .focused($timelineFocused)
+                .simultaneousGesture(TapGesture().onEnded { timelineFocused = true })
         }
         .frame(minWidth: 1040, minHeight: 620)
         .preferredColorScheme(appearance.scheme)
@@ -185,7 +188,11 @@ struct ClipShadowsRootView: View {
 
     @ToolbarContentBuilder
     private var editorToolbar: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
+        ToolbarItemGroup(placement: .navigation) {
+            Button { store.showLibrary.toggle() } label: {
+                Label(store.showLibrary ? "Hide Library" : "Show Library", systemImage: "sidebar.left")
+            }
+            .help("Show or hide the library (⌥⌘1)")
             Button { store.sheet = .projects } label: { Label("Projects", systemImage: "folder") }
                 .disabled(store.busy).help("Open a project (⌘O)")
         }
@@ -204,15 +211,18 @@ struct ClipShadowsRootView: View {
             }
             .help("Import media (⌘I)")
             .disabled(store.isImporting)
-            Button { store.sheet = .export } label: {
-                Label("Export", systemImage: "square.and.arrow.up")
-            }
-            .help("Export movie (⌘E)")
-            .disabled(!store.hasTimeline || store.isExporting)
             Button { store.showInspector.toggle() } label: {
-                Label("Inspector", systemImage: "sidebar.right")
+                Label(store.showInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right")
             }
             .help("Show or hide the inspector (⌥⌘2)")
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Button { store.sheet = .export } label: {
+                Label("Export", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon)
+            }
+            .buttonStyle(.borderedProminent)
+            .help(store.hasTimeline ? "Export movie (⌘E)" : "Add a clip or caption to export a movie")
+            .disabled(!store.hasTimeline || store.isExporting)
         }
     }
 

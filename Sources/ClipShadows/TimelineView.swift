@@ -5,7 +5,7 @@ struct MultiTrackTimelineView: View {
     @State private var offset = 0.0
     @State private var position = ScrollPosition(x: 0)
     @State private var pinchBase: Double?
-    private let header: CGFloat = 106
+    private let header: CGFloat = 116
     private let laneOrder: [TrackKind] = [.videoOverlay, .videoMain, .audioVoice, .audioMusic]
 
     var body: some View {
@@ -97,7 +97,7 @@ struct MultiTrackTimelineView: View {
                     .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
                     .padding(.leading, 12).contentShape(Rectangle())
             }.buttonStyle(.plain).help("Open the timeline index")
-            laneTitle("Captions", code: "T1", color: .orange, height: unit * 0.78)
+            laneTitle("Captions", code: "T1", color: Color(red: 0.49, green: 0.32, blue: 0.12), height: unit * 0.78)
             ForEach(laneOrder, id: \.self) { lane in
                 laneTitle(lane.title, code: lane.code, color: lane.color, height: laneHeight(lane, unit: unit))
             }
@@ -106,9 +106,7 @@ struct MultiTrackTimelineView: View {
 
     private func laneTitle(_ title: String, code: String, color: Color, height: CGFloat) -> some View {
         HStack(spacing: 7) {
-            Text(code).font(.system(.caption, design: .monospaced).bold())
-                .frame(width: 24, height: 18)
-                .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
+            TrackBadge(code: code, color: color)
             Text(title).font(.callout.weight(.medium)).lineLimit(1)
             Spacer(minLength: 0)
         }
@@ -118,15 +116,12 @@ struct MultiTrackTimelineView: View {
     }
 
     private func playhead(height: CGFloat) -> some View {
-        // Red is kept for recording and destructive states, so the playhead uses the label color
-        // with a halo that separates it from clips in light and dark appearances.
         VStack(spacing: 0) {
-            Image(systemName: "arrowtriangle.down.fill").font(.caption)
-            Rectangle().frame(width: 1.5)
+            Image(systemName: "arrowtriangle.down.fill").font(.body.bold())
+            Rectangle().frame(width: 2)
         }.frame(width: 10, height: height)
-            .foregroundStyle(Color.primary)
-            .shadow(color: Color(nsColor: .windowBackgroundColor), radius: 0.5)
-            .shadow(color: Color(nsColor: .windowBackgroundColor), radius: 1)
+            .foregroundStyle(Color(red: 1, green: 0.39, blue: 0.34))
+            .shadow(color: .black.opacity(0.7), radius: 1)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -139,7 +134,7 @@ struct TimelineViewport {
     var lower: Double { max(0, left - 120) / zoom }
     var upper: Double { (left + width + 120) / zoom }
 
-    func visible(_ start: Double, _ end: Double) -> Bool { start < upper && end > lower }
+    func visible(_ start: Double, _ end: Double) -> Bool { start < upper && (end > lower || (start == end && start == lower)) }
     func x(_ start: Double) -> Double { max(lower, start) * zoom }
     func length(_ start: Double, _ end: Double) -> Double { max(2, (min(end, upper) - max(start, lower)) * zoom) }
 
@@ -182,7 +177,7 @@ private struct TimelineRuler: View {
                     let label = step < 1 ? String(format: "%.1fs", time)
                         : String(format: "%02d:%02d", Int(time) / 60, Int(time) % 60)
                     if x >= -1 && x + 6 + Double(label.count) * 6.3 <= size.width {
-                        context.draw(Text(label).font(.caption2.monospacedDigit()).foregroundColor(.secondary),
+                        context.draw(Text(label).font(.caption.monospacedDigit()).foregroundColor(.primary),
                                      at: CGPoint(x: x + 5, y: 4), anchor: .topLeading)
                     }
                     for n in 0..<5 {
@@ -201,7 +196,7 @@ private struct TimelineRuler: View {
                         .shadow(color: .black.opacity(0.3), radius: 1)
                 }
                 .buttonStyle(.plain)
-                .offset(x: marker.time * viewport.zoom - 5, y: 5)
+                .offset(x: max(0, marker.time * viewport.zoom - 5), y: 5)
                 .help("\(marker.name) · \(store.clock(marker.time))")
                 .accessibilityLabel(marker.name)
                 .contextMenu {
@@ -244,6 +239,21 @@ private struct ClipLane: View {
     }
 }
 
+private struct SelectionOutline: View {
+    let selected: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 5)
+        if selected {
+            shape.strokeBorder(.white, lineWidth: contrast == .increased ? 4 : 3)
+            shape.strokeBorder(.black, lineWidth: 1)
+        } else {
+            shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.8 : 0.24), lineWidth: 0.75)
+        }
+    }
+}
+
 private struct ClipBlock: View {
     @EnvironmentObject private var store: EditorStore
     let clip: TimelineClip
@@ -276,7 +286,7 @@ private struct ClipBlock: View {
         }
         .frame(width: width, height: height)
         .clipShape(RoundedRectangle(cornerRadius: 5))
-        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(selected ? Color.accentColor : .black.opacity(0.2), lineWidth: selected ? 2.2 : 0.7))
+        .overlay(SelectionOutline(selected: selected))
         .opacity(draft == nil ? 1 : 0.86)
         .offset(x: viewport.x(current.timelineStart))
         .help("\(clip.name) · \(clip.timelineDuration.durationText)\nDrag to move. Select and drag an edge to trim.")
@@ -298,9 +308,9 @@ private struct ClipBlock: View {
                         .opacity(isVideo ? 0.42 : 1.0)
                 }
                 HStack(spacing: 0) {
-                    if isVideo, let asset, width > 95, height >= 27 {
+                    if isVideo, let asset, width > 125, height >= 27 {
                         Thumbnail(asset: asset, directory: store.mediaDir, time: clip.sourceStart)
-                            .frame(width: min(height * 1.75, 105), height: height)
+                            .frame(width: min(width * 0.32, height * 1.65, 100), height: height)
                             .clipped()
                     }
                     HStack(spacing: 4) {
@@ -311,19 +321,19 @@ private struct ClipBlock: View {
                             Image(systemName: "diamond.fill").font(.caption2).imageScale(.small)
                                 .accessibilityLabel("Animated")
                         }
-                        Text(current.name).font(.caption.weight(.semibold)).lineLimit(1)
+                        Text(current.name).font(.callout.weight(.semibold)).lineLimit(1)
                         if width > 225 && current.speed != 1 {
-                            Text(String(format: "%.2g×", current.speed)).font(.caption2.bold())
+                            Text(current.speed.formatted(.number.precision(.fractionLength(0...2))) + "×").font(.caption.bold())
                         }
                     }
                     .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(clip.track.color.opacity(0.94), in: RoundedRectangle(cornerRadius: 4))
-                    .padding(.leading, isVideo ? 2 : 10)
+                    .background(clip.track.color, in: RoundedRectangle(cornerRadius: 4))
+                    .padding(.leading, selected ? 8 : 3)
                     Spacer(minLength: 0)
                     if width > 210 {
-                        Text(current.timelineDuration.durationText).font(.caption2.monospacedDigit())
+                        Text(current.timelineDuration.durationText).font(.caption.monospacedDigit()).fixedSize()
                             .padding(.horizontal, 5).padding(.vertical, 2)
-                            .background(clip.track.color.opacity(0.94), in: RoundedRectangle(cornerRadius: 4))
+                            .background(clip.track.color, in: RoundedRectangle(cornerRadius: 4))
                             .padding(.trailing, selected ? 10 : 3)
                     }
                 }.foregroundStyle(.white)
@@ -356,9 +366,9 @@ private struct ClipBlock: View {
 
     private func handle(_ edge: TrimEdge) -> some View {
         Rectangle()
-            .fill(Color.accentColor)
+            .fill(Color.white)
             .frame(width: 9)
-            .overlay(Capsule().fill(.white.opacity(0.85)).frame(width: 1.5, height: min(15, height / 2)))
+            .overlay(Capsule().fill(.black.opacity(0.8)).frame(width: 1.5, height: min(15, height / 2)))
             .contentShape(Rectangle())
             .help(edge == .start ? "Trim start" : "Trim end")
             .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("timeline"))
@@ -447,14 +457,13 @@ private struct CaptionLane: View {
                 let start = moving?.id == cue.id ? moving?.time ?? cue.startTime : cue.startTime
                 let width = viewport.length(start, start + cue.duration)
                 Text(cue.text)
-                    .lineLimit(1).font(.caption.weight(.medium))
-                    .foregroundStyle(.black.opacity(0.85))
+                    .lineLimit(1).font(.callout.weight(.medium))
+                    .foregroundStyle(.black)
                     .padding(.horizontal, 6)
                     .frame(width: width, height: max(12, height - 5), alignment: .leading)
-                    .background(Color(red: 0.99, green: 0.74, blue: 0.31))
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
-                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(selected ? Color.accentColor : .black.opacity(0.2),
-                                                                           lineWidth: selected ? 2 : 0.6))
+                    .background(Color(red: 0.91, green: 0.78, blue: 0.57))
+                    .clipShape(RoundedRectangle(cornerRadius: 5))
+                    .overlay(SelectionOutline(selected: selected))
                     .offset(x: viewport.x(start))
                     .onTapGesture { store.focus(cue) }
                     .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("timeline"))
@@ -478,7 +487,8 @@ private struct CaptionLane: View {
                         })
                     .help(cue.text)
                     .contextMenu { Button("Delete Caption", role: .destructive) { store.deleteCaption(cue) } }
-                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel("Caption, \(store.clock(cue.startTime)), \(cue.text)")
+                    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                     .accessibilityAction { store.focus(cue) }
             }
         }

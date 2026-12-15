@@ -67,7 +67,8 @@ struct ProjectLibrary: Sendable {
         }
         for clip in project.clips {
             guard let asset = assets[clip.mediaId], clip.sourceStart >= 0,
-                  clip.sourceEnd > clip.sourceStart, asset.kind == .image || clip.sourceEnd <= asset.duration + 0.001,
+                  // A stretched still can span the entire timeline at the maximum 4× source speed.
+                  clip.sourceEnd > clip.sourceStart, clip.sourceEnd <= (asset.kind == .image ? limit * 4 : asset.duration + 0.001),
                   (0.25...4).contains(clip.speed), clip.timelineStart >= 0, clip.timelineEnd <= limit,
                   clip.transform.isValid, clip.endTransform?.isValid != false,
                   !clip.track.isVideo || asset.kind != .audio else {

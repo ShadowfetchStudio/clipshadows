@@ -89,9 +89,12 @@ private struct ProjectBrowser: View {
     @State private var selection: URL?
     @State private var search = ""
 
-    private var selected: ProjectLibrary.Entry? { entries.first { $0.id == selection } }
+    private var filtered: [ProjectLibrary.Entry] {
+        entries.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
+    }
+    private var selected: ProjectLibrary.Entry? { filtered.first { $0.id == selection } }
     private var canRecover: Bool {
-        guard let url = selection, let library = store.library else { return false }
+        guard let url = selected?.url, let library = store.library else { return false }
         return FileManager.default.fileExists(atPath: library.backupURL(url).path)
     }
 
@@ -100,7 +103,7 @@ private struct ProjectBrowser: View {
             SheetHeader(symbol: "folder", title: "Projects", detail: "Open an edit or recover its previous save as a copy.")
             FilterField(prompt: "Search projects", text: $search)
             List(selection: $selection) {
-                ForEach(entries.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }) { entry in
+                ForEach(filtered) { entry in
                     HStack(spacing: 12) {
                         Image(systemName: entry.isReadable ? "film" : "exclamationmark.triangle")
                             .font(.title3)
@@ -119,7 +122,8 @@ private struct ProjectBrowser: View {
             }
             .onSubmit { open(false) }
             .overlay {
-                if entries.isEmpty {
+                if !entries.isEmpty && filtered.isEmpty { NoMatches() }
+                else if entries.isEmpty {
                     LibraryPlaceholder(symbol: "film.stack", title: "No saved projects", detail: "Create a project or import media to get started.")
                 }
             }
@@ -141,13 +145,13 @@ private struct ProjectBrowser: View {
             entries = await Task.detached(priority: .userInitiated) { library.list() }.value
             selection = store.revision?.url ?? entries.first?.url
         }
-        .onChange(of: search) { _, query in
-            if let selected, !query.isEmpty && !selected.name.localizedCaseInsensitiveContains(query) { selection = nil }
+        .onChange(of: search) { _, _ in
+            if selected == nil { selection = filtered.first?.url }
         }
     }
 
     private func open(_ recover: Bool) {
-        guard let selection, recover || selected?.isReadable == true else { return }
+        guard let selection = selected?.url, recover ? canRecover : selected?.isReadable == true else { return }
         store.openProject(selection, recovering: recover)
         dismiss()
     }

@@ -28,7 +28,7 @@ struct ViewerPane: View {
             viewerHeader
             GeometryReader { geo in
                 let aspect = store.project.canvas.aspectRatio
-                let width = max(1, min(geo.size.width - 32, (geo.size.height - 26) * aspect))
+                let width = max(1, min(geo.size.width - 16, (geo.size.height - 16) * aspect))
                 ZStack {
                     if store.hasTimeline {
                         // The picture itself sits on black, as in any video player.
@@ -46,7 +46,8 @@ struct ViewerPane: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            transport
+            .background(store.hasTimeline ? Color(white: 0.085) : Color(nsColor: .controlBackgroundColor))
+            if store.hasTimeline { transport }
         }
     }
 
@@ -88,27 +89,32 @@ struct ViewerPane: View {
             .menuStyle(.borderlessButton).fixedSize().help("Safe areas appear in the viewer only")
         }
         .padding(.horizontal, 14)
-        .frame(height: 40)
+        .frame(height: 38)
     }
 
     private var emptyViewer: some View {
-        ContentUnavailableView {
-            Label(store.project.mediaPool.isEmpty ? "Start with a Clip" : "Your Timeline Is Empty",
-                  systemImage: "rectangle.stack.badge.play")
-        } description: {
-            Text(store.project.mediaPool.isEmpty
-                 ? "Drop movies, photos or audio into this window, or import them."
-                 : "Double-click media in the library to add it to the timeline.")
-        } actions: {
-            Button("Import Media…") { store.presentImportMediaPanel(addToTimeline: true) }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(store.isImporting)
-            if store.project.mediaPool.isEmpty {
-                Button("Try a Sample") { store.createSample() }
-                    .disabled(store.busy)
+        let noMedia = store.project.mediaPool.isEmpty
+        return VStack(spacing: 10) {
+            Image(systemName: noMedia ? "rectangle.stack.badge.play" : "film.stack")
+                .font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(noMedia ? "Start a Movie" : "Add a Clip")
+                .font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(noMedia ? "Drop video, photos or audio here."
+                         : "Double-click a file in the library to add it to your timeline.")
+                .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                if noMedia {
+                    Button("Try a Sample") { store.createSample() }
+                        .disabled(store.busy)
+                }
+                Button("Import Media…") { store.presentImportMediaPanel(addToTimeline: store.addOnImport) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(store.isImporting)
             }
+            .controlSize(.large).padding(.top, 6)
         }
+        .padding(.horizontal, 20)
     }
 
     private var transport: some View {
@@ -118,7 +124,7 @@ struct ViewerPane: View {
                 invalidTimecode = false
                 showTimecode = true
             } label: {
-                Text(store.clock(store.playhead)).font(.callout.monospacedDigit().weight(.medium))
+                Text(store.clock(store.playhead)).font(.body.monospacedDigit().weight(.medium)).fixedSize()
             }
             .buttonStyle(.plain).help("Go to timecode")
             .accessibilityLabel("Playhead \(store.clock(store.playhead)). Go to timecode")
@@ -135,32 +141,49 @@ struct ViewerPane: View {
                 }.padding().frame(width: 234)
             }
             Spacer(minLength: 0)
-            HStack(spacing: 4) {
-                IconButton("Start (⌘←)", "backward.end.fill", size: 12) { store.seek(to: 0) }
-                IconButton("Play backward (J)", "backward.fill", size: 12) { store.shuttle(forward: false) }
-                    .disabled(!store.canPlayPreview)
-                IconButton("Previous frame (←)", "backward.frame.fill") { store.stepFrame(delta: -1) }
-                IconButton(store.isPlaying ? "Pause (Space)" : "Play (Space)",
-                           store.isPlaying ? "pause.fill" : "play.fill", size: 21) { store.togglePlay() }
-                    .disabled(!store.canPlayPreview && !store.isPlaying)
-                    .frame(width: 30)
-                IconButton("Next frame (→)", "forward.frame.fill") { store.stepFrame(delta: 1) }
-                IconButton("Play forward, faster with each press (L)", "forward.fill", size: 12) { store.shuttle(forward: true) }
-                    .disabled(!store.canPlayPreview)
-                IconButton("End (⌘→)", "forward.end.fill", size: 12) { store.seek(to: store.project.totalDuration) }
-            }.buttonStyle(.plain).tint(.primary)
-            Spacer(minLength: 0)
-            if store.shuttleRate != 0 && store.shuttleRate != 1 {
-                Text(store.shuttleRate.formatted(.number.precision(.fractionLength(0))) + "×")
-                    .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
-                    .accessibilityLabel("Playing at \(Int(store.shuttleRate)) times speed")
+            ViewThatFits(in: .horizontal) {
+                playbackButtons(expanded: true).fixedSize()
+                playbackButtons(expanded: false).fixedSize()
             }
-            Text(store.clock(store.project.totalDuration))
-                .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
-                .accessibilityLabel("Total duration \(store.clock(store.project.totalDuration))")
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 1) {
+                if store.shuttleRate != 0 && store.shuttleRate != 1 {
+                    Text(store.shuttleRate.formatted(.number.precision(.fractionLength(0))) + "×")
+                        .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                        .accessibilityLabel("Playing at \(Int(store.shuttleRate)) times speed")
+                }
+                Text(store.clock(store.project.totalDuration))
+                    .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                    .accessibilityLabel("Total duration \(store.clock(store.project.totalDuration))")
+            }.fixedSize()
         }
         .disabled(!store.hasTimeline)
         .padding(.horizontal, 12).frame(height: 44)
+    }
+
+    private func playbackButtons(expanded: Bool) -> some View {
+        HStack(spacing: expanded ? 6 : 2) {
+            if expanded {
+                IconButton("Start (⌘←)", "backward.end.fill", size: 12) { store.seek(to: 0) }
+                IconButton("Play backward (J)", "backward.fill", size: 12) { store.shuttle(forward: false) }
+                    .disabled(!store.canPlayPreview)
+            }
+            IconButton("Previous frame (←)", "backward.frame.fill") { store.stepFrame(delta: -1) }
+            Button { store.togglePlay() } label: {
+                Image(systemName: store.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                    .font(.title).frame(width: 32, height: 32).contentShape(Rectangle())
+            }
+            .accessibilityLabel(store.isPlaying ? "Pause" : "Play")
+            .help(store.isPlaying ? "Pause (Space)" : "Play (Space)")
+            .disabled(!store.canPlayPreview && !store.isPlaying)
+            IconButton("Next frame (→)", "forward.frame.fill") { store.stepFrame(delta: 1) }
+            if expanded {
+                IconButton("Play forward, faster with each press (L)", "forward.fill", size: 12) { store.shuttle(forward: true) }
+                    .disabled(!store.canPlayPreview)
+                IconButton("End (⌘→)", "forward.end.fill", size: 12) { store.seek(to: store.project.totalDuration) }
+            }
+        }
+        .buttonStyle(.borderless).tint(.primary)
     }
 
     private func goToTime() {

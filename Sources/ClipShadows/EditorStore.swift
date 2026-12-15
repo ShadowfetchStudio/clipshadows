@@ -12,6 +12,7 @@ final class EditorStore: ObservableObject {
     private var mediaIndex: [UUID: MediaAsset] = [:]
     @Published private(set) var revision: ProjectLibrary.Revision?
     @Published private(set) var hasUnsavedChanges = false
+    @Published private(set) var saveFailed = false
     // Keep the clip for transcription and for returning to Edit. While a transcript
     // is open, only its visible caption selection can receive editing commands.
     @Published private var clipContextID: UUID?
@@ -29,7 +30,7 @@ final class EditorStore: ObservableObject {
     @Published var showInspector = true
     @Published var showIndex = false
     /// Incremented by Find (⌘F) to focus the sidebar search field.
-    @Published var findRequest = 0
+    @Published var findRequest = false
     @Published var gradeMaster = false
     @Published var sheet: EditorSheet?
     @Published var addOnImport = true
@@ -66,6 +67,10 @@ final class EditorStore: ObservableObject {
     var playerObservation: NSKeyValueObservation?
     var playbackObservers: PlaybackObservers?
     private var saveTask: Task<Void, Never>?
+    private let saveQueue = DispatchQueue(label: "com.shadowfetch.clipshadows.save", qos: .userInitiated)
+    private var saving: ProjectSave?
+    private var editGeneration = 0
+    private var lastSaveFailure: String?
     /// Removes staging left by a crash or force quit. Runs once per launch, off the main actor.
     private(set) var launchCleanup: Task<StagingLedger.Sweep, Never>?
     private(set) var undoManager = UndoManager()
@@ -137,29 +142,57 @@ final class EditorStore: ObservableObject {
 
     var projects: [ProjectLibrary.Entry] { library?.list() ?? [] }
 
+    private func snapshotForSave() -> ProjectSave {
+        ProjectSave(project: project, base: revision, library: library, generation: editGeneration)
+    }
+
+    /// At most one write is active. An expired debounce while saving requests just the
+    /// newest edit, after the current revision is available for conflict detection.
+    func autosave() {
+        saveTask?.cancel()
+        saveTask = nil
+        guard saving == nil, hasUnsavedChanges else { return }
+        let attempt = snapshotForSave()
+        saving = attempt
+        saveQueue.async { [weak self] in
+            let outcome = attempt.finish()
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.saving === attempt else { return }
+                self.saving = nil
+                self.applySave(outcome, generation: attempt.generation)
+                if self.saveTask == nil && attempt.generation != self.editGeneration {
+                    self.autosave()
+                }
+            }
+        }
+    }
+
+    private func applySave(_ outcome: ProjectSave.Outcome, generation: Int) {
+        if let written = outcome.revision { revision = written }
+        if let failure = outcome.failure {
+            lastSaveFailure = failure
+            errorBanner = failure
+            saveFailed = true
+        } else {
+            if let lastSaveFailure, errorBanner == lastSaveFailure { errorBanner = nil }
+            lastSaveFailure = nil
+            if saveFailed { saveFailed = false }
+            if generation == editGeneration { hasUnsavedChanges = false }
+        }
+    }
+
     @discardableResult
     func flush() -> Bool {
         saveTask?.cancel()
+        saveTask = nil
+        if let pending = saving {
+            saving = nil
+            applySave(pending.finish(), generation: pending.generation)
+            if pending.generation == editGeneration { return !hasUnsavedChanges }
+        }
         guard hasUnsavedChanges else { return true }
-        guard let library else {
-            errorBanner = "Library unavailable. The changes have not been saved."
-            return false
-        }
-        do {
-            let saved: ProjectLibrary.Revision
-            if let revision {
-                saved = try library.save(project, replacing: revision)
-            } else {
-                saved = try library.create(project)
-            }
-            revision = saved
-            try library.activate(saved)
-            hasUnsavedChanges = false
-            return true
-        } catch {
-            errorBanner = "Couldn’t save changes. \(error.localizedDescription)"
-            return false
-        }
+        applySave(snapshotForSave().finish(), generation: editGeneration)
+        return !hasUnsavedChanges
     }
 
     func saveProject() {
@@ -168,7 +201,6 @@ final class EditorStore: ObservableObject {
     }
 
     func newProject(named name: String, canvas: CanvasPreset, fps: FrameRatePreset) {
-        guard flush() else { return }
         var fresh = ClipProject()
         fresh.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if fresh.name.isEmpty { fresh.name = "Untitled Project" }
@@ -184,13 +216,18 @@ final class EditorStore: ObservableObject {
         copy.id = UUID()
         copy.name += " Copy"
         copy.updatedAt = .now
-        makeProject(copy)
+        createAndActivate(copy)
         if self.project.id == copy.id && !originalSaved {
             statusBanner = "Saved a separate copy. The original file was left unchanged."
         }
     }
 
     func makeProject(_ project: ClipProject) {
+        guard flush() else { return }
+        createAndActivate(project)
+    }
+
+    private func createAndActivate(_ project: ClipProject) {
         guard let library else {
             errorBanner = "The library is unavailable. The project could not be created."
             return
@@ -235,6 +272,8 @@ final class EditorStore: ObservableObject {
         exportRange = nil
         playhead = 0
         hasUnsavedChanges = false
+        saveFailed = false
+        lastSaveFailure = nil
         errorBanner = nil
         statusBanner = nil
         schedulePreviewRebuild()
@@ -282,9 +321,19 @@ final class EditorStore: ObservableObject {
 
     func edit(_ name: String, merge: String? = nil, preview: Bool = true, _ change: (inout ClipProject) -> Void) {
         let before = snapshot
+        let previousPage = page
         var edited = project
         change(&edited)
         guard edited != before.project else { return }
+        guard edited.totalDuration <= ClipProject.maximumDuration else {
+            // Some edit closures select a newly appended clip before committing the draft.
+            clipContextID = before.clip
+            selectedCaptionId = before.cue
+            page = previousPage
+            playhead = before.playhead
+            errorBanner = "This edit would exceed the 31-day project limit."
+            return
+        }
         if let merge, let lastEdit, lastEdit.key == merge, Date.now.timeIntervalSince(lastEdit.date) < 0.6 {
             // Preserve the first value across typing or dragging a slider.
         } else {
@@ -297,13 +346,15 @@ final class EditorStore: ObservableObject {
 
     private func changed(preview: Bool) {
         project.updatedAt = .now
+        editGeneration += 1
         hasUnsavedChanges = true
         playhead = min(playhead, project.totalDuration)
         boundSelection()
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
-            self?.flush()
+            guard !Task.isCancelled else { return }
+            self?.autosave()
         }
         if preview { schedulePreviewRebuild() }
     }
@@ -323,6 +374,9 @@ final class EditorStore: ObservableObject {
         set {
             guard let clip = newValue, let old = selectedClip, clip.id == old.id else { return }
             edit("Adjust Clip", merge: clip.mergeKey(from: old)) { $0.updateClip(clip) }
+            if clip.speed != old.speed, selectedClip?.speed == old.speed {
+                errorBanner = "That speed would extend the timeline beyond 31 days."
+            }
         }
     }
 
@@ -334,8 +388,18 @@ final class EditorStore: ObservableObject {
         set {
             guard var cue = newValue, cue.id == selectedCaptionId,
                   let index = project.captions.firstIndex(where: { $0.id == cue.id }) else { return }
-            cue.startTime = max(0, cue.startTime)
-            cue.endTime = max(cue.startTime + project.frameDuration, cue.endTime)
+            guard cue.startTime.isFinite, cue.endTime.isFinite else { return }
+            let limit = ClipProject.maximumDuration
+            let old = project.captions[index]
+            if cue.startTime != old.startTime && cue.endTime != old.endTime {
+                // A drag changes both edges together. Preserve its span at the boundary.
+                let duration = min(limit, max(project.frameDuration, cue.duration))
+                cue.startTime = min(limit - duration, max(0, cue.startTime))
+                cue.endTime = min(limit, cue.startTime + duration)
+            } else if cue.startTime != old.startTime || cue.endTime != old.endTime {
+                cue.startTime = min(limit - project.frameDuration, max(0, cue.startTime))
+                cue.endTime = min(limit, max(cue.startTime + project.frameDuration, cue.endTime))
+            }
             edit("Edit Caption", merge: cue.mergeKey(from: project.captions[index])) {
                 $0.captions[index] = cue
                 $0.captions.sort { $0.startTime < $1.startTime }
@@ -409,10 +473,10 @@ final class EditorStore: ObservableObject {
     }
 
     func addManualCaption(text: String = "New caption", style: CaptionStyle = .cleanBox) {
-        let start = project.frame(playhead)
-        let end = min(start + 3, project.totalDuration)
+        let start = min(project.frame(playhead), ClipProject.maximumDuration - project.frameDuration)
+        let end = min(start + 3, ClipProject.maximumDuration)
         let cue = CaptionCue(id: UUID(), text: text, startTime: start,
-                             endTime: end > start ? end : start + 3, style: style)
+                             endTime: project.totalDuration > start ? min(end, project.totalDuration) : end, style: style)
         edit("Add Caption") {
             $0.captions.append(cue)
             $0.captions.sort { $0.startTime < $1.startTime }

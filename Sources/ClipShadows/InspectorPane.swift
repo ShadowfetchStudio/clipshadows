@@ -10,7 +10,7 @@ struct InspectorPane: View {
             case .edit:
                 if let clip = store.selectedClip {
                     PaneTitle(clip.name) {
-                        Text(clip.track.code).font(.caption.monospaced().bold()).foregroundStyle(clip.track.color)
+                        TrackBadge(code: clip.track.code, color: clip.track.color)
                     }
                     Divider()
                     ScrollView { clipControls(clip).id(clip.id) }.onChange(of: clip.id) { _, _ in editingEnd = false }

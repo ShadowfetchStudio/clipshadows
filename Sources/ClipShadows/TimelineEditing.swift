@@ -76,9 +76,20 @@ extension ClipProject {
         let old = clips[i]
         var clip = newValue
         clip.speed = min(4, max(0.25, clip.speed))
+        let delta = clip.timelineDuration - old.timelineDuration
+        guard clip.timelineEnd <= Self.maximumDuration else { return }
+        if delta > 0, clips.contains(where: {
+            $0.track == old.track && $0.timelineStart > old.timelineStart && $0.timelineEnd + delta > Self.maximumDuration
+        }) { return }
+        // Split stills can have a nonzero source offset. Only their span matters.
+        if clip.sourceEnd > Self.maximumDuration * 4,
+           mediaPool.contains(where: { $0.id == clip.mediaId && $0.kind == .image }) {
+            clip.sourceEnd = clip.sourceDuration
+            clip.sourceStart = 0
+        }
         clips[i] = clip
         if old.speed != clip.speed { remapCaptions(from: old, to: [clip]) }
-        shiftFollowing(old, by: clip.timelineDuration - old.timelineDuration)
+        shiftFollowing(old, by: delta)
     }
 
     mutating func shiftFollowing(_ old: TimelineClip, by delta: Double) {
@@ -125,10 +136,14 @@ extension ClipProject {
         case .end:
             let nextStart = others.filter { $0.timelineStart > clip.timelineStart }.map(\.timelineStart).min() ?? .infinity
             let sourceLimit = asset.kind == .image ? Self.maximumDuration : clip.timelineStart + (asset.duration - clip.sourceStart) / clip.speed
-            let upper = min(nextStart, sourceLimit)
+            let upper = min(nextStart, sourceLimit, Self.maximumDuration)
             let newTime = max(clip.timelineStart + minimum, min(upper, frame(time)))
             let newEnd = clip.sourceStart + (newTime - clip.timelineStart) * clip.speed
             clip.sourceEnd = asset.kind == .image ? newEnd : min(asset.duration, newEnd)
+        }
+        if asset.kind == .image, clip.sourceEnd > Self.maximumDuration * 4 {
+            clip.sourceEnd = clip.sourceDuration
+            clip.sourceStart = 0
         }
         remapCaptions(from: clips[i], to: [clip])
         clips[i] = clip
@@ -136,8 +151,9 @@ extension ClipProject {
 
     /// Return the nearest free placement without displacing any existing edit.
     func freeStart(for clip: TimelineClip, near requested: Double) -> Double {
-        let time = max(0, requested)
         let duration = clip.timelineDuration
+        let latest = Self.maximumDuration - duration
+        let time = min(latest, max(0, requested))
         let others = clips.filter { $0.id != clip.id && $0.track == clip.track }.sorted { $0.timelineStart < $1.timelineStart }
         var cursor = 0.0
         var options: [Double] = []
@@ -147,8 +163,9 @@ extension ClipProject {
             }
             cursor = max(cursor, other.timelineEnd)
         }
-        options.append(max(time, cursor))
-        return options.min { abs($0 - time) < abs($1 - time) } ?? time
+        if cursor <= latest { options.append(max(time, cursor)) }
+        // A new overlay may have no opening. Let the editor reject the overlong draft.
+        return options.min { abs($0 - time) < abs($1 - time) } ?? cursor
     }
 
     mutating func move(_ id: UUID, to time: Double) {

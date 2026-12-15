@@ -45,7 +45,7 @@ struct EditorCommands: Commands {
             Divider()
             Button("Find…") {
                 store.showLibrary = true
-                store.findRequest += 1
+                store.findRequest = true
             }
             .keyboardShortcut("f")
         }

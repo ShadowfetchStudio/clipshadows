@@ -40,6 +40,9 @@ enum MediaImporter {
                   try await asset.load(.isPlayable), try await !asset.load(.hasProtectedContent) else {
                 throw EditorError("No playable video or audio track was found.")
             }
+            guard duration <= ClipProject.maximumDuration else {
+                throw EditorError("Choose media no longer than 31 days.")
+            }
             media.duration = duration
             media.hasAudio = audio != nil
             if let video {
@@ -115,14 +118,23 @@ extension EditorStore {
             return
         }
         if !imported.isEmpty {
+            var libraryOnly = 0
             edit("Import Media", preview: addToTimeline) { draft in
                 draft.mediaPool.append(contentsOf: imported)
                 if addToTimeline {
                     for asset in imported {
                         let clip = draft.append(asset)
-                        selectClip(clip.id)
+                        if clip.timelineEnd > ClipProject.maximumDuration {
+                            draft.clips.removeLast()
+                            libraryOnly += 1
+                        } else {
+                            selectClip(clip.id)
+                        }
                     }
                 }
+            }
+            if libraryOnly > 0 {
+                errorBanner = "Some files were added only to the library because the timeline is limited to 31 days."
             }
             statusBanner = imported.count == 1 ? "Imported \(imported[0].name)" : "Imported \(imported.count) items"
         }

@@ -370,3 +370,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CleanupTests, DataProtectionTests, ReliabilityTests
 - **Files** Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/ProjectPackage.swift, Sources/ClipShadows/StagingLedger.swift, scripts/pass.py, scripts/test_pass.py, tests/DataProtectionTests.swift, tests/ReliabilityTests.swift
 - **Next** Recheck UI layout and contrast at both sizes.
+
+## 038 · Widen editing space and keep project work responsive · 2026-12-15 · PASS
+
+- **Problem** Search vanished on empty results, export overflowed and timeline labels disappeared at 1040 points. Autosaves stalled the main actor and edge edits could become unsaveable.
+- **Change** Use nested native split views, adaptive playback, persistent search and save recovery, clearer labels and selections, bounded edits and serialized background saves.
+- **Evidence** At 1040 points the timeline now has 924 usable points. Split and undo produced five then four clips. Three optimized 1000-cut probes reduced the median peak gap from 49.6 to 3.6 ms. First-frame marker and track contrast tests initially failed.
+- **Checks** planner 12 tests passed (0.1s), focused 36 tests passed (7.5s), full 125 tests passed (3.5s), resources passed (0.0s), diff passed (0.1s), index passed (0.0s)
+- **Regression** AutosaveTests, InterfaceTests, ProjectBoundsTests, StudioTests, WorkspaceTests
+- **Files** Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/ProjectLibrary.swift, Sources/ClipShadows/ProjectSave.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineEditing.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/ViewerPane.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/AutosaveTests.swift, tests/EnduranceTests.swift, tests/ProjectBoundsTests.swift, tests/StudioTests.swift
+- **Next** Fix Find focus after timeline clicks, resize focus ring and inspect light appearance.

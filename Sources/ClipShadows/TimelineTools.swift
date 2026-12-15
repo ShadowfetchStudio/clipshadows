@@ -9,13 +9,16 @@ struct TimelineTools: View {
             tools(compact: false)
             tools(compact: true).labelStyle(.iconOnly)
         }
-        .controlSize(.small)
+        .buttonStyle(.borderless)
+        .menuStyle(.borderlessButton)
+        .tint(.primary)
+        .font(.callout.weight(.medium))
         .padding(.horizontal, 14)
-        .frame(height: 38)
+        .frame(height: 42)
     }
 
     private func tools(compact: Bool) -> some View {
-        HStack(spacing: compact ? 6 : 9) {
+        HStack(spacing: compact ? 8 : 14) {
             Button { store.splitSelectedOrPlayhead() } label: { Label("Split", systemImage: "scissors") }
                 .disabled(!store.canSplit).help("Split at playhead (⌘B)")
             Menu {
@@ -47,7 +50,9 @@ struct TimelineTools: View {
             .fixedSize().disabled(!store.hasTimeline).help("Mark a range for export")
             Spacer()
             Toggle(isOn: $store.snapping) { Label("Snapping", systemImage: "arrow.right.and.line.vertical.and.arrow.left") }
-                .toggleStyle(.button).labelStyle(.iconOnly).help("Snap to clips, markers and playhead (N)")
+                .toggleStyle(.button)
+                .tint(.accentColor)
+                .labelStyle(.iconOnly).help("Snap to clips, markers and playhead (N)")
             Divider().frame(height: 16)
             HStack(spacing: 3) {
                 IconButton("Zoom out (⌘−)", "minus.magnifyingglass", size: 12) { store.setZoom(store.timelineZoom / 1.5) }
@@ -86,6 +91,11 @@ struct TimelineStatus: View {
                 if store.isProcessingTool {
                     Button("Cancel") { store.toolTask?.cancel() }.controlSize(.mini)
                 }
+            } else if store.saveFailed {
+                Label("Unsaved changes", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.primary)
+                Button("Retry Save") { store.saveProject() }.controlSize(.small)
+                Button("Save a Copy") { store.duplicateProject() }.controlSize(.small)
             } else if let message = store.statusBanner {
                 Text(message).lineLimit(1)
                     .task(id: message) {
@@ -118,7 +128,8 @@ struct TimelineStatus: View {
             Divider().frame(height: 12)
             IconButton("Keyboard shortcuts (⌘/)", "keyboard", size: 13) { store.sheet = .shortcuts }
         }
-        .font(.caption).foregroundStyle(.secondary)
-        .padding(.horizontal, 14).frame(height: 26)
+        .font(.callout).foregroundStyle(.secondary)
+        .lineLimit(1)
+        .padding(.horizontal, 14).frame(height: 30)
     }
 }

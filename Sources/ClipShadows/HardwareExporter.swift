@@ -50,9 +50,14 @@ struct ExportDestination {
     static func available(_ url: URL) -> URL {
         var result = url
         var number = 2
-        while FileManager.default.fileExists(atPath: result.path) {
-            let name = url.deletingPathExtension().lastPathComponent
-            result = url.deletingLastPathComponent().appendingPathComponent("\(name) \(number).\(url.pathExtension)")
+        let fm = FileManager.default
+        let ext = url.pathExtension.isEmpty ? "" : ".\(url.pathExtension)"
+        var name = url.deletingPathExtension().lastPathComponent
+        // A dangling symlink still occupies a filename, even though fileExists follows it.
+        while fm.fileExists(atPath: result.path) || (try? fm.destinationOfSymbolicLink(atPath: result.path)) != nil {
+            let suffix = " \(number)\(ext)"
+            while !name.isEmpty, name.utf8.count + suffix.utf8.count > 255 { name.removeLast() }
+            result = url.deletingLastPathComponent().appendingPathComponent(name + suffix)
             number += 1
         }
         return result

@@ -7,13 +7,14 @@ struct LibraryPane: View {
     @State private var search = ""
     @State private var replacement = ""
     @State private var showReplace = false
-    @FocusState private var searchFocused: Bool
 
     private var media: [MediaAsset] { store.project.mediaPool.filter { matches($0.name) } }
     private func matches(_ text: String) -> Bool { search.isEmpty || text.localizedCaseInsensitiveContains(search) }
 
     var body: some View {
         VStack(spacing: 0) {
+            FilterField(prompt: searchPrompt, text: $search, request: $store.findRequest)
+                .padding(.horizontal, 12).padding(.top, 10)
             switch store.page {
             case .edit:
                 HStack(spacing: 8) {
@@ -31,16 +32,20 @@ struct LibraryPane: View {
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 40)
-                if store.showIndex { indexList } else { mediaList }
+                if store.showIndex {
+                    if !search.isEmpty && !store.project.clips.contains(where: { matches($0.name) })
+                        && !store.project.markers.contains(where: { matches($0.name) }) {
+                        NoMatches()
+                    } else { indexList }
+                } else { mediaList }
             case .color:
                 LooksBrowser(filter: search)
             case .captions:
                 transcript
             }
         }
-        .searchable(text: $search, placement: .sidebar, prompt: searchPrompt)
-        .searchFocused($searchFocused)
-        .onChange(of: store.findRequest) { _, _ in searchFocused = true }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onChange(of: store.project.id) { _, _ in search = ""; replacement = ""; showReplace = false }
         .onChange(of: store.page) { _, _ in search = ""; showReplace = false }
         .onChange(of: store.showIndex) { _, _ in search = "" }
     }
@@ -56,16 +61,15 @@ struct LibraryPane: View {
     @ViewBuilder
     private var mediaList: some View {
         if store.project.mediaPool.isEmpty {
-            ContentUnavailableView {
-                Label("No Media Yet", systemImage: "photo.on.rectangle")
-            } description: {
-                Text("Drop movies, photos or audio here, or import them.")
-            } actions: {
-                Button("Import Media…") { store.presentImportMediaPanel(addToTimeline: false) }
-                    .disabled(store.isImporting)
+            VStack(spacing: 7) {
+                Text("Media Library").font(.headline)
+                Text("Imported files appear here. Double-click one to add it to the timeline.")
+                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(20).frame(maxHeight: .infinity)
         } else if media.isEmpty {
-            ContentUnavailableView.search(text: search)
+            NoMatches()
         } else {
             List {
                 ForEach(media) { asset in
@@ -115,7 +119,7 @@ struct LibraryPane: View {
                 ForEach(store.project.clips.filter { matches($0.name) }.sorted { $0.timelineStart < $1.timelineStart }) { clip in
                     Button { store.focus(clip, at: clip.timelineStart) } label: {
                         HStack(spacing: 8) {
-                            Text(clip.track.code).font(.caption.monospaced().bold()).foregroundStyle(clip.track.color)
+                            TrackBadge(code: clip.track.code, color: clip.track.color)
                             Text(clip.name).lineLimit(1)
                             Spacer(minLength: 0)
                             Text(clip.timelineStart.durationText).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -153,7 +157,10 @@ struct LibraryPane: View {
                         ForEach(store.project.captions.filter { matches($0.text) }) { cue in
                             Button { store.focus(cue) } label: {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(store.clock(cue.startTime)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                    HStack {
+                                        Text(store.clock(cue.startTime)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                                        if store.selectedCaptionId == cue.id { Image(systemName: "checkmark").accessibilityHidden(true) }
+                                    }
                                     Text(cue.text).lineLimit(3).multilineTextAlignment(.leading)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -166,10 +173,14 @@ struct LibraryPane: View {
                             .contextMenu {
                                 Button("Delete Caption", role: .destructive) { store.deleteCaption(cue) }
                             }
+                            .accessibilityAddTraits(store.selectedCaptionId == cue.id ? .isSelected : [])
                             .id(cue.id)
                         }
                     }
                     .listStyle(.sidebar).scrollContentBackground(.hidden)
+                    .overlay {
+                        if !store.project.captions.contains(where: { matches($0.text) }) { NoMatches() }
+                    }
                     .onChange(of: store.selectedCaptionId) { _, id in if let id { scroll.scrollTo(id) } }
                 }
             }
@@ -186,6 +197,17 @@ struct LibraryPane: View {
                 }.fixedSize().disabled(store.project.captions.isEmpty)
             }.controlSize(.small).padding(12)
         }
+    }
+}
+
+struct NoMatches: View {
+    var body: some View {
+        VStack(spacing: 5) {
+            Text("No Matches").font(.headline)
+            Text("Try another search or clear the filter.").foregroundStyle(.secondary).font(.callout)
+        }
+        .multilineTextAlignment(.center).padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -228,7 +250,11 @@ struct MediaRow: View {
                 IconButton("Append \(asset.name) to the timeline", "plus.circle", size: 16) { add(nil) }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 5)
+        .padding(.horizontal, 5)
+        .background(store.selectedClip?.mediaId == asset.id ? Color.accentColor.opacity(0.13) : .clear,
+                    in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityValue(store.selectedClip?.mediaId == asset.id ? "Source of selected clip" : "")
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { if offline { store.presentRelinkPanel(asset) } else { add(nil) } }
         .contextMenu {
@@ -301,6 +327,9 @@ struct Thumbnail: View {
 struct LooksBrowser: View {
     @EnvironmentObject private var store: EditorStore
     var filter = ""
+    private var looks: [ColorLookPreset] {
+        ColorLookPreset.allCases.filter { filter.isEmpty || $0.title.localizedCaseInsensitiveContains(filter) }
+    }
     private var media: MediaAsset? {
         if let id = store.selectedClip?.mediaId, let asset = store.media(for: id), asset.kind != .audio { return asset }
         return store.project.mediaPool.first { $0.kind != .audio }
@@ -311,7 +340,8 @@ struct LooksBrowser: View {
             PaneTitle("Looks")
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 10)], spacing: 14) {
-                    ForEach(ColorLookPreset.allCases.filter { filter.isEmpty || $0.title.localizedCaseInsensitiveContains(filter) }) { look in
+                    ForEach(looks) { look in
+                        let selected = (store.gradeMaster ? store.project.masterGrade : store.selectedClip?.grade) == look.grade
                         Button {
                             if store.gradeMaster { store.edit("Apply Look") { $0.masterGrade = look.grade } }
                             else { store.selectedClip?.grade = look.grade }
@@ -328,19 +358,22 @@ struct LooksBrowser: View {
                                 .aspectRatio(1.65, contentMode: .fit)
                                 .clipShape(RoundedRectangle(cornerRadius: 7))
                                 .overlay {
-                                    let grade = store.gradeMaster ? store.project.masterGrade : store.selectedClip?.grade
-                                    if grade == look.grade {
+                                    if selected {
                                         RoundedRectangle(cornerRadius: 7).strokeBorder(.tint, lineWidth: 2)
                                     }
                                 }
-                                Text(look.title).font(.caption)
+                                HStack(spacing: 4) {
+                                    if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
+                                    Text(look.title)
+                                }.font(.callout.weight(selected ? .semibold : .regular))
                             }
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                         .disabled(!store.gradeMaster && store.selectedClip?.track.isVideo != true)
                     }
                 }.padding(.horizontal, 12).padding(.bottom, 12)
-            }
+            }.overlay { if looks.isEmpty { NoMatches() } }
         }
     }
 }
