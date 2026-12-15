@@ -6,12 +6,12 @@ import Foundation
 /// Also used for sample footage and deterministic, fully local render tests.
 enum MovieFrames {
     static func write(to url: URL, size: CGSize, fps: Int, count: Int,
-                      transform: CGAffineTransform = .identity,
+                      transform: CGAffineTransform = .identity, codec: AVVideoCodecType = .h264,
                       image: @Sendable (Int) -> CIImage) async throws {
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoColorPropertiesKey: VideoColor.properties,
-            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height)
+            AVVideoCodecKey: codec, AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height)
         ])
         input.transform = transform
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
@@ -62,7 +62,7 @@ actor BackgroundMovie {
         }
         let task = Task {
             let url = FileManager.default.temporaryDirectory.appending(path: "clipshadows-\(UUID()).mov")
-            try await MovieFrames.write(to: url, size: CGSize(width: 64, height: 64), fps: 2, count: 2) { _ in
+            try await MovieFrames.write(to: url, size: CGSize(width: 64, height: 64), fps: 2, count: 2, codec: .jpeg) { _ in
                 CIImage(color: .black)
             }
             return url

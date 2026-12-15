@@ -65,7 +65,9 @@ struct ClipShadowsRootView: View {
     @AppStorage("appendImports") private var appendImports = true
     @AppStorage("previewWidth") private var previewWidth = 1280
     @AppStorage("snapEdits") private var snapEdits = true
+    @AppStorage("editorAppearance") private var appearance = EditorAppearance.system
     @State private var isDropTargeted = false
+    @FocusState private var timelineFocused: Bool
 
     var body: some View {
         VSplitView {
@@ -88,9 +90,15 @@ struct ClipShadowsRootView: View {
             .layoutPriority(1)
 
             MultiTrackTimelineView()
-                .frame(minHeight: 252, idealHeight: 302, maxHeight: 520)
+                .frame(minHeight: 274, idealHeight: 312, maxHeight: 520)
+                .focusable()
+                .focusEffectDisabled()
+                .focused($timelineFocused)
+                .simultaneousGesture(TapGesture().onEnded { timelineFocused = true })
         }
         .frame(minWidth: 920, minHeight: 600)
+        .preferredColorScheme(appearance.scheme)
+        .defaultFocus($timelineFocused, true)
         .navigationTitle(store.project.name)
         .navigationSubtitle("\(store.project.canvas.title) · \(store.project.fps.label)")
         .toolbar { editorToolbar }
@@ -121,6 +129,10 @@ struct ClipShadowsRootView: View {
             }
         }
         .onAppear { store.attachUndoManager(undoManager) }
+        .task {
+            await Task.yield()
+            timelineFocused = true
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { store.flush() }
         }
@@ -131,9 +143,13 @@ struct ClipShadowsRootView: View {
         .onChange(of: previewWidth, initial: true) { _, value in
             if store.previewWidth != value { store.previewWidth = value; store.schedulePreviewRebuild() }
         }
+        .onChange(of: store.selectedClipId) { _, id in
+            if id != nil { timelineFocused = true }
+        }
         .onChange(of: store.project.id) { _, _ in
             store.page = .edit
             store.showIndex = false
+            timelineFocused = true
         }
         .sheet(item: $store.sheet) { choice in
             WorkspaceSheet(choice: choice).environmentObject(store)
@@ -154,7 +170,7 @@ struct ClipShadowsRootView: View {
         ToolbarItem(placement: .principal) {
             Picker("Workspace", selection: Binding(get: { store.page }, set: { store.showPage($0) })) {
                 ForEach(StudioPage.allCases) { tab in
-                    Label(tab.rawValue, systemImage: tab.icon).tag(tab)
+                    Text(tab.rawValue).tag(tab)
                 }
             }
             .labelsHidden()
@@ -196,7 +212,23 @@ struct ClipShadowsRootView: View {
     }
 }
 
+enum EditorAppearance: String, CaseIterable, Identifiable {
+    case system = "System"
+    case light = "Light"
+    case dark = "Dark"
+
+    var id: String { rawValue }
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+
 struct EditorSettings: View {
+    @AppStorage("editorAppearance") private var appearance = EditorAppearance.system
     @AppStorage("appendImports") private var append = true
     @AppStorage("snapEdits") private var snap = true
     @AppStorage("previewWidth") private var preview = 1280
@@ -204,6 +236,9 @@ struct EditorSettings: View {
     var body: some View {
         Form {
             Section("Editing") {
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(EditorAppearance.allCases) { theme in Text(theme.rawValue).tag(theme) }
+                }.pickerStyle(.segmented)
                 Toggle("Add imports to the timeline", isOn: $append)
                 Toggle("Snap edits to clips, markers and the playhead", isOn: $snap)
                 Picker("Preview quality", selection: $preview) {
@@ -220,6 +255,7 @@ struct EditorSettings: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 300)
+        .frame(width: 460, height: 340)
+        .preferredColorScheme(appearance.scheme)
     }
 }

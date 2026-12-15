@@ -210,6 +210,7 @@ struct TimelineClip: Identifiable, Codable, Hashable {
     var fadeOut: Double = 0.0
     var grade: ColorGrade = ColorGrade()
     var transform: ClipTransform = ClipTransform()
+    var endTransform: ClipTransform?
     var transitionIn: ClipTransition = .cut
     var transitionDuration: Double = 0.35
 
@@ -354,5 +355,20 @@ extension TimecodeFormatter {
         let hours = values.count >= 3 ? values[0] : 0
         guard frames < Double(fps), seconds < 60, minutes < 60 else { return nil }
         return hours * 3600 + minutes * 60 + seconds + frames / Double(fps)
+    }
+}
+
+extension TimelineClip {
+    func transform(at time: Double) -> ClipTransform {
+        guard let end = endTransform, timelineDuration > 0 else { return transform }
+        let progress = min(1, max(0, (time - timelineStart) / timelineDuration))
+        if progress == 1 { return end }
+        func interpolate(_ a: Double, _ b: Double) -> Double { a + (b - a) * progress }
+        return ClipTransform(scale: interpolate(transform.scale, end.scale),
+                             panX: interpolate(transform.panX, end.panX),
+                             panY: interpolate(transform.panY, end.panY),
+                             rotationDegrees: interpolate(transform.rotationDegrees, end.rotationDegrees),
+                             fillMode: transform.fillMode,
+                             opacity: interpolate(transform.opacity, end.opacity))
     }
 }

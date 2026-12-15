@@ -53,6 +53,11 @@ extension ClipProject {
         var right = original
         guard t > right.timelineStart + 0.0001, t < right.timelineEnd - 0.0001 else { return nil }
         let source = right.sourceStart + (t - right.timelineStart) * right.speed
+        if original.endTransform != nil {
+            let middle = original.transform(at: t)
+            clips[i].endTransform = middle
+            right.transform = middle
+        }
         clips[i].sourceEnd = source
         clips[i].fadeOut = 0
         right.id = UUID()

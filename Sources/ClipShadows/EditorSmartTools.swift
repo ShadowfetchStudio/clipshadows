@@ -43,6 +43,10 @@ extension EditorStore {
                 piece.timelineStart = cursor
                 piece.sourceStart = span.start
                 piece.sourceEnd = span.end
+                if clip.endTransform != nil {
+                    piece.transform = clip.transform(at: clip.timelineStart + (span.start - clip.sourceStart) / clip.speed)
+                    piece.endTransform = clip.transform(at: clip.timelineStart + (span.end - clip.sourceStart) / clip.speed)
+                }
                 if i > 0 { piece.transitionIn = .cut; piece.fadeIn = 0 }
                 if i < review.ranges.count - 1 { piece.fadeOut = 0 }
                 pieces.append(piece)

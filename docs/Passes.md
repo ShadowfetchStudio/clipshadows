@@ -81,3 +81,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CompositionTests, HistoryTests, WorkspaceTests
 - **Files** Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorPlayback.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/Models.swift, Sources/ClipShadows/SampleProject.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/ViewerPane.swift, Sources/ClipShadows/WorkspaceSheets.swift, scripts/build-app.sh, tests/WorkspaceTests.swift
 - **Next** Correct initial search focus, excessive slider ticks, default zoom and the hidden waveform on compact lanes. Reduce the roughly one-minute debug sample build and inspect both appearances.
+
+## 009 · Animate shots and keep the Mac workspace in sync · 2026-12-15 · PASS
+
+- **Problem** A pre-rendered sample took close to a minute. Search captured Space, compact tracks hid audio, and switching pages could leave a hidden caption selected for deletion.
+- **Change** Generate three stills and a score locally. Interpolate editable transform endpoints through splits and silence edits. Focus the timeline on launch, keep fitted zoom through window changes and choose the picture at the playhead for color changes.
+- **Evidence** Sample generation, saving and reopening took 0.29 seconds in a debug test. Checked Space, split, trim, move, markers and Undo in the editor. Verified the waveform in a 920-point dark window and sampled decoded opacity frames. Four selection assertions failed before the page fix and now pass.
+- **Checks** focused 15 tests passed (4.2s), full 44 tests passed (2.2s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** MotionTests, WorkspaceTests
+- **Files** Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorSmartTools.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/Models.swift, Sources/ClipShadows/MovieFrames.swift, Sources/ClipShadows/ProjectLibrary.swift, Sources/ClipShadows/SampleProject.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineEditing.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/VideoCompositor.swift, Sources/ClipShadows/ViewerPane.swift, tests/MotionTests.swift, tests/WorkspaceTests.swift
+- **Next** Protect pending edits during project duplication and test independent Undo for adjacent controls. Check still duration changes and adjacent shot ordering.

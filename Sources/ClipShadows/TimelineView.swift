@@ -15,7 +15,7 @@ struct MultiTrackTimelineView: View {
                 let available = max(1, geo.size.width - header)
                 let duration = store.project.totalDuration
                 let zoom = store.timelineZoom
-                let width = max(available, duration * zoom + 100)
+                let width = max(available, duration * zoom + 24)
                 let unit = max(1, (geo.size.height - 26) / 5.45)
                 let viewport = TimelineViewport(left: offset, width: available, zoom: zoom)
                 HStack(spacing: 0) {
@@ -46,8 +46,14 @@ struct MultiTrackTimelineView: View {
                         offset = x
                     }
                 }
-                .onChange(of: available, initial: true) { _, w in updateFit(w, duration) }
-                .onChange(of: duration) { _, value in updateFit(available, value) }
+                .onChange(of: available) { _, width in store.updateFit(width: width, duration: duration) }
+                .onChange(of: store.project.id, initial: true) { _, _ in
+                    store.updateFit(width: available, duration: duration, reset: true)
+                    position.scrollTo(x: 0)
+                }
+                .onChange(of: duration) { prior, value in
+                    store.updateFit(width: available, duration: value, reset: prior == 0)
+                }
                 .onChange(of: zoom) { _, newZoom in
                     position.scrollTo(x: max(0, min(width - available, store.playhead * newZoom - available * 0.44)))
                 }
@@ -62,10 +68,6 @@ struct MultiTrackTimelineView: View {
             TimelineStatus()
         }
         .background(Color(nsColor: .windowBackgroundColor))
-    }
-
-    private func updateFit(_ width: Double, _ duration: Double) {
-        store.fitZoom = min(500, max(0.0001, (width - 28) / max(1, duration)))
     }
 
     private func laneHeight(_ lane: TrackKind, unit: CGFloat) -> CGFloat {
@@ -158,8 +160,10 @@ private struct TimelineRuler: View {
                     let x = time * viewport.zoom - viewport.left
                     let label = step < 1 ? String(format: "%.1fs", time)
                         : String(format: "%02d:%02d", Int(time) / 60, Int(time) % 60)
-                    context.draw(Text(label).font(.system(size: 10, design: .monospaced)).foregroundColor(.secondary),
-                                 at: CGPoint(x: x + 5, y: 4), anchor: .topLeading)
+                    if x >= -1 && x + 6 + Double(label.count) * 6.3 <= size.width {
+                        context.draw(Text(label).font(.system(size: 10, design: .monospaced)).foregroundColor(.secondary),
+                                     at: CGPoint(x: x + 5, y: 4), anchor: .topLeading)
+                    }
                     for n in 0..<5 {
                         let tick = x + Double(n) * step * viewport.zoom / 5
                         let h = n == 0 ? 8.0 : 4.0
@@ -265,30 +269,43 @@ private struct ClipBlock: View {
     @ViewBuilder
     private func clipContents(_ current: TimelineClip, width: CGFloat) -> some View {
         if width > 16 {
-            HStack(spacing: 0) {
-                if clip.track.isVideo, let asset, width > 104, height >= 30 {
-                    Thumbnail(asset: asset, url: store.resolveMediaURL(for: asset.id), time: clip.sourceStart)
-                        .frame(width: min(height * 1.5, 80), height: height)
-                        .clipped()
+            let isVideo = clip.track.isVideo
+            ZStack(alignment: .leading) {
+                if let asset, asset.hasAudio, !clip.muted {
+                    Waveform(asset: asset, url: store.resolveMediaURL(for: asset.id), clip: current, viewport: viewport)
+                        .frame(height: max(8, height - 4))
+                        .opacity(isVideo ? 0.42 : 1.0)
                 }
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 5) {
+                HStack(spacing: 0) {
+                    if isVideo, let asset, width > 95, height >= 27 {
+                        Thumbnail(asset: asset, url: store.resolveMediaURL(for: asset.id), time: clip.sourceStart)
+                            .frame(width: min(height * 1.75, 105), height: height)
+                            .clipped()
+                    }
+                    HStack(spacing: 4) {
                         if clip.muted, asset?.hasAudio == true {
                             Image(systemName: "speaker.slash.fill").font(.caption2)
                         }
+                        if clip.endTransform != nil, width > 190 {
+                            Image(systemName: "diamond.fill").font(.system(size: 7))
+                        }
                         Text(current.name).font(.caption.weight(.semibold)).lineLimit(1)
-                        Spacer(minLength: 0)
-                        if width > 178 {
-                            if current.speed != 1 { Text(String(format: "%.2g×", current.speed)).font(.caption2.bold()) }
-                            Text(current.timelineDuration.durationText).font(.caption2.monospacedDigit()).opacity(0.86)
+                        if width > 225 && current.speed != 1 {
+                            Text(String(format: "%.2g×", current.speed)).font(.caption2.bold())
                         }
                     }
-                    if let asset, asset.hasAudio, !clip.muted, height > 26 {
-                        Waveform(asset: asset, url: store.resolveMediaURL(for: asset.id),
-                                 clip: current, viewport: viewport)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(clip.track.color.opacity(0.94), in: RoundedRectangle(cornerRadius: 4))
+                    .padding(.leading, isVideo ? 2 : 10)
+                    Spacer(minLength: 0)
+                    if width > 210 {
+                        Text(current.timelineDuration.durationText).font(.caption2.monospacedDigit())
+                            .padding(.horizontal, 5).padding(.vertical, 2)
+                            .background(clip.track.color.opacity(0.94), in: RoundedRectangle(cornerRadius: 4))
+                            .padding(.trailing, selected ? 10 : 3)
                     }
-                }.padding(.horizontal, selected ? 11 : 7).padding(.vertical, 3)
-            }.foregroundStyle(.white)
+                }.foregroundStyle(.white)
+            }
         }
     }
 
@@ -370,8 +387,11 @@ private struct Waveform: View {
                 let t = start + (end - start) * x / size.width
                 let source = clip.sourceStart + (t - clip.timelineStart) * clip.speed
                 let index = min(peaks.count - 1, max(0, Int(Double(peaks.count) * source / asset.duration)))
-                let volume = sqrt(Double(peaks[index])) * clip.volume
-                let h = max(1, size.height * min(1, volume * 1.25))
+                let local = t - clip.timelineStart
+                let gainIn = clip.fadeIn > 0 ? min(1, local / min(clip.fadeIn, clip.timelineDuration * 0.5)) : 1
+                let gainOut = clip.fadeOut > 0 ? min(1, (clip.timelineDuration - local) / min(clip.fadeOut, clip.timelineDuration * 0.5)) : 1
+                let volume = sqrt(max(0, Double(peaks[index]) * gainIn * gainOut)) * clip.volume
+                let h = max(1, size.height * min(1, volume * 2.1))
                 path.addRect(CGRect(x: x, y: (size.height - h) / 2, width: 1.5, height: h))
             }
             context.fill(path, with: .color(.white.opacity(0.72)))

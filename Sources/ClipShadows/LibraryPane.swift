@@ -205,8 +205,11 @@ struct MediaRow: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(asset.name).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                Text(offline ? "Offline · Relink" : asset.detail)
-                    .font(.caption.monospacedDigit()).lineLimit(1).foregroundStyle(.secondary)
+                ViewThatFits(in: .horizontal) {
+                    Text(offline ? "Offline · Relink" : asset.detail).fixedSize()
+                    Text(offline ? "Offline" : asset.duration.durationText)
+                }
+                .font(.caption.monospacedDigit()).lineLimit(1).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             if offline {

@@ -64,8 +64,7 @@ struct ProjectLibrary {
             guard let asset = assets[clip.mediaId], clip.sourceStart >= 0,
                   clip.sourceEnd > clip.sourceStart, clip.sourceEnd <= asset.duration + 0.001,
                   (0.25...4).contains(clip.speed), clip.timelineStart >= 0, clip.timelineEnd <= limit,
-                  (0.05...10).contains(clip.transform.scale),
-                  abs(clip.transform.panX) <= 2, abs(clip.transform.panY) <= 2,
+                  clip.transform.isValid, clip.endTransform?.isValid != false,
                   !clip.track.isVideo || asset.kind != .audio else {
                 throw EditorError("An edit has invalid source or timeline bounds.")
             }
@@ -150,5 +149,12 @@ struct ProjectLibrary {
             return Entry(url: url, name: project?.name ?? "Unreadable project", date: project?.updatedAt ?? .distantPast,
                          duration: project?.totalDuration ?? 0, isReadable: project != nil)
         }.sorted { $0.date > $1.date }
+    }
+}
+
+private extension ClipTransform {
+    var isValid: Bool {
+        (0.05...10).contains(scale) && abs(panX) <= 2 && abs(panY) <= 2
+            && abs(rotationDegrees) <= 360 && (0...1).contains(opacity)
     }
 }

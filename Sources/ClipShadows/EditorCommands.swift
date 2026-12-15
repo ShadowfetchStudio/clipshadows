@@ -36,6 +36,10 @@ struct EditorCommands: Commands {
             Button(store.showInspector ? "Hide Inspector" : "Show Inspector") { store.showInspector.toggle() }
                 .keyboardShortcut("2", modifiers: [.option, .command])
             Divider()
+            Menu("Workspace Size") {
+                Button("Compact") { resize(width: 920, height: 600) }
+                Button("Standard") { resize(width: 1340, height: 840) }
+            }
             Button("Edit") { store.showPage(.edit) }.keyboardShortcut("1")
             Button("Color") { store.showPage(.color) }.keyboardShortcut("2")
             Button("Captions") { store.showPage(.captions) }.keyboardShortcut("3")
@@ -78,5 +82,14 @@ struct EditorCommands: Commands {
             Button("ClipShadows Keyboard Shortcuts") { store.sheet = .shortcuts }
                 .keyboardShortcut("/", modifiers: [.command])
         }
+    }
+
+    private func resize(width: CGFloat, height: CGFloat) {
+        guard let window = NSApp.keyWindow, let screen = window.screen else { return }
+        let bounds = screen.visibleFrame
+        let size = CGSize(width: min(width, bounds.width), height: min(height, bounds.height))
+        let target = CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
+                            width: size.width, height: size.height)
+        window.setFrame(target, display: true, animate: true)
     }
 }

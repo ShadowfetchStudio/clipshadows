@@ -11,7 +11,7 @@ extension EditorStore {
             try Task.checkCancellation()
             guard self.flush() else { return }
             self.makeProject(sample)
-            self.setZoom(self.fitZoom)
+
             self.statusBanner = "Sample ready. Press Space to play."
         }
     }
@@ -24,19 +24,21 @@ enum SampleProject {
         project.canvas = .hd1080p16x9
         project.fps = .fps24
         project.name = "Alpine Light"
-        let size = CGSize(width: 1024, height: 576)
         let names = ["Daybreak", "Blue Valley", "Last Light"]
         for (i, name) in names.enumerated() {
             try Task.checkCancellation()
-            let filename = "\(UUID()).mov"
+            let filename = "\(UUID()).png"
             let url = directory.appending(path: filename)
-            try await MovieFrames.write(to: url, size: size, fps: 24, count: 96) { frame in
-                landscape(scene: i, phase: Double(frame) / 96)
-            }
-            let media = MediaAsset(id: UUID(), name: name, relativePath: filename, kind: .video, duration: 4,
-                                   width: 1024, height: 576, fps: 24, hasAudio: false, addedAt: .now)
+            let image = landscape(scene: i, phase: 0.25)
+            guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else { throw EditorError("No RGB color space available.") }
+            try ColorPipeline.sharedCIContext.writePNGRepresentation(of: image, to: url, format: .RGBA8, colorSpace: colorSpace)
+            let media = MediaAsset(id: UUID(), name: name, relativePath: filename, kind: .image, duration: 4,
+                                   width: 1024, height: 576, fps: 0, hasAudio: false, addedAt: .now)
             project.mediaPool.append(media)
             project.append(media)
+            let zoom = ClipTransform(scale: 1.12, panX: i == 1 ? 0.05 : -0.05, panY: -0.04)
+            project.clips[i].transform = i == 1 ? zoom : .init()
+            project.clips[i].endTransform = i == 1 ? .init() : zoom
             if i > 0 {
                 project.clips[i].transitionIn = .crossDissolve
                 project.clips[i].transitionDuration = 0.6
@@ -89,7 +91,7 @@ enum SampleProject {
         let sunPoint = CGPoint(x: sun, y: sunY)
         if let glow = CGGradient(colorsSpace: space, colors: [color(0xffe29d, alpha: 0.86),
                                                                 color(0xffac75, alpha: 0)] as CFArray, locations: nil) {
-            ctx.drawRadialGradient(glow, startCenter: sunPoint, startRadius: 20, endCenter: sunPoint, endRadius: 284, options: [])
+            ctx.drawRadialGradient(glow, startCenter: sunPoint, startRadius: 0, endCenter: sunPoint, endRadius: 284, options: [])
         }
         if scene != 1 {
             ctx.setFillColor(color(0xfff2b8))

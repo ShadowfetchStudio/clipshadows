@@ -6,6 +6,7 @@ struct ProgramMonitor: NSViewRepresentable {
     func makeNSView(context: Context) -> AVPlayerView {
         let view = AVPlayerView()
         view.controlsStyle = .none
+        view.allowsVideoFrameAnalysis = false
         view.player = player
         view.videoGravity = .resizeAspect
         view.setAccessibilityLabel("Project preview")

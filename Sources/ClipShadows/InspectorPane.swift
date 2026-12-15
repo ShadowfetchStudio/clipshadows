@@ -2,6 +2,7 @@ import SwiftUI
 
 struct InspectorPane: View {
     @EnvironmentObject private var store: EditorStore
+    @State private var editingEnd = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -12,7 +13,7 @@ struct InspectorPane: View {
                         Text(clip.track.code).font(.caption.monospaced().bold()).foregroundStyle(clip.track.color)
                     }
                     Divider()
-                    ScrollView { clipControls(clip).id(clip.id) }
+                    ScrollView { clipControls(clip).id(clip.id) }.onChange(of: clip.id) { _, _ in editingEnd = false }
                 } else {
                     projectControls
                 }
@@ -56,6 +57,15 @@ struct InspectorPane: View {
             get: { store.selectedClip?.id == clip.id ? store.selectedClip ?? clip : clip },
             set: { store.selectedClip = $0 }
         )
+        let motion = Binding<ClipTransform>(get: {
+            let value = binding.wrappedValue
+            return editingEnd ? value.endTransform ?? value.transform : value.transform
+        }, set: { transform in
+            var value = binding.wrappedValue
+            if editingEnd && value.endTransform != nil { value.endTransform = transform }
+            else { value.transform = transform }
+            binding.wrappedValue = value
+        })
         let media = store.project.mediaPool.first { $0.id == clip.mediaId }
         return VStack(spacing: 0) {
             InspectorSection("Timing", symbol: "clock") {
@@ -81,16 +91,40 @@ struct InspectorPane: View {
                 }
             }
             if clip.track.isVideo {
-                InspectorSection("Transform", symbol: "crop", reset: { binding.transform.wrappedValue = ClipTransform() }) {
-                    Picker("Framing", selection: binding.transform.fillMode) {
+                InspectorSection("Transform", symbol: "crop", reset: { motion.wrappedValue = ClipTransform() }) {
+                    Toggle("Animate", isOn: Binding(get: { clip.endTransform != nil }, set: { enabled in
+                        var value = clip
+                        value.endTransform = enabled ? clip.transform : nil
+                        if enabled { value.endTransform?.scale = min(3, clip.transform.scale * 1.12) }
+                        store.edit("Toggle Motion") { $0.updateClip(value) }
+                        editingEnd = enabled
+                        store.pause()
+                        store.seek(to: enabled ? max(clip.timelineStart, clip.timelineEnd - store.project.frameDuration) : clip.timelineStart)
+                    })).help("Interpolate the transform between the first and last frames")
+                    if clip.endTransform != nil {
+                        Picker("Keyframe", selection: $editingEnd) {
+                            Text("Start").tag(false)
+                            Text("End").tag(true)
+                        }.pickerStyle(.segmented)
+                        .onChange(of: editingEnd) { _, end in
+                            store.pause()
+                            store.seek(to: end ? max(clip.timelineStart, clip.timelineEnd - store.project.frameDuration) : clip.timelineStart)
+                        }
+                    }
+                    Picker("Framing", selection: Binding(get: { binding.wrappedValue.transform.fillMode }, set: { value in
+                        var copy = binding.wrappedValue
+                        copy.transform.fillMode = value
+                        copy.endTransform?.fillMode = value
+                        binding.wrappedValue = copy
+                    })) {
                         Text("Fill").tag(FillMode.aspectFill)
                         Text("Fit").tag(FillMode.aspectFit)
                     }.pickerStyle(.segmented)
-                    Adjustment("Scale", value: binding.transform.scale, range: 0.1...3, reset: 1, format: "%.0f%%", multiplier: 100)
-                    Adjustment("Position X", value: binding.transform.panX, range: -1...1, reset: 0, format: "%+.0f%%", multiplier: 100)
-                    Adjustment("Position Y", value: binding.transform.panY, range: -1...1, reset: 0, format: "%+.0f%%", multiplier: 100)
-                    Adjustment("Rotation", value: binding.transform.rotationDegrees, range: -180...180, reset: 0, format: "%.0f°", step: 1)
-                    Adjustment("Opacity", value: binding.transform.opacity, range: 0...1, reset: 1, format: "%.0f%%", multiplier: 100)
+                    Adjustment("Scale", value: motion.scale, range: 0.1...3, reset: 1, format: "%.0f%%", multiplier: 100)
+                    Adjustment("Position X", value: motion.panX, range: -1...1, reset: 0, format: "%+.0f%%", multiplier: 100)
+                    Adjustment("Position Y", value: motion.panY, range: -1...1, reset: 0, format: "%+.0f%%", multiplier: 100)
+                    Adjustment("Rotation", value: motion.rotationDegrees, range: -180...180, reset: 0, format: "%.0f°", step: 1)
+                    Adjustment("Opacity", value: motion.opacity, range: 0...1, reset: 1, format: "%.0f%%", multiplier: 100)
                     if clip.track == .videoOverlay {
                         HStack {
                             Text("Corner")
@@ -98,11 +132,11 @@ struct InspectorPane: View {
                             ForEach([0, 1, 2, 3], id: \.self) { corner in
                                 IconButton(["Top left", "Top right", "Bottom left", "Bottom right"][corner],
                                            ["arrow.up.left", "arrow.up.right", "arrow.down.left", "arrow.down.right"][corner], size: 11) {
-                                    let inset = max(0, 0.93 - clip.transform.scale)
-                                    var value = clip.transform
+                                    let inset = max(0, 0.93 - motion.wrappedValue.scale)
+                                    var value = motion.wrappedValue
                                     value.panX = corner.isMultiple(of: 2) ? -inset : inset
                                     value.panY = corner < 2 ? inset : -inset
-                                    binding.transform.wrappedValue = value
+                                    motion.wrappedValue = value
                                 }
                             }
                         }
@@ -285,7 +319,10 @@ struct Adjustment: View {
     var body: some View {
         HStack(spacing: 7) {
             Text(title).frame(width: 66, alignment: .leading)
-            Slider(value: $value, in: range, step: step)
+            Slider(value: Binding(get: { value }, set: { updated in
+                let rounded = (updated / step).rounded() * step
+                value = max(range.lowerBound, min(range.upperBound, rounded))
+            }), in: range)
                 .accessibilityLabel(title)
                 .accessibilityValue(displayed)
             Button { value = reset } label: {

@@ -92,7 +92,7 @@ extension MediaAsset {
     var detail: String {
         switch kind {
         case .audio: return "Audio · \(duration.durationText)"
-        case .image: return "Image · \(width) × \(height)"
+        case .image: return "\(width) × \(height)"
         case .video: return "\(width) × \(height) · \(duration.durationText)"
         }
     }
@@ -123,10 +123,17 @@ extension EditorStore {
             if selectedCaptionId == nil, let cue = project.captions.first(where: {
                 $0.startTime <= playhead && $0.endTime > playhead
             }) { selectedCaptionId = cue.id }
+        } else {
+            selectedCaptionId = nil
         }
         if tab == .color {
             showLibrary = true
-            gradeMaster = selectedClip?.track.isVideo != true
+            let time = playhead < project.totalDuration ? playhead : max(0, playhead - project.frameDuration / 2)
+            let active = project.clips.filter { $0.track.isVideo && $0.timelineStart <= time && time < $0.timelineEnd }
+            if !active.contains(where: { $0.id == selectedClipId }) {
+                selectClip((active.first { $0.track == .videoMain } ?? active.first)?.id)
+            }
+            gradeMaster = selectedClip == nil
         }
     }
 
@@ -151,6 +158,13 @@ extension EditorStore {
 
     func moveToMarker(forward: Bool) {
         if let t = project.markerTime(from: playhead, forward: forward) { pause(); seek(to: t) }
+    }
+
+    func updateFit(width: Double, duration: Double, reset: Bool = false) {
+        let fitted = timelineZoom == fitZoom
+        let next = min(500, max(0.0001, (width - 46) / max(1, duration)))
+        if next != fitZoom { fitZoom = next }
+        if reset || fitted { setZoom(duration > 0 ? next : 48) }
     }
 
     func setZoom(_ value: Double) {

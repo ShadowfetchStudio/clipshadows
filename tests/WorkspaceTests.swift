@@ -42,4 +42,40 @@ struct WorkspaceTests {
         #expect(first != second)
         #expect(first[3] == 255)
     }
+
+    @Test @MainActor func workspaceSelectionMatchesTheVisibleEdit() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let store = EditorStore(root: fixture.root, previewEnabled: false)
+        store.edit("Setup") { $0 = Fixture.project() }
+        store.focus(store.project.clips[0], at: 5)
+        store.showPage(.color)
+        #expect(store.selectedClipId == store.project.clips[1].id)
+        store.insertCaption()
+        store.focus(store.project.clips[1])
+        store.showPage(.captions)
+        #expect(store.selectedCaption != nil)
+        store.showPage(.edit)
+        #expect(store.selectedCaptionId == nil)
+        store.deleteSelectedClip()
+        #expect(store.project.clips.count == 1)
+        #expect(store.project.captions.count == 1)
+    }
+
+    @Test @MainActor func zoomFollowsTheWindowUntilManuallyChanged() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let store = EditorStore(root: fixture.root, previewEnabled: false)
+        store.updateFit(width: 1234, duration: 12, reset: true)
+        #expect(store.timelineZoom * 12 + 40 <= 1234)
+        let wide = store.timelineZoom
+        store.updateFit(width: 814, duration: 12)
+        #expect(store.timelineZoom == store.fitZoom)
+        #expect(store.timelineZoom < wide)
+        store.setZoom(120)
+        store.updateFit(width: 1234, duration: 12)
+        #expect(store.timelineZoom == 120)
+        store.updateFit(width: 814, duration: 0, reset: true)
+        #expect(store.timelineZoom == 48)
+    }
 }

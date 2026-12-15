@@ -34,7 +34,7 @@ struct VisualLayer: Sendable {
         let fraction = progress(at: time)
         let fade = clip.transitionIn == .fadeToBlack ? fraction : 1
         let zoom = clip.transitionIn == .zoomPunch ? 1 + (1 - fraction) * 0.22 : 1
-        return ColorPipeline.composeFrame(source: input, canvasSize: size, transform: clip.transform,
+        return ColorPipeline.composeFrame(source: input, canvasSize: size, transform: clip.transform(at: time),
                                           clipGrade: clip.grade, masterGrade: .init(),
                                           transitionAlpha: fade, transitionZoom: zoom, over: base)
     }
