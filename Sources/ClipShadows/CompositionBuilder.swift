@@ -75,8 +75,8 @@ enum CompositionBuilder {
                 sources[media.id] = asset
                 if lane.isVideo {
                     if pictures[media.id] == nil, let track = try await asset.loadTracks(withMediaType: .video).first {
-                        let (range, transform) = try await track.load(.timeRange, .preferredTransform)
-                        pictures[media.id] = (track, range, transform)
+                        let (range, transform, segments) = try await track.load(.timeRange, .preferredTransform, .segments)
+                        pictures[media.id] = (track, pictureRange(range, segments: segments), transform)
                     }
                     guard let (source, sourceRange, transform) = pictures[media.id] else {
                         throw EditorError("The video track in “\(clip.name)” is unavailable.")
@@ -184,6 +184,16 @@ enum CompositionBuilder {
         let mix = AVMutableAudioMix()
         mix.inputParameters = inputs
         return BuiltTimeline(composition: composition, videoComposition: video, audioMix: mix)
+    }
+
+    /// The span of a picture track that has frames. A recorder that starts sound first writes an
+    /// empty edit at the head of the picture track, and `timeRange` still starts at zero. Inserting
+    /// that empty edit leaves the compositor without a frame, so hold the first real frame instead.
+    static func pictureRange(_ range: CMTimeRange, segments: [AVAssetTrackSegment]) -> CMTimeRange {
+        let filled = segments.filter { !$0.isEmpty }.map(\.timeMapping.target)
+        guard let first = filled.map(\.start).min(), let last = filled.map(\.end).max() else { return range }
+        let media = range.intersection(CMTimeRange(start: first, end: last))
+        return media.isEmpty ? range : media
     }
 
     /// Sweep the edit events once. At a cut the outgoing frame and cue are removed before adding the next.

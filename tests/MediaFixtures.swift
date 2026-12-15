@@ -42,7 +42,8 @@ extension Fixture {
     }
 
     /// A camera-style movie whose sound track can outlast its picture, encoded in one pass.
-    func camera(_ name: String, frames: Int, soundSeconds: Double,
+    /// `pictureStart` delays the first picture frame, as when a recorder starts sound first.
+    func camera(_ name: String, frames: Int, soundSeconds: Double, pictureStart: Double = 0,
                 color: @escaping @Sendable (Int) -> CIColor) async throws -> URL {
         let picture = root.appending(path: name + "-picture.mov")
         try await MovieFrames.write(to: picture, size: CGSize(width: 320, height: 180), fps: 30, count: frames) {
@@ -75,7 +76,10 @@ extension Fixture {
         #expect(writer.startWriting())
         writer.startSession(atSourceTime: .zero)
         for (output, input) in inputs {
-            while let sample = output.copyNextSampleBuffer() {
+            while var sample = output.copyNextSampleBuffer() {
+                if input.mediaType == .video, pictureStart > 0 {
+                    sample = try delayed(sample, by: CMTime(seconds: pictureStart, preferredTimescale: 600))
+                }
                 while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
                 #expect(input.append(sample))
             }
@@ -84,6 +88,15 @@ extension Fixture {
         await writer.finishWriting()
         if let error = writer.error { throw error }
         return url
+    }
+
+    private func delayed(_ sample: CMSampleBuffer, by offset: CMTime) throws -> CMSampleBuffer {
+        var timing = try sample.sampleTimingInfos()
+        for i in timing.indices {
+            timing[i].presentationTimeStamp = timing[i].presentationTimeStamp + offset
+            if timing[i].decodeTimeStamp.isValid { timing[i].decodeTimeStamp = timing[i].decodeTimeStamp + offset }
+        }
+        return try CMSampleBuffer(copying: sample, withNewTiming: timing)
     }
 
     func resolver(_ project: ClipProject) -> @Sendable (UUID) -> URL? {

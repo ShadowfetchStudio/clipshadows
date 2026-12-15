@@ -280,3 +280,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** RangeTests
 - **Files** Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/HardwareExporter.swift, tests/RangeTests.swift
 - **Next** Cover a clip whose picture starts after its sound.
+
+## 029 · Hold the first frame when a camera's picture starts after its sound · 2026-12-15 · PASS
+
+- **Problem** Pass 024's held head frame was untested. A new fixture whose picture starts 0.2 s after its sound showed that such files carry an empty edit at the head of the picture track while its timeRange still starts at zero. The composition inserted the empty edit and every render failed with 'No video frame for late'.
+- **Change** CompositionBuilder takes the picture span from the track's non-empty segments, so the existing hold logic covers the head with the first real frame and dissolves into and out of the clip have media throughout. The camera fixture can now delay its picture.
+- **Evidence** Before the change the new test failed with 'No video frame for late'. Afterwards timeline frames 0, 3, 5 and 6 show the held green first frame, 7 and 14 red, 15 and 23 blue; an H.264 export decodes green at frame 3 with sound across 90 percent of the clip; a dissolve from white into the clip and from its held last frame into black both blend.
+- **Checks** planner 11 tests passed (0.1s), focused 15 tests passed (10.0s), full 83 tests passed (4.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** CompositionTests
+- **Files** Sources/ClipShadows/CompositionBuilder.swift, tests/CompositionTests.swift, tests/MediaFixtures.swift
+- **Next** Give excerpts and picture-only projects a silent stereo track.

@@ -116,6 +116,66 @@ struct CompositionTests {
         #expect(sound.peaks.filter { $0 > 0.05 }.count >= Int(Double(sound.peaks.count) * 0.9))
     }
 
+    @Test func lateVideoTrackHoldsItsFirstFrameAndDissolvesCleanly() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        // Sound runs 0 to 0.8 s. Picture starts at 0.2 s: frame 0 green, 1 to 8 red, 9 to 17 blue.
+        let url = try await fixture.camera("late", frames: 18, soundSeconds: 0.8, pictureStart: 0.2) {
+            $0 == 0 ? .green : $0 < 9 ? .red : .blue
+        }
+        let source = AVURLAsset(url: url)
+        let picture = try #require(try await source.loadTracks(withMediaType: .video).first)
+        // Like a camera file, the track starts with an empty edit rather than a later time range.
+        let segments = try await picture.load(.segments)
+        #expect(segments.first?.isEmpty == true)
+        #expect(abs((segments.first?.timeMapping.target.duration.seconds ?? 0) - 0.2) < 0.01)
+        let duration = try await source.load(.duration).seconds
+        let camera = MediaAsset(id: UUID(), name: "late", relativePath: url.lastPathComponent, kind: .video,
+                                duration: duration, width: 320, height: 180, fps: 30, hasAudio: true, addedAt: .now)
+        var project = ClipProject()
+        project.mediaPool = [camera]
+        project.append(camera)
+        let samples = try await fixture.read(project, sample: [0, 3, 5, 6, 7, 14, 15, 23], pixels: [center])
+        for index in [0, 3, 5, 6] {
+            let pixel = try #require(samples[index])[0]
+            #expect(pixel[1] > 200 && pixel[0] < 60 && pixel[2] < 60, "frame \(index) holds the first picture frame")
+        }
+        for index in [7, 14] { #expect(try #require(samples[index])[0][0] > 200, "frame \(index)") }
+        for index in [15, 23] { #expect(try #require(samples[index])[0][2] > 200, "frame \(index)") }
+        let movie = fixture.root.appending(path: "late.mp4")
+        let edit = project
+        try await HardwareExporter.export(project: edit, resolveURL: fixture.resolver(edit), codec: .h264,
+                                          canvas: .square1x1, fps: .fps30, destinationURL: movie) { _, _ in }
+        let frames = AVAssetImageGenerator(asset: AVURLAsset(url: movie))
+        frames.requestedTimeToleranceBefore = .zero
+        frames.requestedTimeToleranceAfter = .zero
+        let head = try await frames.image(at: CMTime(value: 3, timescale: 30)).image
+        #expect(RenderTests.pixel(CIImage(cgImage: head), x: 540, y: 540)[1] > 200)
+        let sound = try await AudioAnalysis.scan(movie, start: 0, end: 0.75, waveformOnly: true)
+        #expect(sound.peaks.filter { $0 > 0.05 }.count >= Int(Double(sound.peaks.count) * 0.9))
+
+        // Dissolve from a white still into the late clip and out of it into a black still.
+        let white = try fixture.still("white", color: .white)
+        let black = try fixture.still("black", color: .black)
+        var sequence = ClipProject()
+        sequence.mediaPool = [white, camera, black]
+        sequence.append(white)
+        sequence.append(camera)
+        sequence.append(black)
+        sequence.clips[1].transitionIn = .crossDissolve
+        sequence.clips[1].transitionDuration = 0.2
+        sequence.clips[2].transitionIn = .crossDissolve
+        sequence.clips[2].transitionDuration = 0.2
+        // Into the clip at 2 s: a third of the way through, white mixes with the held green frame.
+        // The compositor blends in linear light, so the gamma-encoded values sit above the midpoint.
+        // Out of the clip at 2.8 s: halfway through, the held last frame (blue) mixes with black.
+        let mixed = try await fixture.read(sequence, sample: [62, 88], pixels: [center])
+        let into = try #require(mixed[62])[0]
+        #expect(into[1] > 200 && into[0] > 40 && into[0] < 235, "white into held green \(into)")
+        let out = try #require(mixed[88])[0]
+        #expect(out[2] > 40 && out[2] < 230 && out[0] < 40 && out[1] < 40, "held blue into black \(out)")
+    }
+
     @Test func offlineSourcesFailExplicitly() async throws {
         let project = Fixture.project(count: 1)
         await #expect(throws: EditorError.self) {
