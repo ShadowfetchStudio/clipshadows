@@ -74,6 +74,23 @@ enum HardwareExporter {
         includeSilentAudio: Bool? = nil,
         onProgress: @escaping @Sendable (Double, String) -> Void
     ) async throws {
+        do {
+            try await render(project: project, resolveURL: resolveURL, codec: codec, canvas: canvas, fps: fps,
+                             destinationURL: destinationURL, replace: replace, burnCaptions: burnCaptions, range: range,
+                             ledger: ledger, includeSilentAudio: includeSilentAudio, onProgress: onProgress)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw ExportFailure.explain(error, destination: destinationURL)
+        }
+    }
+
+    private nonisolated static func render(
+        project: ClipProject, resolveURL: @escaping @Sendable (UUID) -> URL?, codec: ExportCodecPreset,
+        canvas: CanvasPreset, fps: FrameRatePreset, destinationURL: URL, replace: Bool, burnCaptions: Bool,
+        range: Range<Double>?, ledger: StagingLedger?, includeSilentAudio: Bool?,
+        onProgress: @escaping @Sendable (Double, String) -> Void
+    ) async throws {
         try Task.checkCancellation()
         var range = range
         if let marked = range {
@@ -110,6 +127,8 @@ enum HardwareExporter {
         let end = range.map { min(duration, CompositionBuilder.time($0.upperBound)) } ?? duration
         let totalDur = (end - start).seconds
         guard totalDur > 0 else { throw EditorError("This export range is too short.") }
+        try ExportFailure.checkSpace(at: destination.staging.deletingLastPathComponent(),
+                                     needs: ExportFailure.estimatedBytes(codec: codec, canvas: canvas, fps: fps, seconds: totalDur))
         let fileType: AVFileType = (codec == .proRes422HQ) ? .mov : .mp4
         let writer = try AVAssetWriter(outputURL: destination.staging, fileType: fileType)
         let reader = try AVAssetReader(asset: built.composition)
@@ -356,5 +375,90 @@ struct SilenceSource {
         }
         written += count
         return sample
+    }
+}
+
+/// Plain-language explanations for the failures people can act on.
+enum ExportFailure {
+    static func isOutOfSpace(_ error: Error) -> Bool {
+        chain(error).contains { e in
+            (e.domain == NSCocoaErrorDomain && e.code == NSFileWriteOutOfSpaceError)
+                || (e.domain == NSPOSIXErrorDomain && (e.code == Int(ENOSPC) || e.code == Int(EDQUOT)))
+                || (e.domain == AVFoundationErrorDomain && e.code == AVError.Code.diskFull.rawValue)
+        }
+    }
+
+    static func isNoPermission(_ error: Error) -> Bool {
+        chain(error).contains { e in
+            (e.domain == NSCocoaErrorDomain && e.code == NSFileWriteNoPermissionError)
+                || (e.domain == NSPOSIXErrorDomain && (e.code == Int(EACCES) || e.code == Int(EPERM)))
+        }
+    }
+
+    private static func chain(_ error: Error) -> [NSError] {
+        var result: [NSError] = []
+        var next: NSError? = error as NSError
+        while let current = next, result.count < 8 {
+            result.append(current)
+            next = current.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return result
+    }
+
+    static func volumeName(for url: URL) -> String {
+        var probe = url
+        while !FileManager.default.fileExists(atPath: probe.path), probe.pathComponents.count > 1 {
+            probe = probe.deletingLastPathComponent()
+        }
+        return (try? probe.resourceValues(forKeys: [.volumeLocalizedNameKey]).volumeLocalizedName) ?? "the disk"
+    }
+
+    static func explain(_ error: Error, destination: URL) -> EditorError {
+        let folder = destination.deletingLastPathComponent()
+        if isOutOfSpace(error) {
+            return EditorError("There isn’t enough free space on “\(volumeName(for: folder))”. Free up space or choose another location, then export again. No partial file was left behind.")
+        }
+        if !FileManager.default.fileExists(atPath: folder.path) {
+            return EditorError("The folder “\(folder.lastPathComponent)” is no longer available. It may have been moved, renamed or disconnected. Choose another location and export again.")
+        }
+        if isNoPermission(error) {
+            return EditorError("ClipShadows can’t write to “\(folder.lastPathComponent)”. Choose a folder you can change, such as Movies.")
+        }
+        if let error = error as? EditorError { return error }
+        return EditorError("The movie couldn’t be finished. \(error.localizedDescription)")
+    }
+
+    /// Average delivery size with a 10 percent container margin. ProRes 422 HQ uses Apple's
+    /// published target of about 220 Mb/s for 1080p at 30 fps, scaled by pixels and frame rate.
+    static func estimatedBytes(codec: ExportCodecPreset, canvas: CanvasPreset, fps: FrameRatePreset, seconds: Double) -> Int64 {
+        let pixels = canvas.size.width * canvas.size.height
+        let is4K = pixels >= 3840 * 2000
+        let target = Double(is4K ? (fps == .fps60 ? 55_000_000 : 38_000_000) : (fps == .fps60 ? 22_000_000 : 14_000_000))
+        let video: Double
+        switch codec {
+        case .h264: video = target
+        case .hevc: video = target * 0.72
+        case .proRes422HQ: video = 220_000_000 * Double(pixels) / (1920 * 1080) * Double(fps.rawValue) / 30
+        }
+        let audio = codec == .proRes422HQ ? 2_304_000.0 : 256_000
+        return Int64((video + audio) / 8 * max(0, seconds) * 1.1)
+    }
+
+    static func available(at folder: URL) -> Int64? {
+        let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+        if let important = values?.volumeAvailableCapacityForImportantUsage, important > 0 { return important }
+        return values?.volumeAvailableCapacity.map(Int64.init)
+    }
+
+    /// Tests turn the estimate off to reach a disk that fills up during encoding.
+    @TaskLocal static var skipsSpaceCheck = false
+
+    /// Fail before encoding when the volume clearly cannot hold the movie.
+    static func checkSpace(at folder: URL, needs bytes: Int64, available: Int64? = nil) throws {
+        guard !skipsSpaceCheck || available != nil else { return }
+        guard let free = available ?? Self.available(at: folder), free < bytes else { return }
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        throw EditorError("This movie needs about \(formatter.string(fromByteCount: bytes)), but “\(volumeName(for: folder))” has \(formatter.string(fromByteCount: free)) free. Free up space or choose another location.")
     }
 }

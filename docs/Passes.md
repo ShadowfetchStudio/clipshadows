@@ -300,3 +300,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ExportTests, RangeTests
 - **Files** Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/Models.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/ExportTests.swift, tests/RangeTests.swift
 - **Next** Explain disk-full, removed-destination and cancelled exports in plain words.
+
+## 031 · Explain full disks and removed folders during export · 2026-12-15 · PASS
+
+- **Problem** Removing the destination folder during an export failed with the raw AVFoundation text 'The operation could not be completed ... An unknown error occurred (-17913)'. A full disk was discovered only when the encoder failed, also with a raw error, and nothing checked free space first.
+- **Change** HardwareExporter wraps every failure except cancellation in ExportFailure.explain: out-of-space (Cocoa, POSIX ENOSPC/EDQUOT and AVError.diskFull anywhere in the underlying chain), a destination folder that no longer exists, and missing write permission each get a plain message with the next step. Before encoding, the estimated size (codec bitrate, or 220 Mb/s ProRes 422 HQ scaled by pixels and rate, plus 10 percent) is compared with the volume's available capacity. Staging cleanup already guarantees no partial file.
+- **Evidence** Before the change the removed-folder test caught the raw -17913 error. Afterwards it reports that the folder Drive is no longer available and leaves no staging or ledger records. With CLIPSHADOWS_DISK_TESTS=1 a real 4 MB HFS+ disk image refuses a 4-second ProRes export up front and, with the estimate disabled, fills during encoding and reports there isn't enough free space on CSFull with no file left on the volume. Mapping tests cover nested POSIX errors, permission and unknown errors.
+- **Checks** planner 11 tests passed (0.1s), focused 23 tests passed (7.8s), full 88 tests passed (3.6s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** CleanupTests, ReliabilityTests
+- **Files** Sources/ClipShadows/HardwareExporter.swift, tests/ReliabilityTests.swift
+- **Next** Move the editor to a sidebar and inspector layout with J/K/L shuttle and pinch zoom.
