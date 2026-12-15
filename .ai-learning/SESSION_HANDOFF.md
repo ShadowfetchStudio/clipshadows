@@ -1,5 +1,9 @@
 # Session handoff
 
+## 1.5.0 build 6 · 2026-12-15
+
+Read [the excerpt review](1.5-ProductExcellence.md) and passes 049–053. Run ExcerptTests, MomentTests, RangeTests, RenderTests and ExportTests. Keep transition tails when narrowing dependencies. Preserve explicit marks across Undo. Match sample counts to the selected output rate. Use CS_PARALLEL=1 with --filter concurrentDelivery to stress three isolated editors. Separate first-use setup from returning exports. Next, profile long camera files and filter-to-action latency under load. Developer ID, notarization and assisted accessibility testing remain open.
+
 ## 1.4.0 build 5 · 2026-12-15
 
 Start with [passes 044–048](../docs/Passes.md) and [the precision review](../docs/PrecisionReview.md). Repeat RevisionTests, RecoveryTests, TranscriptTests and InterfaceTests on relevant changes. Protect orphaned saves and shared media. Verify first-open latency before adding more indexing. Developer ID and notarization remain open.
