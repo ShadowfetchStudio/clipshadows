@@ -57,6 +57,8 @@ final class EditorStore: ObservableObject {
     var timeObserver: Any?
     var playbackEnd: NSObjectProtocol?
     private var saveTask: Task<Void, Never>?
+    /// Removes staging left by a crash or force quit. Runs once per launch, off the main actor.
+    private(set) var launchCleanup: Task<StagingLedger.Sweep, Never>?
     private(set) var undoManager = UndoManager()
     private var lastEdit: (key: String, date: Date)?
 
@@ -69,6 +71,10 @@ final class EditorStore: ObservableObject {
             library = nil
             errorBanner = "Couldn’t open the library. \(error.localizedDescription)"
             return
+        }
+        if let ledger = library?.staging {
+            let media = mediaDir
+            launchCleanup = Task.detached(priority: .utility) { ledger.sweep(media: media) }
         }
         undoManager.groupsByEvent = false
         undoManager.levelsOfUndo = 100

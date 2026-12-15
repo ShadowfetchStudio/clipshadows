@@ -260,3 +260,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Checks** planner 11 tests passed (0.1s), focused 1 tests passed (3.7s), full 74 tests passed (34.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 74 tests passed (50.4s)
 - **Regression** DeliveryTests
 - **Next** Sign with Developer ID and notarize before publishing, then decide on a universal binary for Intel Macs.
+
+## 027 · Remove staging left by a crash or force quit · 2026-12-15 · PASS
+
+- **Problem** Export staging (.clipshadows-<UUID>), package writes (.package-<UUID>) and package imports (media/.import-<UUID>) were removed only by defer, so a crash or force quit left hidden, possibly multi-gigabyte copies forever. Validated in HardwareExporter, ProjectPackage and EditorImport at 5fa43c6: no other code removed them. Media imports also copied straight to their final library name, so an interrupted copy left a truncated library file.
+- **Change** Register every staging item with its owning pid and process start time in ClipData/Staging before creating it and unregister after commit or removal. At launch a detached sweep removes items whose owner no longer runs, only when the name matches a strict generated pattern; folders the user chose are never scanned. Unregistered .import- items in the media folder (from 1.0.0) are removed once older than an hour. Media imports copy to a hidden registered name and rename when complete.
+- **Evidence** New CleanupTests: crashed export and package staging from a dead pid and a recycled pid are removed, a running import is kept, a record naming a user file never deletes it, old unregistered .import- folders go while fresh ones and ordinary media stay, EditorStore removes an orphan at launch, and finished, cancelled and imported work leaves no staging or records.
+- **Checks** planner 11 tests passed (0.1s), focused 15 tests passed (15.4s), full 79 tests passed (6.4s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** CleanupTests
+- **Files** Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/ProjectPackage.swift, Sources/ClipShadows/StagingLedger.swift, tests/CleanupTests.swift
+- **Next** Snap export ranges to the export frame grid.

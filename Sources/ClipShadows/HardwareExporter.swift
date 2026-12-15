@@ -70,6 +70,7 @@ enum HardwareExporter {
         replace: Bool = false,
         burnCaptions: Bool = true,
         range: Range<Double>? = nil,
+        ledger: StagingLedger? = nil,
         onProgress: @escaping @Sendable (Double, String) -> Void
     ) async throws {
         try Task.checkCancellation()
@@ -78,7 +79,11 @@ enum HardwareExporter {
                   !range.isEmpty else { throw EditorError("Choose an export range inside the project.") }
         }
         let destination = try ExportDestination(url: destinationURL, replace: replace)
-        defer { try? FileManager.default.removeItem(at: destination.staging) }
+        let ticket = ledger?.register(destination.staging)
+        defer {
+            try? FileManager.default.removeItem(at: destination.staging)
+            ledger?.finish(ticket)
+        }
         onProgress(0.02, "Preparing timeline…")
         var exportProject = project
         exportProject.canvas = canvas
@@ -278,9 +283,13 @@ enum HardwareExporter {
     }
 
     nonisolated static func exportSubtitles(_ captions: [CaptionCue], as format: SubtitleFile.Format = .srt,
-                                            to url: URL, replace: Bool = false) throws {
+                                            to url: URL, replace: Bool = false, ledger: StagingLedger? = nil) throws {
         let destination = try ExportDestination(url: url, replace: replace)
-        defer { try? FileManager.default.removeItem(at: destination.staging) }
+        let ticket = ledger?.register(destination.staging)
+        defer {
+            try? FileManager.default.removeItem(at: destination.staging)
+            ledger?.finish(ticket)
+        }
         let text = try SubtitleFile.serialize(captions, as: format)
         try Data(text.utf8).write(to: destination.staging, options: .withoutOverwriting)
         try destination.commit()

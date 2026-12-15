@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 enum MediaImporter {
     static func copy(_ source: URL, into directory: URL, replacing old: MediaAsset? = nil,
-                     requiredDuration: Double = 0) async throws -> MediaAsset {
+                     requiredDuration: Double = 0, ledger: StagingLedger? = nil) async throws -> MediaAsset {
         let access = source.startAccessingSecurityScopedResource()
         defer { if access { source.stopAccessingSecurityScopedResource() } }
         let url = source.resolvingSymlinksInPath()
@@ -55,8 +55,20 @@ enum MediaImporter {
             throw EditorError("Choose a \(old.kind.rawValue) file with the original tracks and enough duration for the existing cuts.")
         }
         try Task.checkCancellation()
+        // Copy under a hidden staging name, then rename. A crash mid-copy leaves only a
+        // registered `.import-` item that the next launch removes, never a half-written library file.
         let dest = directory.appendingPathComponent(filename)
-        try FileManager.default.copyItem(at: url, to: dest)
+        let partial = directory.appendingPathComponent(".import-\(UUID().uuidString)" + (ext.isEmpty ? "" : ".\(ext)"))
+        let ticket = ledger?.register(partial)
+        defer { ledger?.finish(ticket) }
+        do {
+            try FileManager.default.copyItem(at: url, to: partial)
+            try Task.checkCancellation()
+            try FileManager.default.moveItem(at: partial, to: dest)
+        } catch {
+            try? FileManager.default.removeItem(at: partial)
+            throw error
+        }
         return media
     }
 }
@@ -93,7 +105,7 @@ extension EditorStore {
         for (index, url) in urls.enumerated() {
             importStatus = "Importing \(index + 1) of \(urls.count)"
             do {
-                let media = try await MediaImporter.copy(url, into: mediaDir)
+                let media = try await MediaImporter.copy(url, into: mediaDir, ledger: library?.staging)
                 imported.append(media)
             } catch {
                 failures.append("\(url.lastPathComponent) — \(error.localizedDescription)")
@@ -136,7 +148,8 @@ extension EditorStore {
         defer { isImporting = false; importStatus = "" }
         let duration = project.clips.filter { $0.mediaId == asset.id }.map(\.sourceEnd).max() ?? 0
         do {
-            let media = try await MediaImporter.copy(url, into: mediaDir, replacing: asset, requiredDuration: duration)
+            let media = try await MediaImporter.copy(url, into: mediaDir, replacing: asset, requiredDuration: duration,
+                                                    ledger: library?.staging)
             guard let i = project.mediaPool.firstIndex(of: asset),
                   project.clips.allSatisfy({ media.kind == .image || $0.mediaId != asset.id || $0.sourceEnd <= media.duration + 0.0001 }) else {
                 throw EditorError("The edit changed during relinking. Try again.")

@@ -24,6 +24,8 @@ enum ProjectPackage {
         copy.mediaPool.removeAll { !used.contains($0.id) }
         try library.validate(copy)
         let staging = url.deletingLastPathComponent().appending(path: ".package-\(UUID())", directoryHint: .isDirectory)
+        let ticket = library.staging.register(staging)
+        defer { library.staging.finish(ticket) }
         try fm.createDirectory(at: staging, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: staging) }
         let media = staging.appending(path: "Media", directoryHint: .isDirectory)
@@ -66,6 +68,8 @@ enum ProjectPackage {
         project.updatedAt = .now
         let fm = FileManager.default
         let stage = library.media.appending(path: ".import-\(UUID())", directoryHint: .isDirectory)
+        let ticket = library.staging.register(stage)
+        defer { library.staging.finish(ticket) }
         try fm.createDirectory(at: stage, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: stage) }
         let required = Dictionary(grouping: project.clips, by: \.mediaId).mapValues { $0.map(\.sourceEnd).max() ?? 0 }
@@ -78,7 +82,7 @@ enum ProjectPackage {
             }
             try check(file)
             var imported = try await MediaImporter.copy(file, into: stage, replacing: asset,
-                                                         requiredDuration: required[asset.id] ?? 0)
+                                                         requiredDuration: required[asset.id] ?? 0, ledger: library.staging)
             imported.name = asset.name
             imported.addedAt = asset.addedAt
             project.mediaPool[index] = imported

@@ -69,6 +69,7 @@ extension EditorStore {
         guard !jobs.isEmpty, !isExporting else { return }
         let snapshot = project
         let resolve = resolver(for: snapshot)
+        let ledger = library?.staging
         let id = UUID()
         exportID = id
         isExporting = true
@@ -89,7 +90,8 @@ extension EditorStore {
                     try Task.checkCancellation()
                     try await HardwareExporter.export(project: snapshot, resolveURL: resolve, codec: job.codec,
                                                        canvas: job.canvas, fps: job.fps, destinationURL: job.url,
-                                                       replace: job.replace, burnCaptions: burnCaptions, range: range) { progress, label in
+                                                       replace: job.replace, burnCaptions: burnCaptions, range: range,
+                                                       ledger: ledger) { progress, label in
                         Task { @MainActor in
                             guard self.exportID == id, self.exportTask?.isCancelled == false else { return }
                             self.exportProgress = max(self.exportProgress, (Double(index) + progress) / Double(jobs.count))
@@ -102,7 +104,7 @@ extension EditorStore {
                 if let sidecar, !cues.isEmpty {
                     try Task.checkCancellation()
                     let url = ExportDestination.available(sidecar)
-                    try HardwareExporter.exportSubtitles(cues, to: url)
+                    try HardwareExporter.exportSubtitles(cues, to: url, ledger: ledger)
                     finished.append(url)
                 }
                 exportProgress = 1
@@ -125,7 +127,7 @@ extension EditorStore {
         panel.allowedContentTypes = [UTType(filenameExtension: format.rawValue) ?? .plainText]
         guard panel.runModal() == .OK, let dest = panel.url, allowedOutput(dest) else { return }
         do {
-            try HardwareExporter.exportSubtitles(cues, as: format, to: dest, replace: true)
+            try HardwareExporter.exportSubtitles(cues, as: format, to: dest, replace: true, ledger: library?.staging)
             lastExport = [dest]
             statusBanner = "Saved \(dest.lastPathComponent)"
         } catch {
