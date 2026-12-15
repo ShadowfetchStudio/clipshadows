@@ -32,6 +32,8 @@ The command builds an ad-hoc signed copy for local use. The repository distribut
 4. Open **Color** to apply a look to the selected picture or the entire timeline. Open **Captions** to edit a line or find and replace text.
 5. Select a shot and press **X**, or press **I** and **O** to mark your own range. Press **⌘E** to export the selection or the entire project.
 
+In **Captions**, Delete affects the selected caption. Clip commands are disabled until you select a clip or return to **Edit**. Transcribe uses the source of a linked caption or the previously selected clip if it has sound. Check the source name in the transcription sheet before starting.
+
 Use **View → Workspace Size** for Compact or Standard. Hide the library or inspector for a larger viewer. Appearance follows macOS by default and can be changed in Settings.
 
 ## Editing tools

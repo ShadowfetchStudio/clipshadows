@@ -73,7 +73,7 @@ extension EditorStore {
     }
 
     func generateAutoCaptions(style: CaptionStyle = .cleanBox, wordsPerCue: Int = 4, locale: String = "en-US") {
-        guard let clip = selectedClip, selectedHasAudio, let url = resolveMediaURL(for: clip.mediaId) else {
+        guard let clip = transcriptionClip, let url = resolveMediaURL(for: clip.mediaId) else {
             errorBanner = "Select a clip with sound to transcribe."
             return
         }

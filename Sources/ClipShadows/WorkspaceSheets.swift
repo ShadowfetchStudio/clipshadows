@@ -248,7 +248,7 @@ private struct AudioToolSheet: View {
     var body: some View {
         VStack(spacing: 18) {
             SheetHeader(symbol: transcribe ? "captions.bubble" : "waveform", title: transcribe ? "Transcribe Clip" : "Find Silence",
-                        detail: store.selectedClip?.name)
+                        detail: (transcribe ? store.transcriptionClip : store.selectedClip)?.name)
             if transcribe {
                 Form {
                     Picker("Language", selection: $locale) {
@@ -277,7 +277,8 @@ private struct AudioToolSheet: View {
                     } else {
                         store.removeDeadAirOnSelectedClip(thresholdDb: threshold, minSilence: duration)
                     }
-                }.keyboardShortcut(.defaultAction).disabled(!store.selectedHasAudio || store.busy)
+                }.keyboardShortcut(.defaultAction)
+                    .disabled(store.busy || (transcribe ? store.transcriptionClip == nil : !store.selectedHasAudio))
             }
         }.padding(22).frame(width: 432)
     }

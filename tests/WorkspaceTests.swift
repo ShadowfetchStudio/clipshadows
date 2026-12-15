@@ -78,4 +78,83 @@ struct WorkspaceTests {
         store.updateFit(width: 814, duration: 0, reset: true)
         #expect(store.timelineZoom == 48)
     }
+
+    @Test @MainActor func captionCommandsNeverEditTheUnderlyingClip() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.edit("Setup") {
+            $0 = Fixture.project()
+            $0.captions = [CaptionCue(id: UUID(), text: "Sunrise", startTime: 1, endTime: 3)]
+        }
+        let original = editor.project.clips
+        editor.focus(original[0], at: 2)
+        editor.showPage(.captions)
+        #expect(editor.selectedCaption?.text == "Sunrise")
+        #expect(editor.selectedClip == nil)
+        #expect(!editor.canSplit)
+        #expect(!editor.canCloseGaps)
+        #expect(editor.transcriptionClip == original[0])
+        #expect(!editor.selectedHasAudio)
+        editor.deleteSelectedClip(ripple: false)
+        #expect(editor.project.captions.isEmpty)
+        #expect(!editor.hasSelection)
+        editor.deleteSelectedClip(ripple: false)
+        #expect(editor.project.clips == original)
+        editor.undoManager.undo()
+        #expect(editor.selectedCaption?.text == "Sunrise")
+        #expect(editor.selectedClip == nil)
+        editor.undoManager.redo()
+        #expect(editor.page == .captions)
+        #expect(!editor.hasSelection)
+        editor.showPage(.edit)
+        #expect(editor.selectedClip == original[0])
+    }
+
+    @Test @MainActor func uncaptionedTimeInTranscriptHasNoClipEditTarget() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.edit("Setup") { $0 = Fixture.project() }
+        let original = editor.project.clips
+        editor.focus(original[1], at: 6)
+        editor.showPage(.captions)
+        #expect(!editor.hasSelection)
+        #expect(editor.transcriptionClip == original[1])
+        editor.markSelectedClip()
+        #expect(editor.exportRange == nil)
+        editor.duplicateSelectedClip()
+        editor.splitSelectedOrPlayhead()
+        editor.trimToPlayhead(.start)
+        #expect(editor.project.clips == original)
+        editor.showPage(.edit)
+        #expect(editor.selectedClip == original[1])
+    }
+
+    @Test @MainActor func transcriptRemembersSourceWithoutChangingTheEditSelection() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.edit("Setup") {
+            $0 = Fixture.project()
+            $0.captions = [CaptionCue(id: UUID(), text: "Hello", startTime: 1, endTime: 3, linkedClipID: $0.clips[0].id)]
+        }
+        let clips = editor.project.clips
+        editor.focus(clips[1], at: 6)
+        editor.focus(editor.project.captions[0])
+        #expect(editor.transcriptionClip == clips[0])
+        #expect(editor.selectedClipId == nil)
+        editor.showPage(.edit)
+        #expect(editor.selectedClip == clips[1])
+        editor.showPage(.captions)
+        editor.focus(clips[0])
+        #expect(editor.page == .edit)
+        #expect(editor.selectedClip == clips[0])
+        #expect(editor.selectedCaption == nil)
+        editor.showPage(.captions)
+        editor.newProject(named: "Next", canvas: .hd1080p16x9, fps: .fps24)
+        #expect(editor.transcriptionClip == nil)
+        #expect(!editor.hasSelection)
+        #expect(editor.page == .edit)
+    }
 }

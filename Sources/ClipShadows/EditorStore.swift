@@ -12,7 +12,10 @@ final class EditorStore: ObservableObject {
     private var mediaIndex: [UUID: MediaAsset] = [:]
     @Published private(set) var revision: ProjectLibrary.Revision?
     @Published private(set) var hasUnsavedChanges = false
-    @Published var selectedClipId: UUID?
+    // Keep the clip for transcription and for returning to Edit. While a transcript
+    // is open, only its visible caption selection can receive editing commands.
+    @Published private var clipContextID: UUID?
+    var selectedClipId: UUID? { page == .captions ? nil : clipContextID }
     @Published var selectedCaptionId: UUID?
     @Published var playhead = 0.0
     @Published var isPlaying = false
@@ -73,7 +76,7 @@ final class EditorStore: ObservableObject {
             if let existing = try library?.current() {
                 revision = existing
                 project = existing.project
-                selectedClipId = project.clips.first?.id
+                clipContextID = project.clips.first?.id
             }
         } catch {
             errorBanner = "The last project couldn’t be opened. Its file is intact. Open Projects to recover a previous save."
@@ -209,7 +212,8 @@ final class EditorStore: ObservableObject {
         lastEdit = nil
         revision = saved
         project = saved.project
-        selectedClipId = project.clips.first?.id
+        page = .edit
+        clipContextID = project.clips.first?.id
         selectedCaptionId = nil
         lastExport = []
         exportRange = nil
@@ -226,11 +230,13 @@ final class EditorStore: ObservableObject {
         let project: ClipProject
         let clip: UUID?
         let cue: UUID?
+        let inTranscript: Bool
         let playhead: Double
     }
 
     private var snapshot: Snapshot {
-        Snapshot(project: project, clip: selectedClipId, cue: selectedCaptionId, playhead: playhead)
+        Snapshot(project: project, clip: clipContextID, cue: selectedCaptionId,
+                 inTranscript: page == .captions, playhead: playhead)
     }
 
     private func record(_ state: Snapshot, name: String) {
@@ -241,10 +247,15 @@ final class EditorStore: ObservableObject {
                 store.record(store.snapshot, name: name)
                 store.lastEdit = nil
                 store.project = state.project
-                store.selectedClipId = state.clip
+                store.clipContextID = state.clip
                 store.selectedCaptionId = state.cue
-                if state.cue != nil { store.showPage(.captions) }
-                else if state.clip != nil && store.page == .captions { store.page = .edit }
+                if state.inTranscript {
+                    store.page = .captions
+                    store.showInspector = true
+                    store.showLibrary = true
+                } else if store.page == .captions {
+                    store.page = .edit
+                }
                 store.playhead = state.playhead
                 store.changed(preview: true)
             }
@@ -281,8 +292,18 @@ final class EditorStore: ObservableObject {
         if preview { schedulePreviewRebuild() }
     }
 
+    var transcriptionClip: TimelineClip? {
+        guard let id = selectedCaption?.linkedClipID ?? clipContextID,
+              let clip = project.clips.first(where: { $0.id == id }),
+              media(for: clip.mediaId)?.hasAudio == true else { return nil }
+        return clip
+    }
+
     var selectedClip: TimelineClip? {
-        get { project.clips.first { $0.id == selectedClipId } }
+        get {
+            guard let selectedClipId else { return nil }
+            return project.clips.first { $0.id == selectedClipId }
+        }
         set {
             guard let clip = newValue, let old = selectedClip, clip.id == old.id else { return }
             edit("Adjust Clip", merge: clip.mergeKey(from: old)) { $0.updateClip(clip) }
@@ -290,7 +311,10 @@ final class EditorStore: ObservableObject {
     }
 
     var selectedCaption: CaptionCue? {
-        get { project.captions.first { $0.id == selectedCaptionId } }
+        get {
+            guard let selectedCaptionId else { return nil }
+            return project.captions.first { $0.id == selectedCaptionId }
+        }
         set {
             guard var cue = newValue, cue.id == selectedCaptionId,
                   let index = project.captions.firstIndex(where: { $0.id == cue.id }) else { return }
@@ -304,13 +328,14 @@ final class EditorStore: ObservableObject {
     }
 
     func selectClip(_ id: UUID?) {
-        selectedClipId = id
+        clipContextID = id
         selectedCaptionId = nil
+        if id != nil && page == .captions { page = .edit }
     }
 
     func selectCaption(_ id: UUID?) {
         selectedCaptionId = id
-        selectedClipId = nil
+        if id != nil { page = .captions }
     }
 
     // MARK: Timeline commands
@@ -323,7 +348,7 @@ final class EditorStore: ObservableObject {
     }
 
     func splitSelectedOrPlayhead() {
-        guard let target = project.splitTarget(at: playhead, selected: selectedClipId) else {
+        guard let target = splitTarget else {
             statusBanner = "Move the playhead inside a clip to split it."
             return
         }
@@ -331,7 +356,7 @@ final class EditorStore: ObservableObject {
     }
 
     func trimToPlayhead(_ edge: TrimEdge) {
-        guard let clip = project.splitTarget(at: playhead, selected: selectedClipId) else { return }
+        guard let clip = splitTarget else { return }
         edit("Trim Clip") {
             $0.trim(clip.id, edge: edge, to: playhead)
             selectClip(clip.id)

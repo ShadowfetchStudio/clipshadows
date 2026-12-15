@@ -161,7 +161,9 @@ struct LibraryPane: View {
             }
             Divider()
             HStack {
-                Button("Transcribe…") { store.sheet = .transcribe }.disabled(!store.selectedHasAudio || store.busy)
+                Button("Transcribe…") { store.sheet = .transcribe }
+                    .disabled(store.transcriptionClip == nil || store.busy)
+                    .help(store.transcriptionClip.map { "Transcribe “\($0.name)” on this Mac" } ?? "Select a clip with sound")
                 Spacer()
                 Menu("Export") {
                     ForEach(SubtitleFile.Format.allCases) { format in

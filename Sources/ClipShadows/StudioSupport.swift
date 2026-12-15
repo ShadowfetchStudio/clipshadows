@@ -108,7 +108,11 @@ extension Double {
 
 extension EditorStore {
     var hasTimeline: Bool { project.totalDuration > 0 }
-    var canSplit: Bool { project.splitTarget(at: playhead, selected: selectedClipId) != nil }
+    var splitTarget: TimelineClip? {
+        page == .captions ? nil : project.splitTarget(at: playhead, selected: selectedClipId)
+    }
+    var canSplit: Bool { splitTarget != nil }
+    var canCloseGaps: Bool { page != .captions && !project.clips.isEmpty }
     var hasSelection: Bool { selectedClip != nil || selectedCaption != nil }
 
     func clock(_ time: Double) -> String {
@@ -139,7 +143,7 @@ extension EditorStore {
 
     func focus(_ clip: TimelineClip, at time: Double? = nil) {
         selectClip(clip.id)
-        if page == .captions || !clip.track.isVideo { page = .edit }
+        if !clip.track.isVideo { page = .edit }
         if page == .color { gradeMaster = false }
         if let time { seek(to: time) }
     }
@@ -172,6 +176,7 @@ extension EditorStore {
     }
 
     func closeGaps() {
+        guard canCloseGaps else { return }
         let track = selectedClip?.track ?? .videoMain
         edit("Close Gaps") { $0.closeGaps(on: track) }
     }

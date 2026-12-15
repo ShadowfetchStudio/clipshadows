@@ -11,7 +11,7 @@ struct TimelineTools: View {
                 Button("Trim Start to Playhead") { store.trimToPlayhead(.start) }.disabled(!store.canSplit)
                 Button("Trim End to Playhead") { store.trimToPlayhead(.end) }.disabled(!store.canSplit)
                 Divider()
-                Button("Close Track Gaps") { store.closeGaps() }.disabled(store.project.clips.isEmpty)
+                Button("Close Track Gaps") { store.closeGaps() }.disabled(!store.canCloseGaps)
             } label: { Label("Trim", systemImage: "trim") }.fixedSize()
             IconButton("Duplicate clip (⌘D)", "plus.square.on.square") { store.duplicateSelectedClip() }
                 .disabled(store.selectedClip == nil)
@@ -79,7 +79,10 @@ struct TimelineStatus: View {
             } else {
                 Label(store.hasUnsavedChanges ? "Saving…" : store.revision == nil ? "New project" : "Saved",
                       systemImage: store.hasUnsavedChanges ? "clock" : "checkmark.circle")
-                if let clip = store.selectedClip {
+                if let caption = store.selectedCaption {
+                    Divider().frame(height: 12)
+                    Text("Caption · \(caption.duration.durationText) · \(caption.text.prefix(80))").lineLimit(1)
+                } else if let clip = store.selectedClip {
                     Divider().frame(height: 12)
                     Text("\(clip.name) · \(clip.timelineDuration.durationText)").lineLimit(1)
                 }
@@ -95,7 +98,7 @@ struct TimelineStatus: View {
                     .buttonStyle(.link)
             }
             Spacer()
-            Text("\(store.project.clips.count) \(store.project.clips.count == 1 ? "clip" : "clips") · \(store.project.captions.count) captions")
+            Text("\(store.project.clips.count) \(store.project.clips.count == 1 ? "clip" : "clips") · \(store.project.captions.count) \(store.project.captions.count == 1 ? "caption" : "captions")")
             Divider().frame(height: 12)
             IconButton("Keyboard shortcuts (⌘/)", "keyboard", size: 13) { store.sheet = .shortcuts }
         }

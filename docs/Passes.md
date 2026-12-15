@@ -181,3 +181,23 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CompositionTests, ImportTests, ScaleTests
 - **Files** Sources/ClipShadows/CompositionBuilder.swift, Sources/ClipShadows/EditorSmartTools.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/Models.swift, Sources/ClipShadows/TimelineView.swift, tests/ScaleTests.swift
 - **Next** Test live speech on supported offline languages with the owner’s consent. Evaluate proxy media against real long-form 4K sources on additional Macs.
+
+## 019 · Reproduce clip edits behind a caption selection · 2026-12-15 · FAIL
+
+- **Problem** Opening Captions while a cue was at the playhead left the previous clip active. A second Delete could remove video without another selection.
+- **Change** Add regressions for repeated Delete, Undo, Redo and media commands at a gap in the transcript.
+- **Evidence** In the packaged editor the status bar still named Daybreak with a caption highlighted. Two new workspace tests reproduced twelve failed assertions, including a changed clip list after a second Delete.
+- **Checks** planner 8 tests passed (0.1s), focused 15 tests failed (3.0s)
+- **Regression** WorkspaceTests
+- **Files** tests/WorkspaceTests.swift
+- **Next** Preserve a clip as the transcription source and restore it on return to Edit. Limit editing commands to the visible selection.
+
+## 020 · Keep clip commands separate from transcript selections · 2026-12-15 · PASS
+
+- **Problem** Caption mode retained a hidden clip selection. The second Delete and other clip commands could change the underlying timeline.
+- **Change** Keep the previous clip for a return to Edit or transcription. Restrict editing to the visible selection, name the caption in the status bar and remember transcript focus through Undo and Redo. Prefer a linked caption’s actual source for transcription.
+- **Evidence** The two failing workspace tests now pass. A third checks switching sources and projects. In the Mac app, Delete twice left four clips and two captions. Undo restored the caption and Redo removed only that caption. Checked compact light and dark windows, ripple delete and a cancelled transcription sheet showing Lake Bells.
+- **Checks** planner 8 tests passed (0.1s), focused 31 tests passed (6.8s), full 70 tests passed (6.6s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 70 tests passed (62.8s)
+- **Regression** ArrangementTests, HistoryTests, SubtitleTests, WorkspaceTests
+- **Files** Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorSmartTools.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/WorkspaceTests.swift
+- **Next** Evaluate long 4K playback with real-world codecs on more Macs. Verify live speech with permission on a supported device.

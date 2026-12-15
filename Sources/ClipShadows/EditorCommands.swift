@@ -82,7 +82,7 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.delete, modifiers: []).disabled(!store.hasSelection)
             Button("Ripple Delete") { store.deleteSelectedClip() }
                 .keyboardShortcut(.delete, modifiers: [.command]).disabled(!store.hasSelection)
-            Button("Close Track Gaps") { store.closeGaps() }.disabled(store.project.clips.isEmpty)
+            Button("Close Track Gaps") { store.closeGaps() }.disabled(!store.canCloseGaps)
             Divider()
             Toggle("Snapping", isOn: $store.snapping).keyboardShortcut("n", modifiers: [])
             Button("Add Marker") { store.addMarker() }.keyboardShortcut("m", modifiers: []).disabled(!store.hasTimeline)
@@ -100,7 +100,7 @@ struct EditorCommands: Commands {
             Divider()
             Button("Add Caption") { store.insertCaption() }.keyboardShortcut("t")
             Button("Detach Audio") { store.detachAudio() }.disabled(!store.canDetachAudio)
-            Button("Transcribe Clip…") { store.sheet = .transcribe }.disabled(!store.selectedHasAudio || store.busy)
+            Button("Transcribe Clip…") { store.sheet = .transcribe }.disabled(store.transcriptionClip == nil || store.busy)
             Button("Find Silence…") { store.sheet = .silence }.disabled(!store.selectedHasAudio || store.busy)
         }
         CommandGroup(replacing: .help) {
