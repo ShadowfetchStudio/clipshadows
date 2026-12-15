@@ -11,3 +11,7 @@
 - **Deferring the inspector one frame to speed up launch.** It moved first-window time by less than the run-to-run noise and makes the layout reflow as the window opens, so it was not adopted.
 - A failed mount could leave the tiny-volume test running on ordinary storage. Require mount success, distinct volume identity and bounded size before writing. A denied mount means no result for that scenario.
 - A path alone cannot establish ownership after a folder is replaced. Check device and inode on both live cleanup and relaunch. See passes 035–037.
+
+## 1.4.0 · Passes 044–048
+
+Counting successful writes hid silent overwrites. Start eight saves against one revision and compare every claimed success against the bytes that remain. The unguarded version reported eight winners.

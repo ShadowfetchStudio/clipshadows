@@ -24,3 +24,7 @@ The old mount test did not enforce a successful mount. Its full-disk result is i
 Opt-in tests (skipped unless their variable is set): `ReliabilityTests.fullDiskIsExplainedAndLeavesNothing` (`CLIPSHADOWS_DISK_TESTS=1`, mounts a 4 MB disk image) and `InterfaceTests.renderReviewScreenshots` (`CLIPSHADOWS_SCREENSHOT_DIR`). Both were reported as passing in 1.1.
 
 Not run: live Speech transcription and permission denial (requires a person to answer the prompt), on-screen UI checks by a person (offscreen light and dark renders were reviewed instead), trackpad pinch, VoiceOver and Full Keyboard Access, and long-form 4K playback.
+
+## 1.4.0 · Passes 044–048
+
+Pass 048 passed 12 planner checks and the default debug and release runs with 146 tests discovered in 31 suites. [UI, load and package checks](../docs/PrecisionReview.md) used generated media.

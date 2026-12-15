@@ -1,8 +1,8 @@
 # Known issues
 
-Reviewed on 2026-12-15 for 1.2.0. See the [workflow checks](../docs/StudioReview.md) for tested boundaries.
+Reviewed on 2026-12-15 for 1.4.0. See the [precision review](../docs/PrecisionReview.md) for tested boundaries.
 
-1. **One writer per project.** Background autosave serializes within a store. Two processes can race between validation and replacement. Explicit Save, switch and quit can still wait for slow storage.
+1. **One writer per project.** Cooperating local saves lock before checking the current revision. Other tools can ignore that lock. There is no edit merging. Explicit Save, switch and quit can still wait for slow storage.
 2. **A picture track with an empty edit in the middle** (not only at the head) still inserts that gap. Pass 029 handles empty edits at the head and tail via the track's segment span. No such file has been seen yet.
 3. **Reverse shuttle falls back to frame stepping** when `AVPlayerItem.canPlayReverse` is false. It is smooth at 1× but approximate at 8× and has no sound. Not checked on real long-form footage.
 4. **Space estimate is an average.** `ExportFailure.estimatedBytes` uses the target bitrate plus 10 percent. A very complex picture can exceed it; the disk-full path during encoding still reports correctly (pass 031).

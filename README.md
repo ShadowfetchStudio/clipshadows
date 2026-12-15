@@ -10,7 +10,9 @@ A native video editor for macOS 15 and later. Cut a sequence, mix voice and musi
 
 *The 1.2 editor with a four-second range selected. This content-area capture uses a frame from the sample composition in place of the hardware video layer. [Compare the compact workspace in both appearances](docs/StudioReview.md).*
 
-[Download ClipShadows 1.3.0 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.3.0) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
+The source tree contains **1.4.0 build 5**. See the [engineering review](docs/PrecisionReview.md) for measurements and distribution limits.
+
+[Previous download · ClipShadows 1.3.0 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.3.0) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
 
 ## Build and run
 
@@ -57,7 +59,7 @@ Use **View → Workspace Size** for Compact or Standard. The timeline spans the 
 
 Press **M** for an instant marker, or **⇧M** to name the current frame. The time stays fixed while you type. Using ⇧M on an existing marker renames it. The arrow beside Marker offers the same commands.
 
-Use **⇧⌘F** from any editing page to find a marker, clip name or caption in the current timeline. Type part of a name, use ↑ and ↓, then press Return or click a result to pause on that frame. Escape closes the search without seeking. Your current selection stays in place. Use **⌘F** for the existing sidebar search, including unused media.
+Use **⇧⌘F** from any editing page to find a marker, clip name or caption in the current timeline. Type part of a name, use ↑ and ↓, then press Return or click a result to pause on that frame. Escape closes the search without seeking. Your current selection stays in place. Long captions show the matching phrase in context. Indexing runs in the background while you type. Use **⌘F** for the existing sidebar search, including unused media.
 
 [Workflow assessment and verification](docs/ProductExcellence.md)
 
@@ -102,9 +104,9 @@ Playback and export share a Rec. 709 compositor. The 720p and 1080p preview sett
 
 ## Projects and privacy
 
-- **Save and recover.** Edits autosave. **File → Open Project** lists projects and offers **Recover Copy** when a previous save exists. **Save a Copy** makes an independent edit using the same library media.
+- **Save and recover.** Edits autosave. Press **⌘O** and search by title. Use the arrow keys and Return. When the primary file is missing or damaged, look for **Previous save** and choose **Recover Copy**. A valid earlier revision opens under a new identity. The original files stay untouched. **Save a Copy** makes an independent edit using the same library media.
 - **Move one project.** Choose **File → Save Project Package**. The `.clipshadows` package includes the timeline, captions and **complete source files** used by the edit, including footage outside the cuts. Unused library items stay behind. Drop the package onto ClipShadows or use **File → Open Project Package** to import a fresh copy. Use Export Movie when recipients should see only the finished cut.
-- **Check save status.** Edits autosave in the background after a short pause. If the status bar shows Unsaved changes, use Retry Save or Save a Copy. Keep a project open in only one editor at a time.
+- **Check save status.** Edits autosave in the background after a short pause. If the status bar shows Unsaved changes, use Retry Save or Save a Copy. If another copy is saving the same project, retry after it finishes. Use Save a Copy if the on-disk version changed. For predictable results, work in one editor at a time.
 - **Library location.** Imported media are copied into `~/Library/Application Support/ClipShadows/ClipData` by default. Back up the entire folder. Set `CLIPSHADOWS_ROOT` to change its parent. Builds in `dist/` also recognize an existing project-root `ClipData/project.json` from earlier versions.
 - **Transcribe locally.** Speech recognition requires permission and a language supported on the device. The app requires on-device recognition. If unavailable, use typed captions or a subtitle file. Subtitle interchange carries timing and plain text. Keep a project package to preserve styles and animation.
 

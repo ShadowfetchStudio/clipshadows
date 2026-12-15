@@ -1,5 +1,9 @@
 # Session handoff
 
+## 1.4.0 build 5 · 2026-12-15
+
+Start with [passes 044–048](../docs/Passes.md) and [the precision review](../docs/PrecisionReview.md). Repeat RevisionTests, RecoveryTests, TranscriptTests and InterfaceTests on relevant changes. Protect orphaned saves and shared media. Verify first-open latency before adding more indexing. Developer ID and notarization remain open.
+
 ## 1.3.0 build 4 · 2026-12-15
 
 Read [the ShadowCode assessment](../docs/ProductExcellence.md) and pass 043 before changing retrieval. Test the instant marker and the named path separately. Check arrow browsing without seeking, Return, cancellation, accent folding and native input composition. Prioritize first-open cost on lengthy transcripts and human accessibility testing.

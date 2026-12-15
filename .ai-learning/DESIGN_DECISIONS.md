@@ -64,3 +64,7 @@ Gap → fix → how it was verified. “Render” means the offscreen light and 
 ## 1.2 workspace
 
 The editor uses native nested split views so the library and inspector borrow space from the viewer only. Preserve zoom on pane switches. Keep playback position outside the equatable lane content while selection, captions and edits remain inside. See [compact comparisons](../docs/StudioReview.md).
+
+## 1.4.0 · Passes 044–048
+
+The Projects picker scans both save names off the main actor. A validated previous revision may supply the row title and duration. Recovery always creates an independent edit. Transcript search emphasizes only visible snippets and retains the full accessible label.

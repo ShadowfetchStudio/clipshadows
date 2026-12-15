@@ -24,3 +24,7 @@
 - **Install script pattern** (`scripts/install.sh`): resolve the install folder with `pwd -P`, refuse when a process runs from the bundle (compare resolved folders), stage under a hidden name in the same folder, verify the signature, stage the old copy, move the new one in, then retire the old copy after verification; an EXIT trap restores the old copy on failure. Choose the Apple Development identity by the certificate's OU, not the name.
 - **Bare-key menu shortcuts are safe** next to text fields in AppKit: the field editor receives the key first.
 - Passes 035–042. Start with `python3 scripts/pass.py plan --file <changed-path>`. An unrelated last failure used to occupy all three suggestions. Explicit paths now take priority. Include a regression that covers the original loss and the recovery, especially when a drive disappears or a save partially succeeds.
+
+## 1.4.0 · Passes 044–048
+
+Check the previous save even when the primary has disappeared. When measuring interactive work, report scheduling gaps separately from elapsed time. The transcript probe improved the former with a slight cost to the latter.

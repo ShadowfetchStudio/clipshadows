@@ -37,3 +37,7 @@ Pass 018 recorded timeline setup medians falling from 160.25 ms to 38.65 ms for 
 ## Cycle 3 (1.1 → 1.2), 2026-12-15
 
 Median peak autosave scheduling gap 49.6 → 3.6 ms. Within 1.2, seek and layout at 1,000 edits went from 102.2 to 22.7 ms. The hosted editor setup probe excludes process start. Keep it separate from cycle 2 launch times. See [measurements and endurance](../docs/StudioReview.md).
+
+## 1.4.0 · Passes 044–048
+
+See [the measurements](../docs/PrecisionReview.md). Median peak 20,000-cue probe gap 106.4 → 3.1 ms. Warm startup 484 → 493 ms. Do not use the overlapping export tests as an isolated codec throughput estimate.

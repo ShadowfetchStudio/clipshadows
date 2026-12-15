@@ -2,7 +2,7 @@
 
 Ordered by value. Verify each against the code before starting.
 
-1. Test two writers on a shared disposable project. Evaluate coordination across revision check and replacement without delaying single-window editing.
+1. Profile AVAssetWriter finalization in isolation and under concurrent encoding. Record wait times separately from editing and search. Test large project libraries with two revisions each.
 2. Check VoiceOver order, Full Keyboard Access, Increase Contrast and Reduce Transparency at compact size. Exercise a mounted full test volume on a host that permits it.
 3. Reverse playback: test `canPlayReverse` on real H.264/HEVC sources; if false is common, decode a reverse cache for J at 1×.
 4. Hold-K-and-tap-J/L for single-frame shuttle steps (onKeyPress with phases on the timeline).
