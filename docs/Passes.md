@@ -499,3 +499,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ExcerptTests, InterfaceTests, MomentTests
 - **Files** Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, tests/ExcerptTests.swift, tests/MomentTests.swift
 - **Next** Check cancellation between the last encoded frame and file replacement.
+
+## 051 · Make finalization visible and test late cancellation · 2026-12-15 · PASS
+
+- **Problem** The last encoding callback jumped to saved, so threshold probes at 99 and 99.5 percent could only cancel after publication. Frame math could also trap on extreme values.
+- **Change** Report finishing and checking before commit, check cancellation, ignore older progress, keep frame arithmetic in floating point and reject disjoint ranges.
+- **Evidence** All three cancellation thresholds retain original bytes. Six overlapping debug deliveries in three isolated editors succeeded with one resolution per movie (73–275 ms).
+- **Checks** planner 12 tests passed (0.1s), focused 18 tests passed (3.3s), full 151 tests passed (5.9s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** ExcerptTests, ExportTests, RangeTests
+- **Files** Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/HardwareExporter.swift, tests/ExcerptTests.swift, tests/ExportTests.swift, tests/RangeTests.swift
+- **Next** Show the user how much storage and how many frames they are about to deliver.

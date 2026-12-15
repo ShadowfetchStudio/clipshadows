@@ -113,7 +113,9 @@ extension EditorStore {
                                                        ledger: ledger) { progress, label in
                         Task { @MainActor in
                             guard self.exportID == id, self.exportTask?.isCancelled == false else { return }
-                            self.exportProgress = max(self.exportProgress, (Double(index) + progress) / Double(jobs.count))
+                            let overall = (Double(index) + progress) / Double(jobs.count)
+                            guard overall >= self.exportProgress else { return }
+                            self.exportProgress = overall
                             self.exportStatus = jobs.count > 1 ? "\(index + 1) of \(jobs.count) · \(label)" : label
                         }
                     }
@@ -131,9 +133,9 @@ extension EditorStore {
                 exportProgress = 1
                 statusBanner = finished.count == 1 ? "Saved \(jobs[0].url.lastPathComponent)" : "Saved \(finished.count) files"
             } catch is CancellationError {
-                statusBanner = finished.isEmpty ? "Export cancelled" : "Export cancelled. \(finished.count) completed file(s) kept."
+                statusBanner = finished.isEmpty ? "Export cancelled" : "Export cancelled. \(finished.count) completed \(finished.count == 1 ? "file" : "files") kept."
             } catch {
-                let prefix = finished.isEmpty ? "Export failed." : "Saved \(finished.count) file(s). The next export failed."
+                let prefix = finished.isEmpty ? "Export failed." : "Saved \(finished.count) \(finished.count == 1 ? "file" : "files"). The next export failed."
                 errorBanner = "\(prefix) \(error.localizedDescription)"
                 errorRecovery = .exportAgain
             }

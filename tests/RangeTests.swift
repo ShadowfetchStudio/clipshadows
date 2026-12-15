@@ -209,6 +209,8 @@ struct RangeTests {
         #expect(ExportRange.snap(0.0 ..< 0.001, fps: 30, duration: 2) == 0.0 ..< 1.0 / 30)
         let end = try #require(ExportRange.snap(1.99 ..< 2.0, fps: 24, duration: 2))
         #expect(end.upperBound == 2 && end.lowerBound == 48.0 / 24 - 1.0 / 24)
+        #expect(ExportRange.snap(1e50..<1e51, fps: 30, duration: 2) == nil)
+        #expect(ExportRange.snap(0..<1, fps: 30, duration: .infinity) == nil)
         let partial = try #require(ExportRange.snap(0.5 ..< 1.01, fps: 30, duration: 1.01))
         #expect(partial.upperBound == 1.0)
         #expect(ExportRange.snap(0 ..< 1, fps: 30, duration: 0) == nil)

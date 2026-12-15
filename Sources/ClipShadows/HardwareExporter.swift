@@ -292,12 +292,16 @@ enum HardwareExporter {
             throw reader.error ?? EditorError("The timeline did not produce a complete video.")
         }
         try Task.checkCancellation()
+        onProgress(0.99, "Finishing movie…")
+        try Task.checkCancellation()
         writer.endSession(atSourceTime: end)
         await writer.finishWriting()
         guard writer.status == .completed else {
             throw writer.error ?? EditorError("Cannot finish writing the movie.")
         }
 
+        onProgress(0.995, "Checking movie…")
+        try Task.checkCancellation()
         let result = AVURLAsset(url: destination.staging)
         let tracks = try await result.loadTracks(withMediaType: .video)
         let renderedLength = try await result.load(.duration)

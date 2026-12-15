@@ -74,14 +74,13 @@ enum ExportRange {
     /// partway through a frame. Keeps at least one frame and stays inside the timeline. A
     /// timeline that itself ends mid-frame keeps that end, as a whole-project export does.
     static func snap(_ range: Range<Double>, fps: Int, duration: Double) -> Range<Double>? {
-        guard fps > 0, duration > 0, range.lowerBound.isFinite, range.upperBound.isFinite else { return nil }
+        guard fps > 0, duration > 0, duration.isFinite, range.lowerBound.isFinite, range.upperBound.isFinite,
+              range.lowerBound < duration, range.upperBound > 0, !range.isEmpty else { return nil }
         let rate = Double(fps)
-        var first = Int((max(0, range.lowerBound) * rate).rounded())
-        var last = Int((min(duration, range.upperBound) * rate).rounded())
-        if last <= first { last = first + 1 }
-        let upper = min(Double(last) / rate, duration)
-        if Double(first) / rate >= upper { first = -1 }
-        let lower = first < 0 ? max(0, upper - 1 / rate) : Double(first) / rate
+        let first = (max(0, range.lowerBound) * rate).rounded()
+        let last = max(first + 1, (min(duration, range.upperBound) * rate).rounded())
+        let upper = min(last / rate, duration)
+        let lower = first / rate >= upper ? max(0, upper - 1 / rate) : first / rate
         return lower < upper ? lower ..< upper : nil
     }
 }

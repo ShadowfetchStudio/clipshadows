@@ -6,7 +6,15 @@ import Testing
 @testable import ClipShadows
 
 @Suite(.serialized)
-struct ExcerptTests {
+struct ExcerptTests: Sendable {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CS_PARALLEL"] == "1"))
+    func concurrentDelivery() async throws {
+        async let a: Void = fiveJobs()
+        async let b: Void = fiveJobs()
+        async let c: Void = fiveJobs()
+        _ = try await (a, b, c)
+    }
+
     @Test func unrelatedMissingShotDoesNotBlockExcerpt() async throws {
         let f = try Fixture()
         defer { f.cleanUp() }

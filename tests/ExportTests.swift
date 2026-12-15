@@ -91,7 +91,7 @@ struct ExportTests {
         }
     }
 
-    @Test func cancellationPreservesAnExistingMovie() async throws {
+    @Test(arguments: [0.1, 0.99, 0.995]) func cancellationPreservesAnExistingMovie(at threshold: Double) async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let red = try fixture.still("red", color: .red)
@@ -105,7 +105,7 @@ struct ExportTests {
         let operation = Task {
             try await HardwareExporter.export(project: source, resolveURL: fixture.resolver(source), codec: .h264,
                                               canvas: .hd1080p16x9, fps: .fps30, destinationURL: url, replace: true) { p, _ in
-                if p >= 0.1 { withUnsafeCurrentTask { $0?.cancel() } }
+                if p >= threshold { withUnsafeCurrentTask { $0?.cancel() } }
             }
         }
         await #expect(throws: CancellationError.self) { try await operation.value }
