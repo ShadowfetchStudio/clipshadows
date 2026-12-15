@@ -529,3 +529,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** DeliveryTests, ExcerptTests, ReleaseTests
 - **Files** Resources/Info.plist, tests/ReleaseTests.swift
 - **Next** Repeat isolated and parallel exports with long GOP camera material before generalizing the measured savings.
+
+## 054 · Avoid initializing an empty editing timeline · 2026-12-15 · PASS
+
+- **Problem** Six alternating launches per version reproduced a 12 ms median gap. An empty store created a periodic player observer and the UI laid out five unused tracks.
+- **Change** Defer the player and observer until a timeline exists. Keep starting actions, save status and progress available in a compact empty timeline.
+- **Evidence** The empty launch test failed on the previous implementation and now passes, including first setup and repeat rebuild. Check alternating process launches again on the signed candidate.
+- **Checks** planner 12 tests passed (0.1s), focused 32 tests passed (7.5s), full 152 tests passed (7.5s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** InterfaceTests, PlaybackDeliveryTests, StudioTests
+- **Files** Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorPlayback.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/TimelineTools.swift, tests/PlaybackDeliveryTests.swift
+- **Next** Verify spoken search navigation, empty project actions and non-color cues on the signed app.

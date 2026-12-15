@@ -24,7 +24,7 @@ extension EditorStore {
         return item.status != .failed
     }
 
-    func installPlayerObserver() {
+    private func installPlayerObserver() {
         let observers = PlaybackObservers(player: player)
         observers.clock = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
             MainActor.assumeIsolated {
@@ -52,7 +52,7 @@ extension EditorStore {
     func pause() {
         reverseTask?.cancel()
         reverseTask = nil
-        player.pause()
+        playbackObservers?.player.pause()
         isPlaying = false
         shuttleRate = 0
     }
@@ -108,7 +108,7 @@ extension EditorStore {
     func seek(to seconds: Double) {
         guard seconds.isFinite else { return }
         playhead = min(max(0, seconds), project.totalDuration)
-        player.seek(to: CMTime(seconds: playhead, preferredTimescale: 60_000),
+        playbackObservers?.player.seek(to: CMTime(seconds: playhead, preferredTimescale: 60_000),
                     toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
@@ -124,10 +124,11 @@ extension EditorStore {
         let generation = previewGeneration
         guard project.totalDuration > 0 else {
             pause()
-            player.replaceCurrentItem(with: nil)
+            playbackObservers?.player.replaceCurrentItem(with: nil)
             isBuildingPreview = false
             return
         }
+        if playbackObservers == nil { installPlayerObserver() }
         isBuildingPreview = true
         rebuildTask = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(110)) } catch { return }

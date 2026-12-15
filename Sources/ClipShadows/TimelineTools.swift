@@ -1,5 +1,33 @@
 import SwiftUI
 
+/// Keep starting actions and ongoing work visible without creating five empty
+/// lanes, a scrolling ruler and disabled editing controls on a blank project.
+struct EmptyTimeline: View {
+    @EnvironmentObject private var store: EditorStore
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 16) {
+                Text("Timeline").font(.headline).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button("Add Caption", systemImage: "captions.bubble") { store.insertCaption() }
+                    .help("Add a caption (⌘T)")
+                Button("Import Subtitles…", systemImage: "text.badge.plus") {
+                    store.showPage(.captions)
+                    store.presentSubtitlePanel()
+                }
+                Button("Open Project…", systemImage: "folder") { store.sheet = .projects }
+                    .help("Open a project (⌘O)")
+            }
+            .disabled(store.busy)
+            .padding(.horizontal, 14).frame(height: 46)
+            Divider()
+            TimelineStatus()
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 struct TimelineTools: View {
     @EnvironmentObject private var store: EditorStore
 

@@ -6,6 +6,22 @@ import Testing
 
 @Suite(.serialized) @MainActor
 struct PlaybackDeliveryTests {
+    @Test func emptyLaunchNeedsNoPlayerClock() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root)
+        editor.pause()
+        editor.seek(to: 0)
+        editor.schedulePreviewRebuild()
+        #expect(editor.playbackObservers == nil)
+        #expect(editor.rebuildTask == nil)
+        editor.makeProject(Fixture.project())
+        let first = try #require(editor.playbackObservers)
+        editor.schedulePreviewRebuild()
+        #expect(first === editor.playbackObservers)
+        editor.rebuildTask?.cancel()
+    }
+
     @Test func missingPreviewDoesNotStartShuttling() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

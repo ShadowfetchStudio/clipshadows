@@ -69,7 +69,7 @@ final class EditorStore: ObservableObject {
     }
     @Published var errorRecovery: ErrorRecovery?
 
-    let player = AVPlayer()
+    private(set) lazy var player = AVPlayer()
     let library: ProjectLibrary?
     let mediaDir: URL
     let previewEnabled: Bool
@@ -115,10 +115,7 @@ final class EditorStore: ObservableObject {
             errorRecovery = .openProjects
         }
         refreshMediaIndex()
-        if previewEnabled {
-            installPlayerObserver()
-            schedulePreviewRebuild()
-        }
+        if hasTimeline { schedulePreviewRebuild() }
     }
 
     func attachUndoManager(_ manager: UndoManager?) {
@@ -270,7 +267,7 @@ final class EditorStore: ObservableObject {
         try library?.activate(saved)
         saveTask?.cancel()
         pause()
-        player.replaceCurrentItem(with: nil)
+        playbackObservers?.player.replaceCurrentItem(with: nil)
         undoManager.removeAllActions(withTarget: self)
         lastEdit = nil
         revision = saved

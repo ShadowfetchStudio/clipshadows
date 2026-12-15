@@ -96,7 +96,9 @@ struct ClipShadowsRootView: View {
             }
             .frame(minHeight: 292, idealHeight: 500, maxHeight: .infinity)
             .layoutPriority(1)
-            if store.showTimeline {
+            if store.showTimeline && !store.hasTimeline {
+                EmptyTimeline()
+            } else if store.showTimeline {
                 MultiTrackTimelineView()
                     .frame(minHeight: 264, idealHeight: 306, maxHeight: 520)
                     .focusable()
