@@ -52,6 +52,25 @@ struct MomentIndex: Sendable {
         rows = Task.isCancelled ? [] : hits.sorted { $0.time < $1.time }
     }
 
+    /// Construct snippets only for visible rows. Keep the full title for speech and help.
+    static func excerpt(_ title: String, matching query: String) -> AttributedString {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty, let match = title.range(of: term,
+            options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
+        else { return AttributedString(title) }
+        let start = title.index(match.lowerBound, offsetBy: -12, limitedBy: title.startIndex) ?? title.startIndex
+        let end = title.index(match.upperBound, offsetBy: 38, limitedBy: title.endIndex) ?? title.endIndex
+        func oneLine(_ part: Substring) -> String {
+            part.map { $0.isNewline ? " " : String($0) }.joined()
+        }
+        var result = AttributedString((start == title.startIndex ? "" : "…") + oneLine(title[start..<match.lowerBound]))
+        var emphasis = AttributedString(oneLine(title[match]))
+        emphasis.inlinePresentationIntent = .stronglyEmphasized
+        result += emphasis
+        result += AttributedString(oneLine(title[match.upperBound..<end]) + (end == title.endIndex ? "" : "…"))
+        return result
+    }
+
     private static func fold(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
     }

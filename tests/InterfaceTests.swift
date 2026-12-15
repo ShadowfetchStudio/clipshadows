@@ -196,6 +196,37 @@ struct InterfaceTests {
         #expect(editor.playhead == 5)
     }
 
+    @Test @MainActor func recoverUsingProjectSearchAndReturn() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.makeProject(Fixture.project())
+        let library = try #require(editor.library)
+        var previous = Fixture.project()
+        previous.name = "High tide"
+        let saved = try library.create(previous)
+        previous.name = "New tide"
+        _ = try library.save(previous, replacing: saved)
+        try FileManager.default.removeItem(at: saved.url)
+        let (window, view) = host(WorkspaceSheet(choice: .projects).environmentObject(editor),
+                                  size: CGSize(width: 540, height: 440))
+        defer { window.close() }
+        await settle()
+        func find(_ view: NSView) -> NSSearchField? {
+            if let field = view as? NSSearchField { return field }
+            return view.subviews.lazy.compactMap { find($0) }.first
+        }
+        let field = try #require(find(view))
+        let input = try #require(field.currentEditor() as? NSTextView)
+        field.stringValue = "high tide"
+        NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: field)
+        await settle(0.2)
+        input.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        await settle(0.15)
+        #expect(editor.project.name == "High tide Recovered")
+        #expect(editor.project.id != previous.id)
+    }
+
     @Test @MainActor func findSurvivesAHiddenSidebarAndNoMatches() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -295,6 +326,7 @@ struct InterfaceTests {
             ("main-standard", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1340, height: 840)),
             ("main-empty", AnyView(ClipShadowsRootView().environmentObject(empty)), CGSize(width: 1100, height: 700)),
             ("settings", AnyView(EditorSettings().environmentObject(editor)), CGSize(width: 520, height: 330)),
+            ("match", AnyView(MomentSearchSheet(project: sample, query: "valley").environmentObject(editor)), CGSize(width: 510, height: 454)),
             ("moments", AnyView(WorkspaceSheet(choice: .moments).environmentObject(editor)), CGSize(width: 510, height: 454)),
             ("export-sheet", AnyView(WorkspaceSheet(choice: .export).environmentObject(editor)), CGSize(width: 480, height: 470)),
             ("shortcuts", AnyView(WorkspaceSheet(choice: .shortcuts).environmentObject(editor)), CGSize(width: 450, height: 650))

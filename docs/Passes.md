@@ -459,3 +459,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** InterfaceTests, MomentTests, TranscriptTests
 - **Files** Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, tests/TranscriptTests.swift
 - **Next** Check a long middle match, keyboard search, recovery and release layout in each appearance.
+
+## 047 · Reveal matching words and support keyboard recovery · 2026-12-15 · PASS
+
+- **Problem** Middle truncation hid long caption matches. Project search needed an end-to-end keyboard check.
+- **Change** Show an emphasized excerpt for visible hits, retain full spoken text, and scroll the project selection into view.
+- **Evidence** Checked light and dark compact windows, both result types and recovery metadata. A hosted search followed by Return recovered High tide into a new project. Unicode excerpt and multiline checks passed.
+- **Checks** planner 12 tests passed (0.1s), focused 22 tests passed (18.3s), full 146 tests passed (53.3s), resources passed (0.0s), diff passed (0.1s), index passed (0.3s)
+- **Regression** InterfaceTests, RecoveryTests, TranscriptTests
+- **Files** Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/InterfaceTests.swift, tests/TranscriptTests.swift
+- **Next** Recheck the signed package and available distribution credentials.

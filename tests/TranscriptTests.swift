@@ -51,4 +51,14 @@ struct TranscriptTests {
         let matches = try await index.search("ZURICH")
         #expect(matches.count == 20000)
     }
+
+    @Test func excerptsPreserveTheMatchedPhrase() throws {
+        let original = String(repeating: "🌊 Wind over water. ", count: 8) + "Zürich\nCentral Station" + String(repeating: " near the lake", count: 8)
+        let excerpt = MomentIndex.excerpt(original, matching: " zurich ")
+        #expect(String(excerpt.characters).hasPrefix("…"))
+        #expect(String(excerpt.characters).contains("Zürich Central"))
+        #expect(String(excerpt.characters).hasSuffix("…"))
+        #expect(excerpt.runs.contains { $0.inlinePresentationIntent == .stronglyEmphasized })
+        #expect(String(MomentIndex.excerpt("Unchanged", matching: "").characters) == "Unchanged")
+    }
 }

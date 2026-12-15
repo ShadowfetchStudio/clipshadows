@@ -104,33 +104,39 @@ private struct ProjectBrowser: View {
         VStack(spacing: 14) {
             SheetHeader(symbol: "folder", title: "Projects", detail: "Open an edit or recover its previous save as a copy.")
             FilterField(prompt: "Search projects", text: $search, request: $focusSearch, command: navigate)
-            List(selection: $selection) {
-                ForEach(filtered) { entry in
-                    HStack(spacing: 12) {
-                        Image(systemName: entry.isReadable ? "film" : "exclamationmark.triangle")
-                            .font(.title3)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(entry.name).font(.headline).lineLimit(1)
-                            if entry.isReadable || entry.needsRecovery {
-                                HStack(spacing: 6) {
-                                    if entry.needsRecovery {
-                                        Text("Previous save").fontWeight(.medium).foregroundStyle(.primary)
-                                    }
-                                    Text(entry.date.formatted(date: .abbreviated, time: .shortened))
-                                    Text("·").accessibilityHidden(true)
-                                    Text(entry.duration.durationText).monospacedDigit()
-                                }.font(.callout).foregroundStyle(.secondary)
-                            } else {
-                                Text("No readable save found").font(.callout).foregroundStyle(.secondary)
+            ScrollViewReader { proxy in
+                List(selection: $selection) {
+                    ForEach(filtered) { entry in
+                        HStack(spacing: 12) {
+                            Image(systemName: entry.isReadable ? "film" : "exclamationmark.triangle")
+                                .font(.title3)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(entry.name).font(.headline).lineLimit(1)
+                                if entry.isReadable || entry.needsRecovery {
+                                    HStack(spacing: 6) {
+                                        if entry.needsRecovery {
+                                            Text("Previous save").fontWeight(.medium).foregroundStyle(.primary)
+                                        }
+                                        Text(entry.date.formatted(date: .abbreviated, time: .shortened))
+                                        Text("·").accessibilityHidden(true)
+                                        Text(entry.duration.durationText).monospacedDigit()
+                                    }.font(.callout).foregroundStyle(.secondary)
+                                } else {
+                                    Text("No readable save found").font(.callout).foregroundStyle(.secondary)
+                                }
                             }
+                            Spacer()
+                            if entry.url == store.revision?.url { Text("Current").font(.caption) }
                         }
-                        Spacer()
-                        if entry.url == store.revision?.url { Text("Current").font(.caption) }
+                        .padding(.vertical, 5).contentShape(Rectangle()).tag(entry.url).id(entry.url)
+                        .accessibilityElement(children: .combine)
                     }
-                    .padding(.vertical, 5).contentShape(Rectangle()).tag(entry.url)
+                }
+                .onSubmit { open(selected?.needsRecovery == true) }
+                .onChange(of: selection) { _, url in
+                    if let url { proxy.scrollTo(url) }
                 }
             }
-            .onSubmit { open(selected?.needsRecovery == true) }
             .overlay {
                 if loading {
                     ProgressView("Reading projects…").controlSize(.small)

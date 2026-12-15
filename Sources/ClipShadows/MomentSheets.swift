@@ -50,6 +50,11 @@ struct MomentSearchSheet: View {
     @State private var displayedQuery: String?
     @State private var pendingReturn: String?
 
+    init(project: ClipProject, query: String = "") {
+        self.project = project
+        _query = State(initialValue: query)
+    }
+
     private var ready: Bool { displayedQuery == query }
     private var visible: [MomentIndex.Hit] { ready ? results : [] }
 
@@ -111,6 +116,7 @@ struct MomentSearchSheet: View {
             Divider()
             HStack {
                 Text("↑ ↓ to select").foregroundStyle(.secondary)
+                    .accessibilityLabel("Use Up and Down Arrow to select a result")
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Go to Frame") {
@@ -156,7 +162,8 @@ struct MomentSearchSheet: View {
         return Button { choose(item) } label: {
             HStack(spacing: 10) {
                 Image(systemName: symbol).frame(width: 20)
-                Text(title).lineLimit(1).truncationMode(.middle)
+                Text(MomentIndex.excerpt(title, matching: query)).lineLimit(1)
+                    .truncationMode(query.isEmpty ? .middle : .tail)
                 Spacer(minLength: 4)
                 Text(time).monospacedDigit().foregroundStyle(.secondary)
                 Image(systemName: "return").opacity(selected ? 1 : 0)
