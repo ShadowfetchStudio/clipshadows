@@ -16,6 +16,10 @@ final class EditorStore: ObservableObject {
     @Published var isBuildingPreview = false
     @Published var isProcessingTool = false
     @Published var isImporting = false
+    @Published var importStatus = ""
+    @Published var silenceReview: SilenceReview?
+    @Published var toolStatus = ""
+    var toolTask: Task<Void, Never>?
     @Published var isExporting = false
     @Published var lastExport: [URL] = []
     var exportID: UUID?

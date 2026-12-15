@@ -1,82 +1,150 @@
 import AppKit
 import AVFoundation
+import ImageIO
 import UniformTypeIdentifiers
 
-extension EditorStore {
-    // MARK: - Media Import (Video / Audio / VoiceShadows WAV / MP3)
+enum MediaImporter {
+    static func copy(_ source: URL, into directory: URL, replacing old: MediaAsset? = nil,
+                     requiredDuration: Double = 0) async throws -> MediaAsset {
+        let access = source.startAccessingSecurityScopedResource()
+        defer { if access { source.stopAccessingSecurityScopedResource() } }
+        let url = source.resolvingSymlinksInPath()
+        guard url.isFileURL, try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+            throw EditorError("Select a media file.")
+        }
+        let name = source.deletingPathExtension().lastPathComponent
+        let ext = url.pathExtension.lowercased()
+        let filename = UUID().uuidString + (ext.isEmpty ? "" : ".\(ext)")
+        var media = MediaAsset(id: old?.id ?? UUID(), name: name, relativePath: filename, kind: .audio,
+                               duration: 0, width: 0, height: 0, fps: 0, hasAudio: false, addedAt: .now)
+        if UTType(filenameExtension: ext)?.conforms(to: .image) == true {
+            guard let image = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let properties = CGImageSourceCopyPropertiesAtIndex(image, 0, nil) as? [CFString: Any],
+                  let width = properties[kCGImagePropertyPixelWidth] as? Int,
+                  let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0,
+                  CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) != nil else {
+                throw EditorError("The image cannot be decoded.")
+            }
+            let rotated = (properties[kCGImagePropertyOrientation] as? Int ?? 1) >= 5
+            media.kind = .image
+            media.width = rotated ? height : width
+            media.height = rotated ? width : height
+            media.duration = old?.duration ?? 5
+        } else {
+            let asset = AVURLAsset(url: url)
+            let duration = try await asset.load(.duration).seconds
+            let video = try await asset.loadTracks(withMediaType: .video).first
+            let audio = try await asset.loadTracks(withMediaType: .audio).first
+            guard duration.isFinite, duration > 0, video != nil || audio != nil,
+                  try await asset.load(.isPlayable), try await !asset.load(.hasProtectedContent) else {
+                throw EditorError("No playable video or audio track was found.")
+            }
+            media.duration = duration
+            media.hasAudio = audio != nil
+            if let video {
+                let size = try await video.load(.naturalSize)
+                let transform = try await video.load(.preferredTransform)
+                let bounds = CGRect(origin: .zero, size: size).applying(transform)
+                media.width = Int(bounds.width.rounded())
+                media.height = Int(bounds.height.rounded())
+                media.fps = Double(try await video.load(.nominalFrameRate))
+                media.kind = .video
+            }
+        }
+        if let old, media.kind != old.kind || media.duration + 0.0001 < requiredDuration || (old.hasAudio && !media.hasAudio) {
+            throw EditorError("Choose a \(old.kind.rawValue) file with the original tracks and enough duration for the existing cuts.")
+        }
+        try Task.checkCancellation()
+        let dest = directory.appendingPathComponent(filename)
+        try FileManager.default.copyItem(at: url, to: dest)
+        return media
+    }
+}
 
-    func presentImportMediaPanel() {
+extension EditorStore {
+    var busy: Bool { isImporting || isProcessingTool || isExporting }
+
+    func presentImportMediaPanel(addToTimeline: Bool = true) {
+        guard !isImporting else { return }
         let panel = NSOpenPanel()
-        panel.title = "Import 4K Video, Audio, or VoiceShadows Track"
-        panel.message = "Select MP4, MOV, ProRes, WAV, MP3, or M4A files to add to your ClipShadows Media Pool."
-        panel.allowedContentTypes = [.movie, .mpeg4Movie, .quickTimeMovie, .audio, .wav, .mp3, .mpeg4Audio]
+        panel.title = addToTimeline ? "Import and Add to Timeline" : "Import into Library"
+        panel.allowedContentTypes = [.movie, .audio, .image]
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
+        panel.prompt = "Import"
         if panel.runModal() == .OK {
-            for url in panel.urls {
-                importMedia(from: url, autoAddToTimeline: true)
-            }
+            let urls = panel.urls
+            Task { await importFiles(urls, addToTimeline: addToTimeline) }
         }
     }
 
     func importMedia(from sourceURL: URL, autoAddToTimeline: Bool = true) {
-        errorBanner = nil
-        let didAccess = sourceURL.startAccessingSecurityScopedResource()
-        let baseName = sourceURL.deletingPathExtension().lastPathComponent
-        let ext = sourceURL.pathExtension.lowercased()
-        let destName = "\(UUID().uuidString.prefix(8).lowercased())-\(sourceURL.lastPathComponent)"
-        let destURL = mediaDir.appendingPathComponent(destName)
+        Task { await importFiles([sourceURL], addToTimeline: autoAddToTimeline) }
+    }
 
-        do {
-            try FileManager.default.copyItem(at: sourceURL, to: destURL)
-        } catch {
-            if didAccess { sourceURL.stopAccessingSecurityScopedResource() }
-            errorBanner = "Could not import \(sourceURL.lastPathComponent): \(error.localizedDescription)"
+    func importFiles(_ urls: [URL], addToTimeline: Bool) async {
+        guard !urls.isEmpty, !isImporting, library != nil else { return }
+        isImporting = true
+        errorBanner = nil
+        let projectID = project.id
+        defer { isImporting = false; importStatus = "" }
+        var imported: [MediaAsset] = []
+        var failures: [String] = []
+        for (index, url) in urls.enumerated() {
+            importStatus = "Importing \(index + 1) of \(urls.count)"
+            do {
+                let media = try await MediaImporter.copy(url, into: mediaDir)
+                imported.append(media)
+            } catch {
+                failures.append("\(url.lastPathComponent) — \(error.localizedDescription)")
+            }
+        }
+        guard projectID == project.id else {
+            errorBanner = "The project changed during import. No clips were added."
             return
         }
-        if didAccess { sourceURL.stopAccessingSecurityScopedResource() }
-
-        Task {
-            let avAsset = AVURLAsset(url: destURL)
-            let dur = (try? await avAsset.load(.duration).seconds) ?? 0
-            let videoTrack = try? await avAsset.loadTracks(withMediaType: .video).first
-            let audioTrack = try? await avAsset.loadTracks(withMediaType: .audio).first
-
-            var w = 0, h = 0
-            var fps = 30.0
-            if let vt = videoTrack {
-                let nat = (try? await vt.load(.naturalSize)) ?? .zero
-                let tx = (try? await vt.load(.preferredTransform)) ?? .identity
-                let transformed = nat.applying(tx)
-                w = Int(abs(transformed.width).rounded())
-                h = Int(abs(transformed.height).rounded())
-                let fr = (try? await vt.load(.nominalFrameRate)) ?? 30
-                fps = Double(fr > 0 ? fr : 30)
-            }
-
-            let kind: MediaKind = (videoTrack != nil) ? .video : (["png", "jpg", "jpeg", "heic"].contains(ext) ? .image : .audio)
-            let media = MediaAsset(
-                id: UUID(),
-                name: baseName,
-                relativePath: destName,
-                kind: kind,
-                duration: max(0.5, dur),
-                width: w,
-                height: h,
-                fps: fps,
-                hasAudio: audioTrack != nil,
-                addedAt: Date()
-            )
-
-            await MainActor.run {
-                self.edit("Import Media", preview: false) { $0.mediaPool.insert(media, at: 0) }
-                if autoAddToTimeline {
-                    self.appendToTimeline(media: media)
-                } else {
-                    self.saveProject()
+        if !imported.isEmpty {
+            edit("Import Media", preview: addToTimeline) { draft in
+                draft.mediaPool.append(contentsOf: imported)
+                if addToTimeline {
+                    for asset in imported {
+                        let clip = draft.append(asset)
+                        selectClip(clip.id)
+                    }
                 }
-                self.statusBanner = "Imported \"\(baseName)\" (\(media.resolutionLabel), \(String(format: "%.1fs", media.duration)))."
             }
+            statusBanner = imported.count == 1 ? "Imported \(imported[0].name)" : "Imported \(imported.count) items"
+        }
+        if !failures.isEmpty { errorBanner = "Couldn’t import \(failures.joined(separator: "\n"))" }
+    }
+
+    func presentRelinkPanel(_ asset: MediaAsset) {
+        let panel = NSOpenPanel()
+        panel.title = "Relink “\(asset.name)”"
+        panel.allowedContentTypes = asset.kind == .video ? [.movie] : asset.kind == .audio ? [.audio] : [.image]
+        panel.prompt = "Relink"
+        if panel.runModal() == .OK, let url = panel.url {
+            Task { await relink(asset, to: url) }
+        }
+    }
+
+    func relink(_ asset: MediaAsset, to url: URL) async {
+        guard !isImporting else { return }
+        isImporting = true
+        importStatus = "Relinking \(asset.name)…"
+        errorBanner = nil
+        defer { isImporting = false; importStatus = "" }
+        let duration = project.clips.filter { $0.mediaId == asset.id }.map(\.sourceEnd).max() ?? 0
+        do {
+            let media = try await MediaImporter.copy(url, into: mediaDir, replacing: asset, requiredDuration: duration)
+            guard let i = project.mediaPool.firstIndex(of: asset),
+                  project.clips.allSatisfy({ $0.mediaId != asset.id || $0.sourceEnd <= media.duration + 0.0001 }) else {
+                throw EditorError("The edit changed during relinking. Try again.")
+            }
+            edit("Relink Media") { $0.mediaPool[i] = media }
+            statusBanner = "Relinked \(asset.name)"
+        } catch {
+            errorBanner = "Couldn’t relink \(asset.name). \(error.localizedDescription)"
         }
     }
 }

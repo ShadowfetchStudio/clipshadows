@@ -51,3 +51,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CompositionTests, ExportTests
 - **Files** Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
 - **Next** Import files in selection order without blocking the UI. Add efficient waveform data and preview silence edits before committing.
+
+## 006 · Import media in order and review silence edits before applying · 2026-12-15 · PASS
+
+- **Problem** Import ran synchronously, mislabeled unreadable files as audio and inflated short clips. Silence analysis held the entire recording and applied cuts immediately.
+- **Change** Inspect and copy media asynchronously, preserve order with one undo, support images and relinking, cache thumbnails and peaks, stream audio windows and review a proposed edit before changing the timeline. Clean up a new capture warning in export progress reporting.
+- **Evidence** A 0.2-second movie remained 0.2 seconds. Rejected invalid files left the library empty. Generated tones confirmed a 0.6-second gap was found at a 0.55-second threshold, short gaps stayed intact, and stale results were rejected.
+- **Checks** focused 17 tests passed (3.8s), full 30 tests passed (3.3s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** AudioTests, HistoryTests, ImportTests
+- **Files** Sources/ClipShadows/AudioAnalysis.swift, Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/EditorSmartTools.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/SmartAutoTools.swift, tests/AudioTests.swift, tests/ImportTests.swift
+- **Next** Implement round-trip subtitle interchange and adjust generated word times for retimed and trimmed sources.

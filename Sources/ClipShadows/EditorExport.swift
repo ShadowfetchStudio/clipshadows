@@ -89,8 +89,8 @@ extension EditorStore {
                     try await HardwareExporter.export(project: snapshot, resolveURL: resolve, codec: job.codec,
                                                        canvas: job.canvas, fps: job.fps, destinationURL: job.url,
                                                        replace: job.replace, burnCaptions: burnCaptions) { progress, label in
-                        Task { @MainActor [weak self] in
-                            guard let self, self.exportID == id, self.exportTask?.isCancelled == false else { return }
+                        Task { @MainActor in
+                            guard self.exportID == id, self.exportTask?.isCancelled == false else { return }
                             self.exportProgress = max(self.exportProgress, (Double(index) + progress) / Double(jobs.count))
                             self.exportStatus = jobs.count > 1 ? "\(index + 1) of \(jobs.count) · \(label)" : label
                         }

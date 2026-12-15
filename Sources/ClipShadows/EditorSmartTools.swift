@@ -1,106 +1,90 @@
-import AppKit
-import AVFoundation
-import UniformTypeIdentifiers
+import Foundation
 
 extension EditorStore {
-    // MARK: - CapCut Pro Smart AI Tools
+    var selectedHasAudio: Bool {
+        guard let selectedClip else { return false }
+        return project.mediaPool.contains { $0.id == selectedClip.mediaId && $0.hasAudio }
+    }
 
-    func removeDeadAirOnSelectedClip(thresholdDb: Double = -36.0, minSilence: Double = 0.55) {
-        guard let clip = selectedClip, let url = resolveMediaURL(for: clip.mediaId) else {
-            errorBanner = "Select a video or audio clip first to remove dead air."
+    func removeDeadAirOnSelectedClip(thresholdDb: Double = -36, minSilence: Double = 0.55) {
+        guard !isProcessingTool, let clip = selectedClip, selectedHasAudio,
+              let url = resolveMediaURL(for: clip.mediaId) else {
+            errorBanner = "Select a clip with sound to find pauses."
             return
         }
-        isProcessingTool = true
-        errorBanner = nil
-        statusBanner = "Analyzing waveform for dead-air pauses…"
-
-        let clipSnapshot = clip
-        Task {
-            do {
-                let ranges = try await SmartAutoTools.detectActiveRanges(
-                    in: url,
-                    sourceStart: clipSnapshot.sourceStart,
-                    sourceEnd: clipSnapshot.sourceEnd,
-                    thresholdDb: thresholdDb,
-                    minSilenceDuration: minSilence
-                )
-                await MainActor.run {
-                    self.isProcessingTool = false
-                    guard ranges.count > 1 || (ranges.count == 1 && (ranges[0].1 - ranges[0].0) < clipSnapshot.sourceDuration - 0.4) else {
-                        self.statusBanner = "No long dead-air pauses detected in \"\(clipSnapshot.name)\"."
-                        return
-                    }
-                    guard self.project.clips.contains(clipSnapshot) else {
-                        self.errorBanner = "The clip changed during analysis. Try again."
-                        return
-                    }
-                    self.edit("Remove Silence") { project in
-                    let length = ranges.reduce(0.0) { $0 + ($1.1 - $1.0) / clipSnapshot.speed }
-                    project.shiftFollowing(clipSnapshot, by: length - clipSnapshot.timelineDuration)
-                    project.clips.removeAll { $0.id == clipSnapshot.id }
-                    var cursor = clipSnapshot.timelineStart
-                    var lastId: UUID?
-                    for (rStart, rEnd) in ranges {
-                        var piece = clipSnapshot
-                        piece.id = UUID()
-                        piece.timelineStart = cursor
-                        piece.sourceStart = rStart
-                        piece.sourceEnd = rEnd
-                        piece.transitionIn = .cut
-                        project.clips.append(piece)
-                        cursor += piece.timelineDuration
-                        lastId = piece.id
-                    }
-                    // Shift only the clips that followed the original, before inserting pieces.
-                    self.selectedClipId = lastId
-                    }
-                    self.statusBanner = "Removed dead air: tightened into \(ranges.count) punchy jump-cut clips."
-                }
-            } catch {
-                await MainActor.run {
-                    self.isProcessingTool = false
-                    self.errorBanner = "Silence detection failed: \(error.localizedDescription)"
-                }
+        beginTool("Finding pauses…") {
+            let analysis = try await AudioAnalysis.scan(url, start: clip.sourceStart, end: clip.sourceEnd,
+                                                        threshold: thresholdDb, minimumPause: minSilence)
+            try Task.checkCancellation()
+            guard self.project.clips.contains(clip) else { throw EditorError("The clip changed. Analyze it again.") }
+            let review = SilenceReview(clip: clip, ranges: analysis.ranges)
+            if review.removed >= self.project.frameDuration, !review.ranges.isEmpty {
+                self.silenceReview = review
+            } else {
+                self.statusBanner = "No long pauses found in \(clip.name)"
             }
         }
     }
 
-    func generateAutoCaptions(style: CaptionStyle = .viralPop, wordsPerCue: Int = 4) {
-        let targetClip = selectedClip ?? project.clips.first(where: { $0.track == .audioVoice || $0.track == .videoMain })
-        guard let clip = targetClip, let url = resolveMediaURL(for: clip.mediaId) else {
-            errorBanner = "Add a video or VoiceShadows audio clip to the timeline first."
+    func applySilenceReview(_ review: SilenceReview) {
+        silenceReview = nil
+        let clip = review.clip
+        guard let index = project.clips.firstIndex(of: clip), !review.ranges.isEmpty else {
+            errorBanner = "The clip changed. Analyze it again."
             return
         }
-        isProcessingTool = true
-        errorBanner = nil
-        statusBanner = "Generating word-synced CapCut captions on-device…"
-
-        Task {
-            do {
-                let cues = try await SmartAutoTools.generateAutoCaptions(
-                    from: url,
-                    timelineOffset: clip.timelineStart,
-                    sourceStart: clip.sourceStart,
-                    sourceEnd: clip.sourceEnd,
-                    style: style,
-                    wordsPerCue: wordsPerCue
-                )
-                await MainActor.run {
-                    self.isProcessingTool = false
-                    guard self.project.clips.contains(clip) else { return }
-                    self.edit("Transcribe Clip") { project in
-                    project.captions.append(contentsOf: cues)
-                    project.captions.sort { $0.startTime < $1.startTime }
-                    self.selectedCaptionId = cues.first?.id
-                    }
-                    self.statusBanner = "Generated \(cues.count) synced caption cues on Track T1."
-                }
-            } catch {
-                await MainActor.run {
-                    self.isProcessingTool = false
-                    self.errorBanner = error.localizedDescription
-                }
+        edit("Remove Silence") { project in
+            project.shiftFollowing(clip, by: -review.removed)
+            var cursor = clip.timelineStart
+            var pieces: [TimelineClip] = []
+            for (i, span) in review.ranges.enumerated() {
+                var piece = clip
+                piece.id = UUID()
+                piece.timelineStart = cursor
+                piece.sourceStart = span.start
+                piece.sourceEnd = span.end
+                if i > 0 { piece.transitionIn = .cut; piece.fadeIn = 0 }
+                if i < review.ranges.count - 1 { piece.fadeOut = 0 }
+                pieces.append(piece)
+                cursor += piece.timelineDuration
             }
+            project.clips.replaceSubrange(index...index, with: pieces)
+            selectClip(pieces.first?.id)
+        }
+        statusBanner = String(format: "Removed %.2f seconds of silence", review.removed)
+    }
+
+    func beginTool(_ label: String, operation: @escaping @MainActor () async throws -> Void) {
+        guard !isProcessingTool else { return }
+        errorBanner = nil
+        toolStatus = label
+        isProcessingTool = true
+        toolTask = Task {
+            defer { isProcessingTool = false; toolTask = nil; toolStatus = "" }
+            do { try await operation() }
+            catch is CancellationError { statusBanner = "Cancelled" }
+            catch { errorBanner = error.localizedDescription }
+        }
+    }
+
+    func generateAutoCaptions(style: CaptionStyle = .cleanBox, wordsPerCue: Int = 4) {
+        guard let clip = selectedClip, selectedHasAudio, let url = resolveMediaURL(for: clip.mediaId) else {
+            errorBanner = "Select a clip with sound to transcribe."
+            return
+        }
+        beginTool("Transcribing on this Mac…") {
+            let cues = try await SmartAutoTools.generateAutoCaptions(from: url, timelineOffset: clip.timelineStart,
+                                                                     sourceStart: clip.sourceStart, sourceEnd: clip.sourceEnd,
+                                                                     style: style, wordsPerCue: wordsPerCue)
+            try Task.checkCancellation()
+            guard self.project.clips.contains(clip) else { throw EditorError("The clip changed. Transcribe it again.") }
+            guard !cues.isEmpty else { throw EditorError("No speech was detected.") }
+            self.edit("Transcribe Clip") { project in
+                project.captions += cues
+                project.captions.sort { $0.startTime < $1.startTime }
+                self.selectCaption(cues.first?.id)
+            }
+            self.statusBanner = "Added \(cues.count) captions"
         }
     }
 }
