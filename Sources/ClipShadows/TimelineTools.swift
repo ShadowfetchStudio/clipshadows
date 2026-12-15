@@ -23,6 +23,7 @@ struct TimelineTools: View {
             Button { store.addMarker() } label: { Label("Marker", systemImage: "bookmark") }
                 .help("Add marker (M)").disabled(!store.hasTimeline)
             Menu {
+                Button("Detach Audio") { store.detachAudio() }.disabled(!store.canDetachAudio)
                 Button("Find Silence…") { store.sheet = .silence }
                 Button("Transcribe Clip…") { store.sheet = .transcribe }
             } label: { Label("Audio", systemImage: "waveform") }.fixedSize().disabled(!store.selectedHasAudio || store.busy)

@@ -112,15 +112,23 @@ extension ClipProject {
         switch edge {
         case .start:
             let previousEnd = others.filter { $0.timelineStart < clip.timelineStart }.map(\.timelineEnd).max() ?? 0
-            let lower = max(previousEnd, clip.timelineStart - clip.sourceStart / clip.speed)
+            let lower = asset.kind == .image ? previousEnd : max(previousEnd, clip.timelineStart - clip.sourceStart / clip.speed)
             let newTime = min(clip.timelineEnd - minimum, max(lower, frame(time)))
-            clip.sourceStart = max(0, clip.sourceStart + (newTime - clip.timelineStart) * clip.speed)
+            if asset.kind == .image {
+                let duration = clip.timelineEnd - newTime
+                clip.sourceStart = 0
+                clip.sourceEnd = duration * clip.speed
+            } else {
+                clip.sourceStart = max(0, clip.sourceStart + (newTime - clip.timelineStart) * clip.speed)
+            }
             clip.timelineStart = max(0, newTime)
         case .end:
             let nextStart = others.filter { $0.timelineStart > clip.timelineStart }.map(\.timelineStart).min() ?? .infinity
-            let upper = min(nextStart, clip.timelineStart + (asset.duration - clip.sourceStart) / clip.speed)
+            let sourceLimit = asset.kind == .image ? Self.maximumDuration : clip.timelineStart + (asset.duration - clip.sourceStart) / clip.speed
+            let upper = min(nextStart, sourceLimit)
             let newTime = max(clip.timelineStart + minimum, min(upper, frame(time)))
-            clip.sourceEnd = min(asset.duration, clip.sourceStart + (newTime - clip.timelineStart) * clip.speed)
+            let newEnd = clip.sourceStart + (newTime - clip.timelineStart) * clip.speed
+            clip.sourceEnd = asset.kind == .image ? newEnd : min(asset.duration, newEnd)
         }
         remapCaptions(from: clips[i], to: [clip])
         clips[i] = clip

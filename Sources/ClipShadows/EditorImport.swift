@@ -51,7 +51,7 @@ enum MediaImporter {
                 media.kind = .video
             }
         }
-        if let old, media.kind != old.kind || media.duration + 0.0001 < requiredDuration || (old.hasAudio && !media.hasAudio) {
+        if let old, media.kind != old.kind || (media.kind != .image && media.duration + 0.0001 < requiredDuration) || (old.hasAudio && !media.hasAudio) {
             throw EditorError("Choose a \(old.kind.rawValue) file with the original tracks and enough duration for the existing cuts.")
         }
         try Task.checkCancellation()
@@ -138,7 +138,7 @@ extension EditorStore {
         do {
             let media = try await MediaImporter.copy(url, into: mediaDir, replacing: asset, requiredDuration: duration)
             guard let i = project.mediaPool.firstIndex(of: asset),
-                  project.clips.allSatisfy({ $0.mediaId != asset.id || $0.sourceEnd <= media.duration + 0.0001 }) else {
+                  project.clips.allSatisfy({ media.kind == .image || $0.mediaId != asset.id || $0.sourceEnd <= media.duration + 0.0001 }) else {
                 throw EditorError("The edit changed during relinking. Try again.")
             }
             edit("Relink Media") { $0.mediaPool[i] = media }

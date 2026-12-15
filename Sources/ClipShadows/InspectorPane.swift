@@ -76,7 +76,21 @@ struct InspectorPane: View {
                     Button("Trim End") { store.trimToPlayhead(.end) }.help("Trim end to playhead (⌥])")
                 }
                 .disabled(store.playhead <= clip.timelineStart || store.playhead >= clip.timelineEnd)
-                if media?.kind != .image {
+                if media?.kind == .image {
+                    let duration = Binding<Double>(get: { clip.timelineDuration }, set: { store.setPhotoDuration(clip.id, seconds: $0) })
+                    HStack {
+                        Text("Duration")
+                        Spacer()
+                        TextField("Photo duration", value: duration, format: .number.precision(.fractionLength(0...3)))
+                            .labelsHidden().monospacedDigit().multilineTextAlignment(.trailing)
+                            .frame(width: 68)
+                        Text("s").foregroundStyle(.secondary)
+                        Stepper("Photo duration in frames", value: duration,
+                                in: store.project.frameDuration...ClipProject.maximumDuration, step: store.project.frameDuration)
+                            .labelsHidden().fixedSize()
+                    }
+                    .help("Enter seconds or step by one frame. Later clips on this track move with the change.")
+                } else {
                     Adjustment("Speed", value: binding.speed, range: 0.25...4, reset: 1, format: "%.2f×", step: 0.05)
                 }
                 if clip.track.isVideo {
@@ -149,7 +163,13 @@ struct InspectorPane: View {
                     copy.volume = 1; copy.muted = false; copy.fadeIn = 0; copy.fadeOut = 0
                     store.selectedClip = copy
                 }) {
-                    Toggle("Mute", isOn: binding.muted)
+                    HStack {
+                        Toggle("Mute", isOn: binding.muted)
+                        Spacer()
+                        if clip.track.isVideo {
+                            Button("Detach Audio") { store.detachAudio() }.disabled(!store.canDetachAudio)
+                        }
+                    }
                     Group {
                         Adjustment("Volume", value: binding.volume, range: 0...1, reset: 1, format: "%.0f%%", multiplier: 100)
                         Adjustment("Fade in", value: binding.fadeIn, range: 0...3, reset: 0, format: "%.2f s")

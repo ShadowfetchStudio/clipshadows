@@ -301,6 +301,7 @@ private struct ShortcutSheet: View {
     let rows = [
         ("Import media", "⌘I"), ("Play or pause", "Space"), ("Step one frame", "←  →"),
         ("Split at playhead", "⌘B"), ("Trim start or end", "⌥[  ⌥]"), ("Duplicate clip", "⌘D"),
+        ("Move clip earlier or later", "⌥⌘←  ⌥⌘→"),
         ("Delete and close the gap", "⌘Delete"), ("Add marker", "M"), ("Jump to marker", "⌥←  ⌥→"),
         ("Toggle snapping", "N"), ("Zoom to fit", "⇧Z"), ("Add caption", "⌘T"),
         ("Edit, color or captions", "⌘1  ⌘2  ⌘3"), ("Library or inspector", "⌥⌘1  ⌥⌘2"),

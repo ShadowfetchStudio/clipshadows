@@ -358,8 +358,15 @@ private struct ClipBlock: View {
 
     @ViewBuilder private var clipMenu: some View {
         Button("Show in Inspector") { store.focus(clip); store.showInspector = true }
+        Button("Move Earlier") { store.focus(clip); store.reorderSelected(forward: false) }
+            .disabled(store.project.neighbor(of: clip, forward: false) == nil)
+        Button("Move Later") { store.focus(clip); store.reorderSelected(forward: true) }
+            .disabled(store.project.neighbor(of: clip, forward: true) == nil)
         Button("Duplicate") { store.selectClip(clip.id); store.duplicateSelectedClip() }
         if let asset, asset.hasAudio {
+            if clip.track.isVideo {
+                Button("Detach Audio") { store.focus(clip); store.detachAudio() }.disabled(clip.muted)
+            }
             Button(clip.muted ? "Unmute" : "Mute") { store.selectClip(clip.id); store.selectedClip?.muted.toggle() }
             Button("Find Silence…") { store.selectClip(clip.id); store.sheet = .silence }.disabled(store.busy)
             Button("Transcribe…") { store.selectClip(clip.id); store.sheet = .transcribe }.disabled(store.busy)

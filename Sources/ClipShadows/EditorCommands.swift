@@ -62,6 +62,10 @@ struct EditorCommands: Commands {
                 Button("Trim Start to Playhead") { store.trimToPlayhead(.start) }.keyboardShortcut("[", modifiers: [.option])
                 Button("Trim End to Playhead") { store.trimToPlayhead(.end) }.keyboardShortcut("]", modifiers: [.option])
             }.disabled(!store.canSplit)
+            Button("Move Clip Earlier") { store.reorderSelected(forward: false) }
+                .keyboardShortcut(.leftArrow, modifiers: [.option, .command]).disabled(!store.canReorder(forward: false))
+            Button("Move Clip Later") { store.reorderSelected(forward: true) }
+                .keyboardShortcut(.rightArrow, modifiers: [.option, .command]).disabled(!store.canReorder(forward: true))
             Button("Duplicate Clip") { store.duplicateSelectedClip() }.keyboardShortcut("d").disabled(store.selectedClip == nil)
             Button("Delete Selection") { store.deleteSelectedClip(ripple: false) }
                 .keyboardShortcut(.delete, modifiers: []).disabled(!store.hasSelection)
@@ -75,6 +79,7 @@ struct EditorCommands: Commands {
             Button("Next Marker") { store.moveToMarker(forward: true) }.keyboardShortcut(.rightArrow, modifiers: [.option])
             Divider()
             Button("Add Caption") { store.insertCaption() }.keyboardShortcut("t")
+            Button("Detach Audio") { store.detachAudio() }.disabled(!store.canDetachAudio)
             Button("Transcribe Clip…") { store.sheet = .transcribe }.disabled(!store.selectedHasAudio || store.busy)
             Button("Find Silence…") { store.sheet = .silence }.disabled(!store.selectedHasAudio || store.busy)
         }

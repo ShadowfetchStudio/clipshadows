@@ -101,3 +101,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ExportTests, HistoryTests
 - **Files** Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/SampleProject.swift, Sources/ClipShadows/UndoCoalescing.swift, tests/ExportTests.swift, tests/HistoryTests.swift
 - **Next** Make still duration adjustable independently of the asset and support moving shots earlier or later without disturbing other tracks.
+
+## 011 · Adjust photo timing, exchange shots and detach audio · 2026-12-15 · PASS
+
+- **Problem** A photo was limited to its initial length. Touching shots could not trade places, and separating sound required a manual reimport and realignment.
+- **Change** Give stills adjustable duration and free trim handles. Move adjacent shots earlier or later while retaining their gap. Detach sound to a free lane at the same source offset, speed and gain and move linked speech with it.
+- **Evidence** Tests extended a photo to 20 seconds on the ruler, preserved a 7.5-second edit through relink and reopen, swapped unequal clips around a gap, and detached double-speed sound to Music when Voice was occupied. Two busy lanes prevented the edit.
+- **Checks** focused 26 tests passed (1.3s), full 53 tests passed (2.2s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** ArrangementTests, ImportTests, TimelineTests
+- **Files** Sources/ClipShadows/ClipArrangement.swift, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/ProjectLibrary.swift, Sources/ClipShadows/TimelineEditing.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/ArrangementTests.swift
+- **Next** Add in and out points for exporting a portion of a project. Verify picture, timing, audio, transitions and resynchronized sidecar text.
