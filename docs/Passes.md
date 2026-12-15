@@ -539,3 +539,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** InterfaceTests, PlaybackDeliveryTests, StudioTests
 - **Files** Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorPlayback.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/TimelineTools.swift, tests/PlaybackDeliveryTests.swift
 - **Next** Verify spoken search navigation, empty project actions and non-color cues on the signed app.
+
+## 055 · Give focused searches the selected result and recovery action · 2026-12-15 · PASS
+
+- **Problem** After arrow browsing, accessibilityHelp on the focused search field was nil even as the visual cursor changed.
+- **Change** Update the native field, coalesce VoiceOver announcements, add a named Mark Range action, expose marker timing and caption duration, respect transparency preferences and strengthen selection outlines.
+- **Evidence** Focused hosted tests failed before the fix and now verify the second result, exact timecode and Recover Copy. Keep key focus and input composition intact.
+- **Checks** planner 12 tests passed (0.1s), focused 27 tests passed (24.2s), full 152 tests passed (7.2s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** InterfaceTests, MomentTests, StudioTests
+- **Files** Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/ViewerPane.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/InterfaceTests.swift
+- **Next** Check immediate export from a filtered result and guard stale selections.

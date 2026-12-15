@@ -185,7 +185,7 @@ private struct TimelineRuler: View {
                 .buttonStyle(.plain)
                 .offset(x: max(0, marker.time * viewport.zoom - 5), y: 5)
                 .help("\(marker.name) · \(store.clock(marker.time))")
-                .accessibilityLabel(marker.name)
+                .accessibilityLabel("Marker, \(marker.name), \(store.clock(marker.time))")
                 .contextMenu {
                     Button("Remove Marker", role: .destructive) {
                         store.edit("Remove Marker", preview: false) { $0.markers.removeAll { $0.id == marker.id } }
@@ -529,7 +529,7 @@ private struct CaptionLane: View {
                         })
                     .help(cue.text)
                     .contextMenu { Button("Delete Caption", role: .destructive) { store.deleteCaption(cue) } }
-                    .accessibilityLabel("Caption, \(store.clock(cue.startTime)), \(cue.text)")
+                    .accessibilityLabel("Caption, \(store.clock(cue.startTime)), \(cue.duration.durationText), \(cue.text)")
                     .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                     .accessibilityAction { store.focus(cue) }
             }

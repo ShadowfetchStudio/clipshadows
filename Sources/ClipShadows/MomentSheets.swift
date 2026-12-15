@@ -42,6 +42,7 @@ struct MomentSearchSheet: View {
     @EnvironmentObject private var store: EditorStore
     @Environment(\.dismiss) private var dismiss
     let project: ClipProject
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var index: MomentIndex?
     @State private var query = ""
     @State private var focus = true
@@ -60,6 +61,19 @@ struct MomentSearchSheet: View {
 
     private var selectedHit: MomentIndex.Hit? {
         visible.indices.contains(cursor) ? visible[cursor] : nil
+    }
+
+    private var feedback: String? {
+        guard ready else { return nil }
+        guard let hit = selectedHit else { return "No matches" }
+        let kind = switch hit.id.source {
+        case .marker: "Marker"
+        case .clip: "Clip"
+        case .caption: "Caption"
+        }
+        let title = MomentIndex.excerpt(hit.title, matching: query)
+        let name = String(title.characters.prefix(100))
+        return "\(cursor + 1) of \(results.count), \(kind), \(name), \(store.clock(hit.time)), \(hit.spanDescription)"
     }
 
     private func mark(_ item: MomentIndex.Hit) {
@@ -95,7 +109,7 @@ struct MomentSearchSheet: View {
                 Text(ready ? "\(results.count) \(results.count == 1 ? "result" : "results")" : "Searching…")
                     .foregroundStyle(.secondary).monospacedDigit()
             }
-            FilterField(prompt: "Markers, clips and captions", text: $query, request: $focus, command: command)
+            FilterField(prompt: "Markers, clips and captions", text: $query, request: $focus, command: command, feedback: feedback)
                 .controlSize(.large)
             Divider()
             ScrollViewReader { proxy in
@@ -190,11 +204,19 @@ struct MomentSearchSheet: View {
             .padding(.horizontal, 10).frame(height: 36)
             .background(selected ? Color(nsColor: .unemphasizedSelectedContentBackgroundColor) : .clear,
                         in: RoundedRectangle(cornerRadius: 6))
+            .overlay {
+                if selected && contrast == .increased {
+                    RoundedRectangle(cornerRadius: 6).strokeBorder(.primary, lineWidth: 2)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(kind), \(title), \(time), \(item.spanDescription)")
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityActions {
+            if item.canMark { Button("Mark Range") { mark(item) } }
+        }
         .help("\(kind) · \(title)")
         .contextMenu {
             Button(item.id.source == .marker ? "Mark to Next Marker or End" : "Mark \(kind) Range") {

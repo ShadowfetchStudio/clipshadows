@@ -70,6 +70,12 @@ struct ClipShadowsRootView: View {
     @FocusState private var timelineFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var panelBackground: AnyShapeStyle {
+        reduceTransparency ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.regularMaterial)
+    }
+
     @SceneStorage("showLibrary") private var savedLibrary = true
     @SceneStorage("showInspector") private var savedInspector = true
 
@@ -79,7 +85,7 @@ struct ClipShadowsRootView: View {
                 if store.showLibrary {
                     LibraryPane()
                         .frame(minWidth: 220, idealWidth: 258, maxWidth: 390, maxHeight: .infinity)
-                        .background(.regularMaterial)
+                        .background(panelBackground)
                         .accessibilityElement(children: .contain)
                         .accessibilityLabel("Library")
                 }
@@ -267,7 +273,7 @@ struct ClipShadowsRootView: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
             .frame(maxWidth: 520)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .background(panelBackground, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator))
             .padding(.top, 8)
             .accessibilityElement(children: .contain)

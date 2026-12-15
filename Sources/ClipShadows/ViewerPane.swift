@@ -141,7 +141,7 @@ struct ViewerPane: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Go to Timecode").font(.headline)
                     TextField("00:00:00:00", text: $timecode).font(.body.monospaced()).onSubmit(goToTime)
-                    if invalidTimecode { Text("Enter seconds or a valid timecode.").font(.caption).foregroundStyle(.red) }
+                    if invalidTimecode { Label("Enter seconds or a valid timecode.", systemImage: "exclamationmark.triangle").font(.callout) }
                     HStack {
                         Spacer()
                         Button("Cancel") { showTimecode = false }.keyboardShortcut(.cancelAction)

@@ -100,10 +100,21 @@ private struct ProjectBrowser: View {
     @State private var retry = 0
     @State private var focusSearch = true
 
+    private var searchFeedback: String? {
+        guard !loading, failure == nil else { return nil }
+        let rows = filtered
+        guard let i = rows.firstIndex(where: { $0.id == selection }) else {
+            return entries.isEmpty ? "No saved projects" : "No matches"
+        }
+        let entry = rows[i]
+        let action = entry.needsRecovery ? "Recover Copy" : (entry.isReadable ? "Open" : "No readable save")
+        return "\(i + 1) of \(rows.count), \(entry.name), \(action)"
+    }
+
     var body: some View {
         VStack(spacing: 14) {
             SheetHeader(symbol: "folder", title: "Projects", detail: "Open an edit or recover its previous save as a copy.")
-            FilterField(prompt: "Search projects", text: $search, request: $focusSearch, command: navigate)
+            FilterField(prompt: "Search projects", text: $search, request: $focusSearch, command: navigate, feedback: searchFeedback)
             ScrollViewReader { proxy in
                 List(selection: $selection) {
                     ForEach(filtered) { entry in

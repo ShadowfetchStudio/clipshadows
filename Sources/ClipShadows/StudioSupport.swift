@@ -275,8 +275,11 @@ struct FilterField: NSViewRepresentable {
     @Binding var text: String
     @Binding var request: Bool
     var command: ((Selector) -> Bool)?
+    let feedback: String?
 
-    init(prompt: String, text: Binding<String>, request: Binding<Bool> = .constant(false), command: ((Selector) -> Bool)? = nil) {
+    init(prompt: String, text: Binding<String>, request: Binding<Bool> = .constant(false), command: ((Selector) -> Bool)? = nil,
+         feedback: String? = nil) {
+        self.feedback = feedback
         self.command = command
         self.prompt = prompt
         _text = text
@@ -285,6 +288,24 @@ struct FilterField: NSViewRepresentable {
 
     @MainActor final class Coordinator: NSObject, NSSearchFieldDelegate {
         var field: FilterField
+        var announcement: Task<Void, Never>?
+        var lastFeedback: String?
+
+        func updateFeedback(_ text: String?, in search: NSSearchField) {
+            guard text != lastFeedback else { return }
+            lastFeedback = text
+            search.setAccessibilityHelp(text)
+            announcement?.cancel()
+            guard let text, NSWorkspace.shared.isVoiceOverEnabled else { return }
+            // Coalesce typing and key repeats without stealing the field editor.
+            announcement = Task { @MainActor [weak search] in
+                do { try await Task.sleep(for: .milliseconds(220)) } catch { return }
+                guard let search, search.window?.isKeyWindow == true,
+                      search.currentEditor() != nil else { return }
+                AccessibilityNotification.Announcement(text).post()
+            }
+        }
+
         init(_ field: FilterField) { self.field = field }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -316,6 +337,7 @@ struct FilterField: NSViewRepresentable {
         context.coordinator.field = self
         field.placeholderString = prompt
         field.setAccessibilityLabel(prompt)
+        context.coordinator.updateFeedback(feedback, in: field)
         if field.stringValue != text { field.stringValue = text }
         if request {
             DispatchQueue.main.async { [weak field] in

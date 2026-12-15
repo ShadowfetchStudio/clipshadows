@@ -191,6 +191,8 @@ struct InterfaceTests {
         input.doCommand(by: #selector(NSResponder.moveDown(_:)))
         await settle(0.1)
         #expect(editor.playhead == 0)
+        #expect(search.accessibilityHelp()?.contains("2 of 2") == true)
+        #expect(search.accessibilityHelp()?.contains("00:00:05:00") == true)
         input.doCommand(by: #selector(NSResponder.insertNewline(_:)))
         await settle(0.1)
         #expect(editor.playhead == 5)
@@ -221,6 +223,7 @@ struct InterfaceTests {
         field.stringValue = "high tide"
         NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: field)
         await settle(0.2)
+        #expect(field.accessibilityHelp()?.contains("Recover Copy") == true)
         input.doCommand(by: #selector(NSResponder.insertNewline(_:)))
         await settle(0.15)
         #expect(editor.project.name == "High tide Recovered")
@@ -323,6 +326,9 @@ struct InterfaceTests {
         let views: [(String, AnyView, CGSize)] = [
             ("projects", AnyView(WorkspaceSheet(choice: .projects).environmentObject(editor)), CGSize(width: 540, height: 440)),
             ("main-minimum", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1040, height: 620)),
+            ("contrast-editor", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1040, height: 620)),
+            ("contrast-search", AnyView(MomentSearchSheet(project: sample, query: "valley").environmentObject(editor)),
+             CGSize(width: 510, height: 454)),
             ("main-standard", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1340, height: 840)),
             ("main-empty", AnyView(ClipShadowsRootView().environmentObject(empty)), CGSize(width: 1100, height: 700)),
             ("settings", AnyView(EditorSettings().environmentObject(editor)), CGSize(width: 520, height: 330)),
@@ -334,8 +340,11 @@ struct InterfaceTests {
         for (name, view, size) in views {
             for dark in [false, true] {
                 let (window, hosting) = host(view, size: size, dark: dark)
+                if name.hasPrefix("contrast-") {
+                    window.appearance = NSAppearance(named: dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)
+                }
                 await settle(0.8)
-                if name == "main-minimum" || name == "main-standard" {
+                if name == "main-minimum" || name == "main-standard" || name == "contrast-editor" {
                     #expect(showFrame(in: hosting))
                 }
                 let frame = window.contentView?.superview ?? hosting
