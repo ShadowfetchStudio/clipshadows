@@ -27,7 +27,7 @@ struct EditorCommands: Commands {
                 .keyboardShortcut("i", modifiers: [.command, .shift]).disabled(store.isProcessingTool)
             Divider()
             Button("Export Movie…") { store.sheet = .export }
-                .keyboardShortcut("e").disabled(!store.hasTimeline || store.isExporting)
+                .keyboardShortcut("e").disabled(!store.hasTimeline || store.isExporting || store.sheet != nil)
             Menu("Export Subtitles") {
                 ForEach(SubtitleFile.Format.allCases) { format in
                     Button("\(format.name)…") { store.exportSRTSubtitles(format: format) }

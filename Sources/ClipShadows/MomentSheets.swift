@@ -78,8 +78,7 @@ struct MomentSearchSheet: View {
 
     private func mark(_ item: MomentIndex.Hit) {
         guard ready else { return }
-        store.markMoment(item)
-        dismiss()
+        if store.markMoment(item) { dismiss() }
     }
 
     private func choose(_ item: MomentIndex.Hit) {
@@ -152,13 +151,20 @@ struct MomentSearchSheet: View {
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(selectedHit?.canMark != true)
                 .help("Mark the clip, caption or span to the next marker or project end (⌘R)")
+                Button("Export…") {
+                    if let selectedHit { store.reviewExcerpt(selectedHit) }
+                }
+                .keyboardShortcut("e", modifiers: .command)
+                .disabled(selectedHit?.canMark != true || store.isExporting)
+                .help("Mark this range and review export settings (⌘E)")
+                .accessibilityLabel("Review export for selected range")
                 Button("Go to Frame") {
                     if results.indices.contains(cursor) { choose(results[cursor]) }
                 }
                 .keyboardShortcut(.defaultAction).disabled(visible.isEmpty)
             }
         }
-        .padding(18).frame(width: 510)
+        .padding(18).frame(width: 600)
         .task {
             // The sheet owns one immutable snapshot. Typing during preparation
             // should not restart indexing.
@@ -198,15 +204,16 @@ struct MomentSearchSheet: View {
                 Text(MomentIndex.excerpt(title, matching: query)).lineLimit(1)
                     .truncationMode(query.isEmpty ? .middle : .tail)
                 Spacer(minLength: 4)
-                Text(time).monospacedDigit().foregroundStyle(.secondary)
+                Text(time).monospacedDigit().foregroundStyle(selected ? .primary : .secondary)
                 Image(systemName: "return").opacity(selected ? 1 : 0)
             }
             .padding(.horizontal, 10).frame(height: 36)
             .background(selected ? Color(nsColor: .unemphasizedSelectedContentBackgroundColor) : .clear,
                         in: RoundedRectangle(cornerRadius: 6))
             .overlay {
-                if selected && contrast == .increased {
-                    RoundedRectangle(cornerRadius: 6).strokeBorder(.primary, lineWidth: 2)
+                if selected {
+                    RoundedRectangle(cornerRadius: 6).strokeBorder(.primary.opacity(contrast == .increased ? 1 : 0.45),
+                                                                  lineWidth: contrast == .increased ? 2 : 1)
                 }
             }
             .contentShape(Rectangle())
@@ -215,13 +222,18 @@ struct MomentSearchSheet: View {
         .accessibilityLabel("\(kind), \(title), \(time), \(item.spanDescription)")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityActions {
-            if item.canMark { Button("Mark Range") { mark(item) } }
+            if item.canMark {
+                Button("Mark Range") { mark(item) }
+                if !store.isExporting { Button("Review Export") { store.reviewExcerpt(item) } }
+            }
         }
         .help("\(kind) · \(title)")
         .contextMenu {
             Button(item.id.source == .marker ? "Mark to Next Marker or End" : "Mark \(kind) Range") {
                 mark(item)
             }.disabled(!item.canMark)
+            Button("Export Range…") { store.reviewExcerpt(item) }
+                .disabled(!item.canMark || store.isExporting)
         }
     }
 }

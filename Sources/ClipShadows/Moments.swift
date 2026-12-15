@@ -128,13 +128,20 @@ extension EditorStore {
         }
     }
 
-    func markMoment(_ hit: MomentIndex.Hit) {
+    /// Open the existing review sheet only after validating the current span.
+    func reviewExcerpt(_ hit: MomentIndex.Hit) {
+        guard sheet == .moments, !isExporting, markMoment(hit) else { return }
+        sheet = .export
+    }
+
+    @discardableResult
+    func markMoment(_ hit: MomentIndex.Hit) -> Bool {
         let id = hit.id.uuid
         let duration = project.totalDuration
         let end: Double?
         switch hit.id.source {
         case .marker:
-            guard project.markers.contains(where: { $0.id == id && $0.time == hit.time }) else { return }
+            guard project.markers.contains(where: { $0.id == id && $0.time == hit.time }) else { return false }
             // The next boundary may be hidden by the active filter.
             end = project.markers.lazy.map(\.time).filter { $0 > hit.time }.min() ?? duration
         case .clip:
@@ -143,10 +150,11 @@ extension EditorStore {
             end = project.captions.first { $0.id == id && $0.startTime == hit.time }?.endTime
         }
         guard hit.projectID == project.id, let end, end == hit.end, end > hit.time, hit.time < duration,
-              let marks = ExportRange.snap(hit.time..<end, fps: project.fps.rawValue, duration: duration) else { return }
+              let marks = ExportRange.snap(hit.time..<end, fps: project.fps.rawValue, duration: duration) else { return false }
         exportRange = marks
         pause()
         seek(to: marks.lowerBound)
+        return true
     }
 
     func jump(to hit: MomentIndex.Hit) {

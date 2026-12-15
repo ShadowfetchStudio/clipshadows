@@ -549,3 +549,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** InterfaceTests, MomentTests, StudioTests
 - **Files** Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/ViewerPane.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/InterfaceTests.swift
 - **Next** Check immediate export from a filtered result and guard stale selections.
+
+## 056 · Review a matched range directly from search · 2026-12-15 · PASS
+
+- **Problem** An editor had to leave search after marking and open a separate export command. A stale match must never fall back to a full movie.
+- **Change** Route Command-E, the button and accessibility action through a validated selection. Keep Return and Command-R. Add an opt-in continuous stress workload.
+- **Evidence** MomentTests confirms the exact span, stale next-marker rejection and busy export behavior. The hosted layout probe reached 1000 clips.
+- **Checks** planner 12 tests passed (0.1s), focused 19 tests passed (6.4s), full 153 tests passed (7.5s), resources passed (0.0s), diff passed (0.0s), index passed (0.1s)
+- **Regression** EnduranceTests, InterfaceTests, MomentTests
+- **Files** Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, tests/EnduranceTests.swift, tests/InterfaceTests.swift, tests/MomentTests.swift
+- **Next** Run repeated editing with no delay, launch the signed app and confirm keyboard routing in a real sheet.

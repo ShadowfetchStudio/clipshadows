@@ -3,6 +3,30 @@ import Testing
 @testable import ClipShadows
 
 struct MomentTests {
+    @Test @MainActor func directRangeReviewRejectsStaleOrBusyResults() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        var p = Fixture.project()
+        p.addMarker(at: 2, name: "In")
+        p.addMarker(at: 6, name: "Out")
+        editor.makeProject(p)
+        editor.sheet = .moments
+        let hit = try #require(MomentIndex(p).matches("In").first)
+        editor.isExporting = true
+        editor.reviewExcerpt(hit)
+        #expect(editor.sheet == .moments && editor.exportRange == nil)
+        editor.isExporting = false
+        editor.reviewExcerpt(hit)
+        #expect(editor.sheet == .export && editor.exportRange == 2..<6)
+        #expect(editor.playhead == 2)
+        editor.sheet = .moments
+        editor.edit("Insert boundary", preview: false) { $0.addMarker(at: 3) }
+        editor.exportRange = 0..<1
+        editor.reviewExcerpt(hit)
+        #expect(editor.sheet == .moments && editor.exportRange == 0..<1)
+    }
+
     @Test @MainActor func markFilteredMoment() throws {
         let f = try Fixture()
         defer { f.cleanUp() }

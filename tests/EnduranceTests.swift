@@ -11,6 +11,7 @@ struct EnduranceTests {
     func sustainedEditing() async throws {
         let env = ProcessInfo.processInfo.environment
         let seconds = min(3600, max(1, Int(env["CS_SOAK_SECONDS"] ?? "") ?? 1))
+        let burst = env["CS_STRESS_BURST"] == "1"
         let output = URL(fileURLWithPath: try #require(env["CS_SOAK_LOG"]))
         let file = try FileHandle(forWritingTo: output)
         defer { try? file.close() }
@@ -92,8 +93,9 @@ struct EnduranceTests {
             n += 1
             let remaining = start + Double(seconds) - ProcessInfo.processInfo.systemUptime
             let delay = min(remaining, max(0, now + 6 - ProcessInfo.processInfo.systemUptime))
-            if delay > 0 { try await Task.sleep(for: .seconds(delay)) }
+            if !burst && delay > 0 { try await Task.sleep(for: .seconds(delay)) }
         }
+        try #require(n > 0)
         print("Completed \(n) editing cycles in \(ProcessInfo.processInfo.systemUptime - start) s.")
     }
 }

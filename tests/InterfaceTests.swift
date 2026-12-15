@@ -173,7 +173,7 @@ struct InterfaceTests {
         let editor = EditorStore(root: fixture.root, previewEnabled: false)
         editor.makeProject(Fixture.project())
         let (window, view) = host(WorkspaceSheet(choice: .moments).environmentObject(editor),
-                                  size: CGSize(width: 510, height: 454))
+                                  size: CGSize(width: 600, height: 454))
         defer { window.close() }
         func field(_ view: NSView) -> NSSearchField? {
             if let search = view as? NSSearchField { return search }
@@ -328,12 +328,12 @@ struct InterfaceTests {
             ("main-minimum", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1040, height: 620)),
             ("contrast-editor", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1040, height: 620)),
             ("contrast-search", AnyView(MomentSearchSheet(project: sample, query: "valley").environmentObject(editor)),
-             CGSize(width: 510, height: 454)),
+             CGSize(width: 600, height: 454)),
             ("main-standard", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1340, height: 840)),
             ("main-empty", AnyView(ClipShadowsRootView().environmentObject(empty)), CGSize(width: 1100, height: 700)),
             ("settings", AnyView(EditorSettings().environmentObject(editor)), CGSize(width: 520, height: 330)),
-            ("match", AnyView(MomentSearchSheet(project: sample, query: "valley").environmentObject(editor)), CGSize(width: 510, height: 454)),
-            ("moments", AnyView(WorkspaceSheet(choice: .moments).environmentObject(editor)), CGSize(width: 510, height: 454)),
+            ("match", AnyView(MomentSearchSheet(project: sample, query: "valley").environmentObject(editor)), CGSize(width: 600, height: 454)),
+            ("moments", AnyView(WorkspaceSheet(choice: .moments).environmentObject(editor)), CGSize(width: 600, height: 454)),
             ("export-sheet", AnyView(WorkspaceSheet(choice: .export).environmentObject(editor)), CGSize(width: 480, height: 470)),
             ("shortcuts", AnyView(WorkspaceSheet(choice: .shortcuts).environmentObject(editor)), CGSize(width: 450, height: 650))
         ]
