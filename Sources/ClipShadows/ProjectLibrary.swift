@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 struct EditorError: LocalizedError, Equatable {
@@ -116,6 +117,8 @@ struct ProjectLibrary: Sendable {
 
     func activate(_ revision: Revision) throws {
         let key = revision.url == legacyURL ? "legacy" : revision.url.deletingPathExtension().lastPathComponent
+        // The pointer is a launch hint. Never replace it just because a clip was edited.
+        if (try? String(contentsOf: currentPointer, encoding: .utf8)) == key { return }
         try key.write(to: currentPointer, atomically: true, encoding: .utf8)
     }
 
@@ -136,6 +139,18 @@ struct ProjectLibrary: Sendable {
     func save(_ project: ClipProject, replacing revision: Revision) throws -> Revision {
         try validate(project)
         let bytes = try Self.encoded(project)
+        // Cooperating writers lock the current inode before comparing the URL's bytes.
+        // Encode first to minimize lock time. Atomic replacement publishes a new inode
+        // only after the recovery copy has been written.
+        let fd = Darwin.open(revision.url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_EXLOCK | O_NONBLOCK)
+        guard fd >= 0 else {
+            let code = errno
+            if code == EWOULDBLOCK {
+                throw EditorError("Another editor is saving this project. Retry or save a separate copy.")
+            }
+            throw EditorError("Can’t access this project. Check its location and permissions or save a copy.")
+        }
+        defer { close(fd) }
         guard project.id == revision.project.id, try Data(contentsOf: revision.url) == revision.bytes else {
             throw EditorError("The project changed on disk. Save a copy to keep both versions.")
         }

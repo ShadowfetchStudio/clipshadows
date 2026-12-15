@@ -429,3 +429,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** InterfaceTests, MomentTests, ReleaseTests, TimelineTests
 - **Files** Resources/Info.plist, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineEditing.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/InterfaceTests.swift, tests/MomentTests.swift
 - **Next** Test long transcripts with assistive input and verify the first search after project switching.
+
+## 044 · Serialize competing project saves · 2026-12-15 · PASS
+
+- **Problem** All eight simultaneous writers reported success against one revision. Every autosave rewrote the launch pointer.
+- **Change** Use a nonblocking exclusive lock during comparison and replacement. Leave the current pointer untouched when its contents match.
+- **Evidence** The held-lock test previously advanced both revision files. Ten rounds with eight writers now preserve one winning edit and the original recovery data. Pointer inode stayed unchanged.
+- **Checks** planner 12 tests passed (0.1s), focused 33 tests passed (6.2s), full 139 tests passed (53.0s), resources passed (0.0s), diff passed (0.0s), index passed (0.1s)
+- **Regression** AutosaveTests, LibraryTests, RevisionTests
+- **Files** Sources/ClipShadows/ProjectLibrary.swift, tests/RevisionTests.swift
+- **Next** Check a missing primary file and a damaged recovery revision.

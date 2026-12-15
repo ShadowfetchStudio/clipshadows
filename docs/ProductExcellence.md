@@ -79,3 +79,7 @@ After installation in Applications, reopening the isolated project restored Morn
 | **Total** | **76 → 84 / 100** | Subjective, evidence-based review. No points for the number of features. |
 
 These are separate checks by the same reviewer. No participating customer study. The previous endurance results apply to 1.2. No new hour-long soak, GPU power trace, physical full-volume test or separate Intel and macOS 15 verification was performed. Signing is Apple Development only. Developer ID and notarization remain necessary for dependable public installation on other Macs.
+
+## 1.4 investigation
+
+[Precision review](PrecisionReview.md) uses the seven engineering weights for this cycle. Keep the original product scores above as a separate series.
