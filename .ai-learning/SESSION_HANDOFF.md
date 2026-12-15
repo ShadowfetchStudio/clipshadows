@@ -1,5 +1,9 @@
 # Session handoff
 
+## 1.3.0 build 4 · 2026-12-15
+
+Read [the ShadowCode assessment](../docs/ProductExcellence.md) and pass 043 before changing retrieval. Test the instant marker and the named path separately. Check arrow browsing without seeking, Return, cancellation, accent folding and native input composition. Prioritize first-open cost on lengthy transcripts and human accessibility testing.
+
 ## 1.2.0 build 3 · 2026-12-15
 
 Passes 035–042. Read the [review and evidence](../docs/StudioReview.md), [pass history](../docs/Passes.md) and [known issues](KNOWN_ISSUES.md). Start with `git status` and `python3 scripts/pass.py plan`. The installed Apple silicon build from `0d7b6e3` opened a previous sample, edited, saved and exported correctly. No installer rollback retained. Distribution still needs Developer ID and notarization. Next verify accessibility with a person, physical media removal, full-volume errors and long-form camera performance. Use only disposable libraries for development.

@@ -21,3 +21,7 @@ Replace the sample suite with the suite covering the change. Repeat `--suite` as
 `check` runs verification without recording. The runner tests its own planner, prioritizes changed test files and ranks related fixes by recency and past failures. A successful focused check is followed by the full suite. Release verification runs the optimized tests with warnings treated as errors and decodes the full sample. It records only summaries, tracked code filenames and the notes you provide. It does not send telemetry or change the editor while people use it.
 
 Verified project notes, known issues and the improvement backlog are in [.ai-learning/](.ai-learning/SESSION_HANDOFF.md).
+
+## ShadowCode product review
+
+For substantial workflow changes, update [the product scorecard](docs/ProductExcellence.md) before editing and after verification. Score workflow efficiency out of 25, usability 20, reliability 15, performance 15, visual craftsmanship 10, distinctive value 10 and accessibility 5. Feature count earns zero. Keep untested areas explicit. Preserve the original observations, compare five first-use and returning-user jobs, and report engineering, design and clean-install checks separately. Associate the next pass with a reproducible observation. Keep proposed advantages separate from measured outcomes.

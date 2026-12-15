@@ -10,7 +10,7 @@ A native video editor for macOS 15 and later. Cut a sequence, mix voice and musi
 
 *The 1.2 editor with a four-second range selected. This content-area capture uses a frame from the sample composition in place of the hardware video layer. [Compare the compact workspace in both appearances](docs/StudioReview.md).*
 
-[Download ClipShadows 1.2.0 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.2.0) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
+[Download ClipShadows 1.3.0 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.3.0) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
 
 ## Build and run
 
@@ -53,6 +53,14 @@ In **Captions**, Delete affects the selected caption. Clip commands are disabled
 
 Use **View → Workspace Size** for Compact or Standard. The timeline spans the window, even with the library and inspector open. Hide any of the three panes for a larger viewer. The sliders menu beside Snapping controls thumbnails and waveforms separately. Press **⌘F** to search the current pane and Escape to clear it. Appearance follows macOS by default and can be changed in Settings.
 
+## Save a moment without stopping playback
+
+Press **M** for an instant marker, or **⇧M** to name the current frame. The time stays fixed while you type. Using ⇧M on an existing marker renames it. The arrow beside Marker offers the same commands.
+
+Use **⇧⌘F** from any editing page to find a marker, clip name or caption in the current timeline. Type part of a name, use ↑ and ↓, then press Return or click a result to pause on that frame. Escape closes the search without seeking. Your current selection stays in place. Use **⌘F** for the existing sidebar search, including unused media.
+
+[Workflow assessment and verification](docs/ProductExcellence.md)
+
 ## Editing tools
 
 | Area | What you can do |
@@ -87,6 +95,7 @@ Playback and export share a Rec. 709 compositor. The 720p and 1080p preview sett
 | Toggle snapping · Zoom in or out · Zoom to fit | N · ⌘= or ⌘− (or pinch) · ⇧Z |
 | Add caption · Switch workspaces | ⌘T · ⌘1, ⌘2, ⌘3 |
 | Mark range · Mark clip · Clear range | I then O · X · ⌥X |
+| Name marker at playhead · Find in timeline | ⇧M · ⇧⌘F |
 | Find in the sidebar | ⌘F |
 | Show or hide library · Inspector · Timeline | ⌥⌘1 · ⌥⌘2 · ⌥⌘3 |
 | Undo · Redo · Settings · Keyboard help | ⌘Z · ⇧⌘Z · ⌘, · ⌘/ |
