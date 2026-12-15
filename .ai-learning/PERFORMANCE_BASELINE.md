@@ -33,3 +33,7 @@ Measured 2026-12-15 with `python3 scripts/pass.py check --release` (macOS 27.2, 
 | release, warnings as errors | 72 passed, 57.5 s | 74 passed, 27.0 s |
 
 Pass 018 recorded timeline setup medians falling from 160.25 ms to 38.65 ms for a six-minute timeline with 1,000 unused library entries. Long-form 4K playback has not been profiled.
+
+## Cycle 3 (1.1 → 1.2), 2026-12-15
+
+Median peak autosave scheduling gap 49.6 → 3.6 ms. Within 1.2, seek and layout at 1,000 edits went from 102.2 to 22.7 ms. The hosted editor setup probe excludes process start. Keep it separate from cycle 2 launch times. See [measurements and endurance](../docs/StudioReview.md).

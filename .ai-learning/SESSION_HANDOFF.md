@@ -1,5 +1,11 @@
 # Session handoff
 
+## 1.2.0 build 3 · 2026-12-15
+
+Passes 035–042. Read the [review and evidence](../docs/StudioReview.md), [pass history](../docs/Passes.md) and [known issues](KNOWN_ISSUES.md). Start with `git status` and `python3 scripts/pass.py plan`. The installed Apple silicon build from `0d7b6e3` opened a previous sample, edited, saved and exported correctly. No installer rollback retained. Distribution still needs Developer ID and notarization. Next verify accessibility with a person, physical media removal, full-volume errors and long-form camera performance. Use only disposable libraries for development.
+
+## Previous handoff
+
 **2026-12-15. Claude Code, flagship cycle 2 (passes 027 to 034), version 1.1.0 build 2.**
 
 - Baseline at `5fa43c6` (1.0.0): planner 11, debug 74 and release 74 tests passed, 0 warnings. First window 369 ms median, idle CPU 0.03 %, footprint 55.9 MB.

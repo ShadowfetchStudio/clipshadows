@@ -60,3 +60,7 @@ Gap → fix → how it was verified. “Render” means the offscreen light and 
 - [x] Icon-only buttons → source scan asserts a name for every icon-only button and IconButton → `InterfaceTests.iconOnlyControlsHaveAccessibleNames`.
 - [x] Decorative images hidden (banner symbol, sheet header symbol, drop overlay) → code review.
 - [ ] Live VoiceOver order and Full Keyboard Access need a person (see FAILED_APPROACHES for why the AX tree is not testable here).
+
+## 1.2 workspace
+
+The editor uses native nested split views so the library and inspector borrow space from the viewer only. Preserve zoom on pane switches. Keep playback position outside the equatable lane content while selection, captions and edits remain inside. See [compact comparisons](../docs/StudioReview.md).

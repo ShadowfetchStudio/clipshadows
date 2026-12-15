@@ -6,9 +6,11 @@
 
 A native video editor for macOS 15 and later. Cut a sequence, mix voice and music, animate a picture-in-picture shot and edit captions in one Mac window. The app uses SwiftUI, AppKit, AVFoundation, Core Image and Speech. Projects stay on your Mac.
 
-![Alpine Light, a frame from the included sample showing a sunrise over a mountain lake](docs/Alpine-Light.png)
+![ClipShadows editing the Blue Valley shot from Alpine Light in dark mode](docs/screenshots/editor.png)
 
-*Frame 30 from Alpine Light. ClipShadows creates the sample’s artwork, music and editable timeline locally.*
+*The 1.2 editor with a four-second range selected. This content-area capture uses a frame from the sample composition in place of the hardware video layer. [Compare the compact workspace in both appearances](docs/StudioReview.md).*
+
+[Download ClipShadows 1.2.0 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.2.0) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
 
 ## Build and run
 
@@ -22,7 +24,7 @@ CODESIGN_IDENTITY=- ./scripts/build-app.sh release
 open dist/ClipShadows.app
 ```
 
-The command builds an ad-hoc signed copy for local use. The repository distributes source code. A notarized installer is not available.
+The command builds an ad-hoc signed copy for local use. The public release includes the source and an Apple Development signed ZIP. The ZIP has no Apple notarization.
 
 ### Install into Applications
 
@@ -31,11 +33,11 @@ The command builds an ad-hoc signed copy for local use. The repository distribut
 INSTALL_DIR=~/Desktop/Test ./scripts/install.sh   # install somewhere else
 ```
 
-The script signs with your Apple Development identity when one is in the keychain and ad hoc otherwise. It assembles the new copy under a hidden name in the same folder and swaps it in, keeping the previous copy until the swap succeeds, so a Dock icon keeps working after updates. It refuses to replace a copy that is running unless you pass `--force`. It never touches your projects or settings.
+The installer looks for the configured team’s Apple Development identity. It falls back to ad hoc signing if the identity is unavailable. Set `CODESIGN_IDENTITY` to choose your own signing identity. It assembles the new copy under a hidden name in the same folder and swaps it in, keeping the previous copy until the swap succeeds, so a Dock icon keeps working after updates. It refuses to replace a copy that is running unless you pass `--force`. It never touches your projects or settings. The old application is removed after signature verification. Set `KEEP_ROLLBACK=1` to retain it temporarily for a manual launch check. To install an existing build of the same revision, set `INSTALL_BUNDLE` to the full path of a trusted, signed app. Verify its origin and digest first. Local signature validity alone cannot identify the publisher.
 
 ### First launch
 
-Downloaded builds require macOS 15 or later on a Mac with Apple silicon. They are signed but not yet notarized by Apple, so macOS blocks the first launch. Unzip, move ClipShadows.app to Applications and open it. When macOS says it can't verify the app, click **Done**, then open **System Settings → Privacy & Security** and click **Open Anyway** next to ClipShadows. After that it opens normally. Check a download against SHA256SUMS on the release page with `shasum -a 256`. Building from source skips this step.
+The download requires macOS 15 or later on Apple silicon. Save the ZIP and SHA256SUMS from the same release in a folder and run `shasum -a 256 -c SHA256SUMS` there before extracting. The app is signed for development. Gatekeeper may prevent it from launching on another Mac. Building from the reviewed source is also supported.
 
 On first launch the window offers **Import Media…** and **Try a Sample**. Drop files anywhere in the window to import them. Speech recognition is requested only when you first choose **Transcribe Clip**.
 
@@ -49,7 +51,7 @@ On first launch the window offers **Import Media…** and **Try a Sample**. Drop
 
 In **Captions**, Delete affects the selected caption. Clip commands are disabled until you select a clip or return to **Edit**. Transcribe uses the source of a linked caption or the previously selected clip if it has sound. Check the source name in the transcription sheet before starting.
 
-Use **View → Workspace Size** for Compact or Standard. Hide the sidebar or inspector for a larger viewer. Press **⌘F** to search the sidebar. Appearance follows macOS by default and can be changed in Settings.
+Use **View → Workspace Size** for Compact or Standard. The timeline spans the window, even with the library and inspector open. Hide any of the three panes for a larger viewer. The sliders menu beside Snapping controls thumbnails and waveforms separately. Press **⌘F** to search the current pane and Escape to clear it. Appearance follows macOS by default and can be changed in Settings.
 
 ## Editing tools
 
@@ -64,7 +66,7 @@ Use **View → Workspace Size** for Compact or Standard. Hide the sidebar or ins
 | Playback | Play, step frames, shuttle backward and forward at up to 8× with J, K and L, scrub the ruler and pinch to zoom. |
 | Delivery | Export H.264 or HEVC MP4, or Apple ProRes 422 HQ MOV. Choose landscape, vertical, portrait or square at 24, 30 or 60 fps. Paired export creates a 4K landscape movie and an HD vertical movie. Every movie has a stereo track, silent when the edit has no sound. Marked ranges snap to whole frames of the export rate. |
 
-Exports check free space before they start, show time remaining and can be cancelled with ⌘.. If the disk fills up or the destination folder disappears, the message says what happened and no partial file is left. Hidden work files from an interrupted export, package or import are removed at the next launch.
+Press **⌘.** to cancel an export. The app estimates free space before starting and shows time remaining as encoding progresses. A launch sweep retries cleanup of registered work files after interruption. An unavailable or replaced drive can prevent cleanup. It never scans your export folders for other files.
 
 Playback and export share a Rec. 709 compositor. The 720p and 1080p preview settings affect the viewer only. Viewer guides never appear in the movie. Check the crop when changing aspect ratios. You can burn captions into the movie, save an SRT alongside it, or export SRT and WebVTT separately. Range exports shift subtitle times to the start of the excerpt.
 
@@ -86,14 +88,15 @@ Playback and export share a Rec. 709 compositor. The 720p and 1080p preview sett
 | Add caption · Switch workspaces | ⌘T · ⌘1, ⌘2, ⌘3 |
 | Mark range · Mark clip · Clear range | I then O · X · ⌥X |
 | Find in the sidebar | ⌘F |
-| Show or hide sidebar · Inspector | ⌥⌘1 · ⌥⌘2 |
+| Show or hide library · Inspector · Timeline | ⌥⌘1 · ⌥⌘2 · ⌥⌘3 |
 | Undo · Redo · Settings · Keyboard help | ⌘Z · ⇧⌘Z · ⌘, · ⌘/ |
 
 ## Projects and privacy
 
 - **Save and recover.** Edits autosave. **File → Open Project** lists projects and offers **Recover Copy** when a previous save exists. **Save a Copy** makes an independent edit using the same library media.
 - **Move one project.** Choose **File → Save Project Package**. The `.clipshadows` package includes the timeline, captions and **complete source files** used by the edit, including footage outside the cuts. Unused library items stay behind. Drop the package onto ClipShadows or use **File → Open Project Package** to import a fresh copy. Use Export Movie when recipients should see only the finished cut.
-- **Back up the library.** Imported media are copied into `~/Library/Application Support/ClipShadows/ClipData` by default. Back up the entire folder. Set `CLIPSHADOWS_ROOT` to change its parent. Builds in `dist/` also recognize an existing project-root `ClipData/project.json` from earlier versions.
+- **Check save status.** Edits autosave in the background after a short pause. If the status bar shows Unsaved changes, use Retry Save or Save a Copy. Keep a project open in only one editor at a time.
+- **Library location.** Imported media are copied into `~/Library/Application Support/ClipShadows/ClipData` by default. Back up the entire folder. Set `CLIPSHADOWS_ROOT` to change its parent. Builds in `dist/` also recognize an existing project-root `ClipData/project.json` from earlier versions.
 - **Transcribe locally.** Speech recognition requires permission and a language supported on the device. The app requires on-device recognition. If unavailable, use typed captions or a subtitle file. Subtitle interchange carries timing and plain text. Keep a project package to preserve styles and animation.
 
 ## Development and verification
@@ -110,6 +113,21 @@ The optimized tests decode every frame of the practice movie. To keep the render
 ```sh
 CLIPSHADOWS_PROOF_DIR="$PWD/dist/Sample" swift test -c release --filter DeliveryTests
 ```
+
+### Optional checks
+
+Run these separately with generated media and fresh directories. The endurance test runs for up to an hour and requires a new empty log file.
+
+```sh
+proof=$(mktemp -d)
+CLIPSHADOWS_SCREENSHOT_DIR="$proof/screens" swift test --filter renderReviewScreenshots
+CS_LAYOUT_PROBE=1 swift test -c release --filter editingWhileFitted
+touch "$proof/cycles.csv"
+CS_SOAK_SECONDS=3600 CS_SOAK_LOG="$proof/cycles.csv" swift test -c release --filter EnduranceTests
+bash scripts/test-install.sh
+```
+
+The opt-in `CLIPSHADOWS_DISK_TESTS=1 swift test --filter fullDiskIsExplainedAndLeavesNothing` check requires permission to mount a temporary 4 MB disk image. Keep it off if the host cannot mount images.
 
 ## License
 

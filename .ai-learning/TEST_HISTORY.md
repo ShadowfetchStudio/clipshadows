@@ -15,7 +15,12 @@ Full per-pass check results are in [docs/Passes.md](../docs/Passes.md) under **C
 | 2026-12-15 | 031 | 88 passed | — | New ReliabilityTests; removed-folder test caught raw -17913 before. Opt-in disk image test passed with CLIPSHADOWS_DISK_TESTS=1 |
 | 2026-12-15 | 032 | 96 passed | — | New InterfaceTests; symbol test failed on `trim` before the fix. Screenshot test opt-in |
 | 2026-12-15 | 033 | 97 passed (2 opt-in skipped) | 97 passed (check --release) | 0 warnings with -warnings-as-errors |
+| 2026-12-15 | 035–042 | 131 discovered | 131 discovered | Both default runs passed with four opt-ins. See [separate checks and mount limitation](../docs/StudioReview.md). |
 
-Opt-in tests (skipped unless their variable is set): `ReliabilityTests.fullDiskIsExplainedAndLeavesNothing` (`CLIPSHADOWS_DISK_TESTS=1`, mounts a 4 MB disk image) and `InterfaceTests.renderReviewScreenshots` (`CLIPSHADOWS_SCREENSHOT_DIR`). Both were run and passed this cycle.
+### 1.1 historical checks
+
+The old mount test did not enforce a successful mount. Its full-disk result is inconclusive. See the 1.2 review for the corrected check.
+
+Opt-in tests (skipped unless their variable is set): `ReliabilityTests.fullDiskIsExplainedAndLeavesNothing` (`CLIPSHADOWS_DISK_TESTS=1`, mounts a 4 MB disk image) and `InterfaceTests.renderReviewScreenshots` (`CLIPSHADOWS_SCREENSHOT_DIR`). Both were reported as passing in 1.1.
 
 Not run: live Speech transcription and permission denial (requires a person to answer the prompt), on-screen UI checks by a person (offscreen light and dark renders were reviewed instead), trackpad pinch, VoiceOver and Full Keyboard Access, and long-form 4K playback.

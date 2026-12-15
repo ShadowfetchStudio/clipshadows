@@ -410,3 +410,12 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** InterfaceTests, PlaybackDeliveryTests, ReleaseTests, StudioTests
 - **Files** Resources/Info.plist, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/TimelineView.swift, tests/ReleaseTests.swift, tests/StudioTests.swift
 - **Next** Recheck controls on the optimized app, compare the matching frame captures and verify the release archive.
+
+## 042 · Verify ClipShadows 1.2.0 build 3 · 2026-12-15 · PASS
+
+- **Problem** The dense timeline optimization required a new signed archive and another complete release check.
+- **Change** Build the arm64 release with the established team, verify extracted signature and executable, and run optimized tests including full sample decoding.
+- **Evidence** The package and extracted executable match. Capture tests substitute a decoded composition frame only in the test host. Disk-image mounting remains unavailable.
+- **Checks** planner 12 tests passed (0.1s), focused 41 tests passed (4.2s), full 131 tests passed (4.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 131 tests passed (30.1s)
+- **Regression** AutosaveTests, DataProtectionTests, DeliveryTests, ExportTests, InterfaceTests, PlaybackDeliveryTests, ReleaseTests, StudioTests
+- **Next** Check installed launch, range export and remote artifact digest.
