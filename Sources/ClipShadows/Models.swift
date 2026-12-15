@@ -62,6 +62,10 @@ enum ExportCodecPreset: String, CaseIterable, Identifiable, Codable {
         case .proRes422HQ: return "mov"
         }
     }
+
+    /// Upload services and editing applications expect a stereo track in these formats,
+    /// so a movie without sound carries a silent one.
+    var expectsAudio: Bool { true }
 }
 
 enum SafeZoneOverlay: String, CaseIterable, Identifiable, Codable {

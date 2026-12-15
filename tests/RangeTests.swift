@@ -106,7 +106,13 @@ struct RangeTests {
             #expect(abs(try await movie.load(.duration).seconds - (range.upperBound - range.lowerBound)) < 0.04)
             let frame = try await AVAssetImageGenerator(asset: movie).image(at: .zero)
             #expect(RenderTests.pixel(CIImage(cgImage: frame.image), x: 540, y: 540)[0] > 210)
-            #expect(try await movie.loadTracks(withMediaType: .audio).isEmpty == !audible, "\(name)")
+            // Both carry a stereo track. The quiet excerpt's track is silent for its whole length.
+            let audio = try #require(try await movie.loadTracks(withMediaType: .audio).first, "\(name)")
+            #expect(abs(try await audio.load(.timeRange).duration.seconds - (range.upperBound - range.lowerBound)) < 0.04)
+            if !audible {
+                let level = try await AudioAnalysis.scan(url, start: 0, end: 0.8, waveformOnly: true)
+                #expect(!level.peaks.isEmpty && level.peaks.allSatisfy { $0 < 0.001 })
+            }
             if audible {
                 let level = try await AudioAnalysis.scan(url, start: 0, end: 0.6, waveformOnly: true)
                 let half = level.peaks.count / 2

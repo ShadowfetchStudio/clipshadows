@@ -217,7 +217,7 @@ private struct ExportSheet: View {
                       systemImage: "crop").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Text(store.hasAudio ? "Stereo mix · 48 kHz" : "No audible tracks").font(.callout).foregroundStyle(.secondary)
+                Text(store.hasAudio ? "Stereo mix · 48 kHz" : "Silent stereo track · 48 kHz").font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(batch ? "Choose Folder…" : "Export…") {

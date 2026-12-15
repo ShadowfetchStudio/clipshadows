@@ -71,6 +71,7 @@ enum HardwareExporter {
         burnCaptions: Bool = true,
         range: Range<Double>? = nil,
         ledger: StagingLedger? = nil,
+        includeSilentAudio: Bool? = nil,
         onProgress: @escaping @Sendable (Double, String) -> Void
     ) async throws {
         try Task.checkCancellation()
@@ -169,8 +170,9 @@ enum HardwareExporter {
                 audioTracks.append(track)
             }
         }
-        var audioOutput: AVAssetReaderAudioMixOutput?
+        var nextAudio: (() throws -> CMSampleBuffer?)?
         var audioInput: AVAssetWriterInput?
+        let wantsAudio = !audioTracks.isEmpty || (includeSilentAudio ?? codec.expectsAudio)
         if !audioTracks.isEmpty {
             let aOut = AVAssetReaderAudioMixOutput(audioTracks: audioTracks, audioSettings: [
                 AVFormatIDKey: kAudioFormatLinearPCM,
@@ -185,8 +187,13 @@ enum HardwareExporter {
             aOut.alwaysCopiesSampleData = false
             guard reader.canAdd(aOut) else { throw EditorError("Cannot configure the audio reader.") }
             reader.add(aOut)
-            audioOutput = aOut
-
+            nextAudio = { aOut.copyNextSampleBuffer() }
+        } else if wantsAudio {
+            // Delivery formats expect a stereo track. A picture-only movie or excerpt carries silence.
+            var silence = try SilenceSource(from: start, to: end)
+            nextAudio = { try silence.next() }
+        }
+        if wantsAudio {
             let audioWriteSettings: [String: Any] = (codec == .proRes422HQ)
                 ? [
                     AVFormatIDKey: kAudioFormatLinearPCM,
@@ -246,8 +253,8 @@ enum HardwareExporter {
                 }
                 advanced = true
             }
-            if !finishedAudio, let audioOutput, let audioInput, audioInput.isReadyForMoreMediaData {
-                if let sample = audioOutput.copyNextSampleBuffer() {
+            if !finishedAudio, let nextAudio, let audioInput, audioInput.isReadyForMoreMediaData {
+                if let sample = try nextAudio() {
                     guard audioInput.append(sample) else { throw writer.error ?? EditorError("An audio sample could not be written.") }
                 } else {
                     finishedAudio = true
@@ -281,7 +288,7 @@ enum HardwareExporter {
               abs(renderedLength.seconds - totalDur) <= 1.0 / Double(fps.rawValue) + 0.01 else {
             throw EditorError("The rendered movie has an unexpected size or duration.")
         }
-        if !audioTracks.isEmpty, try await result.loadTracks(withMediaType: .audio).isEmpty {
+        if audioInput != nil, try await result.loadTracks(withMediaType: .audio).isEmpty {
             throw EditorError("The movie is missing its audio mix.")
         }
         try destination.commit()
@@ -299,5 +306,55 @@ enum HardwareExporter {
         let text = try SubtitleFile.serialize(captions, as: format)
         try Data(text.utf8).write(to: destination.staging, options: .withoutOverwriting)
         try destination.commit()
+    }
+}
+
+/// Silent 48 kHz 16-bit stereo PCM in tenth-of-a-second buffers, timed from `start` to `end`.
+struct SilenceSource {
+    static let rate: Int32 = 48_000
+    private let format: CMAudioFormatDescription
+    private let start: CMTime
+    private let total: Int64
+    private var written: Int64 = 0
+
+    init(from start: CMTime, to end: CMTime) throws {
+        var description = AudioStreamBasicDescription(
+            mSampleRate: Double(Self.rate), mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kLinearPCMFormatFlagIsSignedInteger | kLinearPCMFormatFlagIsPacked,
+            mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 2,
+            mBitsPerChannel: 16, mReserved: 0)
+        var format: CMAudioFormatDescription?
+        guard CMAudioFormatDescriptionCreate(allocator: kCFAllocatorDefault, asbd: &description, layoutSize: 0, layout: nil,
+                                             magicCookieSize: 0, magicCookie: nil, extensions: nil,
+                                             formatDescriptionOut: &format) == noErr, let format else {
+            throw EditorError("Cannot prepare a silent audio track.")
+        }
+        self.format = format
+        self.start = start
+        total = max(0, Int64(((end - start).seconds * Double(Self.rate)).rounded()))
+    }
+
+    mutating func next() throws -> CMSampleBuffer? {
+        let count = min(Int64(Self.rate / 10), total - written)
+        guard count > 0 else { return nil }
+        let bytes = Int(count) * 4
+        var block: CMBlockBuffer?
+        guard CMBlockBufferCreateWithMemoryBlock(allocator: kCFAllocatorDefault, memoryBlock: nil, blockLength: bytes,
+                                                 blockAllocator: kCFAllocatorDefault, customBlockSource: nil,
+                                                 offsetToData: 0, dataLength: bytes, flags: kCMBlockBufferAssureMemoryNowFlag,
+                                                 blockBufferOut: &block) == noErr, let block,
+              CMBlockBufferFillDataBytes(with: 0, blockBuffer: block, offsetIntoDestination: 0, dataLength: bytes) == noErr else {
+            throw EditorError("Cannot prepare a silent audio track.")
+        }
+        var sample: CMSampleBuffer?
+        let time = start + CMTime(value: written, timescale: Self.rate)
+        guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: kCFAllocatorDefault, dataBuffer: block,
+                                                                   formatDescription: format, sampleCount: CMItemCount(count),
+                                                                   presentationTimeStamp: time, packetDescriptions: nil,
+                                                                   sampleBufferOut: &sample) == noErr, let sample else {
+            throw EditorError("Cannot prepare a silent audio track.")
+        }
+        written += count
+        return sample
     }
 }

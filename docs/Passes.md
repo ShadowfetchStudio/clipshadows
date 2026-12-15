@@ -290,3 +290,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CompositionTests
 - **Files** Sources/ClipShadows/CompositionBuilder.swift, tests/CompositionTests.swift, tests/MediaFixtures.swift
 - **Next** Give excerpts and picture-only projects a silent stereo track.
+
+## 030 · Give movies without sound a silent stereo track · 2026-12-15 · PASS
+
+- **Problem** A project or marked range with no sound exported with no audio track (pass 025). Upload services and editing applications expect a stereo track in MP4 and ProRes deliveries, and a paired social export could be rejected or show no sound controls.
+- **Change** Every delivery preset declares expectsAudio. When no audio has media in the exported span, the exporter writes timed 48 kHz 16-bit stereo silence from start to end through the same AAC or 24-bit PCM encoder, and validation requires the audio track. Callers can still request a picture-only movie. The export sheet says Silent stereo track.
+- **Evidence** Before the change the quiet 0.6 to 1.4 s excerpt and an H.264 export of footage without sound had no audio track. Afterwards H.264 and ProRes exports of a still carry a 2-second 48 kHz stereo track whose decoded peaks are all below 0.001, the quiet excerpt carries 0.8 s of silence, the excerpt that reaches music is unchanged, and includeSilentAudio false still omits the track.
+- **Checks** planner 11 tests passed (0.1s), focused 24 tests passed (10.1s), full 84 tests passed (3.4s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** ExportTests, RangeTests
+- **Files** Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/Models.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/ExportTests.swift, tests/RangeTests.swift
+- **Next** Explain disk-full, removed-destination and cancelled exports in plain words.

@@ -40,6 +40,35 @@ struct ExportTests {
         #expect(RenderTests.pixel(CIImage(cgImage: result.image), x: 100, y: 100)[0] > 220)
     }
 
+    @Test(arguments: [ExportCodecPreset.h264, .proRes422HQ])
+    func pictureOnlyMoviesCarryASilentStereoTrack(codec: ExportCodecPreset) async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let red = try fixture.still("red", color: .red)
+        var draft = ClipProject()
+        draft.mediaPool = [red]
+        draft.append(red)
+        let p = draft
+        #expect(codec.expectsAudio)
+        let url = fixture.root.appending(path: "silent.\(codec.fileExtension)")
+        try await HardwareExporter.export(project: p, resolveURL: fixture.resolver(p), codec: codec,
+                                          canvas: .square1x1, fps: .fps30, destinationURL: url) { _, _ in }
+        let movie = AVURLAsset(url: url)
+        let track = try #require(try await movie.loadTracks(withMediaType: .audio).first)
+        let format = try #require(try await track.load(.formatDescriptions).first)
+        let stream = try #require(format.audioStreamBasicDescription)
+        #expect(stream.mChannelsPerFrame == 2 && stream.mSampleRate == 48_000)
+        #expect(abs(try await track.load(.timeRange).duration.seconds - 2) < 0.03)
+        let level = try await AudioAnalysis.scan(url, start: 0, end: 2, waveformOnly: true)
+        #expect(!level.peaks.isEmpty && level.peaks.allSatisfy { $0 < 0.001 })
+        // Callers can still ask for a picture-only movie.
+        let bare = fixture.root.appending(path: "bare.\(codec.fileExtension)")
+        try await HardwareExporter.export(project: p, resolveURL: fixture.resolver(p), codec: codec,
+                                          canvas: .square1x1, fps: .fps30, destinationURL: bare,
+                                          includeSilentAudio: false) { _, _ in }
+        #expect(try await AVURLAsset(url: bare).loadTracks(withMediaType: .audio).isEmpty)
+    }
+
     @Test func captionsCanBeBurnedInOrOmittedWithoutChangingDuration() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -102,8 +131,9 @@ struct ExportTests {
         try await HardwareExporter.export(project: project, resolveURL: fixture.resolver(project),
                                           codec: .h264, canvas: .socialVertical9x16, fps: .fps30, destinationURL: url, replace: true) { _, _ in }
         let asset = AVURLAsset(url: url)
+        // Footage without sound now carries a silent stereo track (pass 030).
         let tracks = try await asset.loadTracks(withMediaType: .audio)
-        #expect(tracks.isEmpty)
+        #expect(tracks.count == 1)
         #expect(try await asset.load(.duration).seconds > 0.1)
     }
 
