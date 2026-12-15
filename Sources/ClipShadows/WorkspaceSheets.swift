@@ -412,7 +412,7 @@ private struct ShortcutSheet: View {
         ("Name marker at playhead", "⇧M"), ("Find in timeline", "⇧⌘F"),
         ("Find in the sidebar", "⌘F"), ("Add caption", "⌘T"),
         ("Edit, color or captions", "⌘1  ⌘2  ⌘3"), ("Library or inspector", "⌥⌘1  ⌥⌘2"),
-        ("Show or hide timeline", "⌥⌘3"), ("Mark clip range", "X"),
+        ("Show or hide timeline", "⌥⌘3"), ("Mark clip under playhead", "X"),
         ("Undo or redo", "⌘Z  ⇧⌘Z"), ("Export", "⌘E")
     ]
 

@@ -53,8 +53,21 @@ extension ClipProject {
 
     func splitTarget(at time: Double, selected: UUID?) -> TimelineClip? {
         let t = frame(time)
-        let editable = clips.filter { t > $0.timelineStart + 0.0001 && t < $0.timelineEnd - 0.0001 }
-        return editable.first { $0.id == selected } ?? editable.first { $0.track == .videoMain } ?? editable.first
+        return preferred(clips.filter { t > $0.timelineStart + 0.0001 && t < $0.timelineEnd - 0.0001 }, selected: selected)
+    }
+
+    /// The clip a playhead command acts on. Unlike Split it includes a clip's first frame, so at
+    /// a cut the incoming clip is under the playhead, and the outgoing clip's end is excluded.
+    func clipUnderPlayhead(at time: Double, selected: UUID?) -> TimelineClip? {
+        guard time.isFinite else { return nil }
+        return preferred(clips.filter { time >= $0.timelineStart - 0.0001 && time < $0.timelineEnd - 0.0001 },
+                         selected: selected)
+    }
+
+    /// Prefer the selected clip, then the main video track, as Final Cut Pro prefers the
+    /// primary storyline unless a connected clip is selected.
+    private func preferred(_ candidates: [TimelineClip], selected: UUID?) -> TimelineClip? {
+        candidates.first { $0.id == selected } ?? candidates.first { $0.track == .videoMain } ?? candidates.first
     }
 
     @discardableResult

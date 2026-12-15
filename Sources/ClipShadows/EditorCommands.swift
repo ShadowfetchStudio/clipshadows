@@ -112,8 +112,8 @@ struct EditorCommands: Commands {
             Group {
                 Button("Set Range Start") { store.markIn() }.keyboardShortcut("i", modifiers: [])
                 Button("Set Range End") { store.markOut() }.keyboardShortcut("o", modifiers: [])
-                Button("Mark Clip Range") { store.markSelectedClip() }
-                    .keyboardShortcut("x", modifiers: []).disabled(store.selectedClip == nil)
+                Button("Mark Clip Range") { store.markClip() }
+                    .keyboardShortcut("x", modifiers: []).disabled(store.clipRangeTarget == nil)
                 Button("Clear Range") { store.exportRange = nil }
                     .keyboardShortcut("x", modifiers: [.option]).disabled(store.exportRange == nil)
             }.disabled(!store.hasTimeline)

@@ -26,7 +26,7 @@ struct RangeTests {
         editor.markIn()
         #expect(editor.exportRange == 3.0..<5.0)
         editor.selectClip(editor.project.clips[0].id)
-        editor.markSelectedClip()
+        editor.markClip()
         #expect(editor.exportRange == 0.0..<5.0)
         editor.newProject(named: "New selection", canvas: .square1x1, fps: .fps30)
         #expect(editor.exportRange == nil)
@@ -201,7 +201,7 @@ struct RangeTests {
         let clip = try #require(editor.project.clips.first)
         #expect(abs(clip.timelineEnd * 30 - (clip.timelineEnd * 30).rounded()) > 0.1)
         editor.selectClip(clip.id)
-        editor.markSelectedClip()
+        editor.markClip()
         let range = try #require(editor.exportRange)
         for bound in [range.lowerBound, range.upperBound] {
             #expect(abs(bound * 30 - (bound * 30).rounded()) < 1e-9)
@@ -219,5 +219,78 @@ struct RangeTests {
         let partial = try #require(ExportRange.snap(0.5 ..< 1.01, fps: 30, duration: 1.01))
         #expect(partial.upperBound == 1.0)
         #expect(ExportRange.snap(0 ..< 1, fps: 30, duration: 0) == nil)
+    }
+
+    /// X marks the shot under the playhead, as Final Cut Pro does, even when another shot was
+    /// selected when the project opened. Off every clip it falls back to the selection.
+    @Test @MainActor func markClipFollowsThePlayheadAcrossRetimedShots() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.edit("Setup") {
+            $0 = Fixture.project(count: 3)
+            // Shot 2 is retimed so both of its edges fall between frames.
+            $0.clips[1].speed = 0.7
+            $0.clips[2].timelineStart = $0.clips[1].timelineEnd
+            var music = $0.clips[0]
+            music.id = UUID()
+            music.track = .audioMusic
+            music.sourceEnd = 9.5
+            $0.clips.append(music)
+        }
+        let shots = editor.project.clips
+        func marks(_ clip: TimelineClip) -> Range<Double>? {
+            ExportRange.snap(clip.timelineStart..<clip.timelineEnd, fps: 30, duration: editor.project.totalDuration)
+        }
+        // A project opens with its first clip selected. Play into shot 3 and press X.
+        editor.selectClip(shots[0].id)
+        editor.seek(to: shots[2].timelineStart + 1.5)
+        editor.isPlaying = true
+        editor.markClip()
+        #expect(editor.exportRange == marks(shots[2]))
+        #expect(editor.selectedClipId == shots[2].id, "the highlighted clip is the marked clip")
+        #expect(editor.isPlaying, "marking does not stop playback")
+        editor.pause()
+
+        // Inside the retimed shot the marks cover whole frames of its span.
+        editor.seek(to: shots[1].timelineStart + 2)
+        editor.markClip()
+        let retimed = try #require(editor.exportRange)
+        #expect(retimed == marks(shots[1]))
+        for bound in [retimed.lowerBound, retimed.upperBound] {
+            #expect(abs(bound * 30 - (bound * 30).rounded()) < 1e-9)
+        }
+
+        // At a cut the incoming shot is under the playhead.
+        editor.seek(to: shots[1].timelineStart)
+        editor.markClip()
+        #expect(editor.exportRange == marks(shots[1]))
+        editor.seek(to: shots[2].timelineStart)
+        editor.markClip()
+        #expect(editor.exportRange == marks(shots[2]))
+
+        // The main video track wins over overlapping sound unless the sound is selected.
+        editor.seek(to: 2)
+        editor.markClip()
+        #expect(editor.exportRange == marks(shots[0]))
+        editor.selectClip(shots[3].id)
+        editor.markClip()
+        #expect(editor.exportRange == marks(shots[3]))
+        #expect(editor.selectedClipId == shots[3].id)
+
+        // At the very end no clip is under the playhead. Use the selection.
+        editor.selectClip(shots[1].id)
+        editor.seek(to: editor.project.totalDuration)
+        #expect(editor.playhead == editor.project.totalDuration)
+        editor.markClip()
+        #expect(editor.exportRange == marks(shots[1]))
+        #expect(editor.selectedClipId == shots[1].id)
+
+        // With nothing selected and no clip under the playhead there is nothing to mark.
+        editor.exportRange = nil
+        editor.selectClip(nil)
+        #expect(editor.clipRangeTarget == nil)
+        editor.markClip()
+        #expect(editor.exportRange == nil)
     }
 }

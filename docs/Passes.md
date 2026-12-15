@@ -569,3 +569,23 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** DeliveryTests, InterfaceTests, PlaybackDeliveryTests, ReleaseTests
 - **Files** Resources/Info.plist, tests/ReleaseTests.swift
 - **Next** Compare idle and contended startup, and repeat with a large returning library on a second Mac.
+
+## 058 · Mark the clip under the playhead with X · 2026-12-15 · FAIL
+
+- **Problem** After opening a project the first clip stays selected, so playing into shot 3 and pressing X marked shot 1.
+- **Change** X now marks the clip under the playhead, preferring the selected clip and then the main video track as Split does, includes the incoming clip at a cut, highlights the marked clip and falls back to the selection only when no clip is under the playhead.
+- **Evidence** The new RangeTests case failed five expectations with the old selection-based command, including shot 3 and the retimed shot, and now passes.
+- **Checks** planner 12 tests passed (0.1s), focused 23 tests passed (6.4s), full 154 tests failed (6.6s)
+- **Regression** ExcerptTests, RangeTests, ReleaseTests
+- **Files** Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/TimelineEditing.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/ExcerptTests.swift, tests/RangeTests.swift, tests/WorkspaceTests.swift
+- **Next** Check X during playback in the signed app and decide whether the captions page should mark the linked clip.
+
+## 059 · Allow unreleased notes above the current build · 2026-12-15 · PASS
+
+- **Problem** Pass 058 failed ReleaseTests because the changelog's first heading was Unreleased rather than the 1.6.0 build 7 release.
+- **Change** ReleaseTests skips an Unreleased heading and still requires the first versioned heading to match Info.plist, so changes can be described before a version bump.
+- **Evidence** The full suite failed two ReleaseTests expectations with the Unreleased heading and passes after the change.
+- **Checks** planner 12 tests passed (0.1s), focused 14 tests passed (3.2s), full 154 tests passed (6.0s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** RangeTests, ReleaseTests
+- **Files** Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/TimelineEditing.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/ExcerptTests.swift, tests/RangeTests.swift, tests/ReleaseTests.swift, tests/WorkspaceTests.swift
+- **Next** Rename the Unreleased heading when the next build is assigned.

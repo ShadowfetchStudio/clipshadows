@@ -49,7 +49,7 @@ On first launch the window offers **Import Media…** and **Try a Sample**. Drop
 2. Click the middle shot, press **⌘B** to split it at the playhead and **⌘Z** to undo.
 3. Control-click a photo in Media and choose **Add Picture in Picture at Playhead**. Use **Transform** in the inspector to place it. Turn on **Animate** to adjust the start and end frames.
 4. Open **Color** to apply a look to the selected picture or the entire timeline. Open **Captions** to edit a line or find and replace text.
-5. Select a shot and press **X**, or press **I** and **O** to mark your own range. Press **⌘E** to export the selection or the entire project.
+5. Move the playhead into a shot and press **X** to mark it, or press **I** and **O** to mark your own range. Press **⌘E** to export the selection or the entire project.
 
 In **Captions**, Delete affects the selected caption. Clip commands are disabled until you select a clip or return to **Edit**. Transcribe uses the source of a linked caption or the previously selected clip if it has sound. Check the source name in the transcription sheet before starting.
 
@@ -96,7 +96,7 @@ Playback and export share a Rec. 709 compositor. The 720p and 1080p preview sett
 | Add marker · Jump between markers | M · ⌥← or ⌥→ |
 | Toggle snapping · Zoom in or out · Zoom to fit | N · ⌘= or ⌘− (or pinch) · ⇧Z |
 | Add caption · Switch workspaces | ⌘T · ⌘1, ⌘2, ⌘3 |
-| Mark range · Mark clip · Clear range | I then O · X · ⌥X |
+| Mark range · Mark clip under playhead · Clear range | I then O · X · ⌥X |
 | Name marker at playhead · Find in timeline | ⇧M · ⇧⌘F |
 | Find in the sidebar | ⌘F |
 | Show or hide library · Inspector · Timeline | ⌥⌘1 · ⌥⌘2 · ⌥⌘3 |

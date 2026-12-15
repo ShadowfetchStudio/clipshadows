@@ -84,7 +84,7 @@ struct TimelineTools: View {
             Menu {
                 Button("Set Range Start (I)") { store.markIn() }
                 Button("Set Range End (O)") { store.markOut() }
-                Button("Mark Clip Range (X)") { store.markSelectedClip() }.disabled(store.selectedClip == nil)
+                Button("Mark Clip Range (X)") { store.markClip() }.disabled(store.clipRangeTarget == nil)
                 Button("Clear Range (⌥X)") { store.exportRange = nil }.disabled(store.exportRange == nil)
             } label: { Label("Range", systemImage: "selection.pin.in.out") }
             .fixedSize().disabled(!store.hasTimeline).help("Mark a range for export")

@@ -45,8 +45,9 @@ struct ExcerptTests: Sendable {
         defer { f.cleanUp() }
         let store = EditorStore(root: f.root, previewEnabled: false)
         store.makeProject(Fixture.project())
-        store.selectClip(store.project.clips[1].id)
-        store.markSelectedClip()
+        store.seek(to: 7)
+        store.markClip()
+        #expect(store.selectedClipId == store.project.clips[1].id)
         store.deleteSelectedClip()
         #expect(store.exportRange == nil)
         store.undoManager.undo()

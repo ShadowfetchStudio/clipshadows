@@ -121,7 +121,7 @@ struct WorkspaceTests {
         editor.showPage(.captions)
         #expect(!editor.hasSelection)
         #expect(editor.transcriptionClip == original[1])
-        editor.markSelectedClip()
+        editor.markClip()
         #expect(editor.exportRange == nil)
         editor.duplicateSelectedClip()
         editor.splitSelectedOrPlayhead()

@@ -17,8 +17,17 @@ extension EditorStore {
         exportRange = (previous < end ? previous : 0)..<end
     }
 
-    func markSelectedClip() {
-        guard let clip = selectedClip else { return }
+    /// X marks the clip under the playhead, chosen as Split chooses it. Only when the playhead
+    /// is over no clip, as at the very end, does it use the selected clip.
+    var clipRangeTarget: TimelineClip? {
+        guard page != .captions else { return nil }
+        return project.clipUnderPlayhead(at: playhead, selected: selectedClipId) ?? selectedClip
+    }
+
+    func markClip() {
+        guard let clip = clipRangeTarget else { return }
+        // Highlight the clip that was marked, as Split highlights the clip it creates.
+        if clip.id != selectedClipId { selectClip(clip.id) }
         // A retimed clip can end between frames. Mark whole project frames.
         exportRange = ExportRange.snap(clip.timelineStart..<clip.timelineEnd, fps: project.fps.rawValue,
                                        duration: project.totalDuration)

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **X** marks the shot under the playhead and highlights it, as in Final Cut Pro. Previously it marked the selected clip, which after opening a project was the first shot. At a cut it marks the incoming shot. When the playhead is over no clip, such as at the very end, X still marks the selected clip.
+
 ## 1.6.0 · Build 7 — 2026-12-15
 
 - Start an empty project without initializing the playback clock or drawing unused tracks. Add a caption, import subtitles or open an existing project from the timeline strip.

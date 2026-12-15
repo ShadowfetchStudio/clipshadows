@@ -10,7 +10,8 @@ struct ReleaseTests {
         let version = try #require(info["CFBundleShortVersionString"] as? String)
         let build = try #require(info["CFBundleVersion"] as? String)
         let notes = try String(contentsOf: root.appending(path: "CHANGELOG.md"), encoding: .utf8)
-        let heading = try #require(notes.split(separator: "\n").first { $0.hasPrefix("## ") })
+        // Changes for the next build collect under Unreleased until its version is assigned.
+        let heading = try #require(notes.split(separator: "\n").first { $0.hasPrefix("## ") && $0 != "## Unreleased" })
         #expect(heading.hasPrefix("## \(version) "))
         #expect(heading.contains("Build \(build) "))
         let readme = try String(contentsOf: root.appending(path: "README.md"), encoding: .utf8)
