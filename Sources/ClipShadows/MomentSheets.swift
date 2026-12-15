@@ -47,8 +47,14 @@ struct MomentSearchSheet: View {
     @State private var focus = true
     @State private var results: [MomentIndex.Hit] = []
     @State private var cursor = 0
+    @State private var displayedQuery: String?
+    @State private var pendingReturn: String?
+
+    private var ready: Bool { displayedQuery == query }
+    private var visible: [MomentIndex.Hit] { ready ? results : [] }
 
     private func choose(_ item: MomentIndex.Hit) {
+        guard ready else { return }
         store.jump(to: item)
         dismiss()
     }
@@ -58,7 +64,8 @@ struct MomentSearchSheet: View {
         case #selector(NSResponder.moveDown(_:)): cursor = min(cursor + 1, max(0, results.count - 1))
         case #selector(NSResponder.moveUp(_:)): cursor = max(0, cursor - 1)
         case #selector(NSResponder.insertNewline(_:)):
-            if results.indices.contains(cursor) { choose(results[cursor]) }
+            if !ready { pendingReturn = query }
+            else if results.indices.contains(cursor) { choose(results[cursor]) }
         case #selector(NSResponder.cancelOperation(_:)): dismiss()
         default: return false
         }
@@ -70,7 +77,7 @@ struct MomentSearchSheet: View {
             HStack {
                 Text("Find in Timeline").font(.headline)
                 Spacer()
-                Text("\(results.count) \(results.count == 1 ? "result" : "results")")
+                Text(ready ? "\(results.count) \(results.count == 1 ? "result" : "results")" : "Searching…")
                     .foregroundStyle(.secondary).monospacedDigit()
             }
             FilterField(prompt: "Markers, clips and captions", text: $query, request: $focus, command: command)
@@ -79,7 +86,7 @@ struct MomentSearchSheet: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 2) {
-                        ForEach(results, id: \.id) { item in
+                        ForEach(visible, id: \.id) { item in
                             result(item, selected: results.indices.contains(cursor) && results[cursor].id == item.id)
                                 .id(item.id)
                         }
@@ -87,7 +94,9 @@ struct MomentSearchSheet: View {
                 }
                 .frame(height: 264)
                 .overlay {
-                    if results.isEmpty {
+                    if !ready {
+                        ProgressView().controlSize(.small).accessibilityLabel("Searching timeline")
+                    } else if results.isEmpty {
                         ContentUnavailableView("No Matches", systemImage: "magnifyingglass",
                             description: Text("Try a shorter name or a phrase from a caption."))
                     }
@@ -95,7 +104,7 @@ struct MomentSearchSheet: View {
                 .onChange(of: cursor) { _, i in
                     if results.indices.contains(i) { proxy.scrollTo(results[i].id) }
                 }
-                .onChange(of: query) { _, _ in
+                .onChange(of: displayedQuery) { _, _ in
                     if let first = results.first { proxy.scrollTo(first.id, anchor: .top) }
                 }
             }
@@ -107,20 +116,33 @@ struct MomentSearchSheet: View {
                 Button("Go to Frame") {
                     if results.indices.contains(cursor) { choose(results[cursor]) }
                 }
-                .keyboardShortcut(.defaultAction).disabled(results.isEmpty)
+                .keyboardShortcut(.defaultAction).disabled(visible.isEmpty)
             }
         }
         .padding(18).frame(width: 510)
-        .onAppear {
-            index = MomentIndex(project)
-            filter(query)
+        .task {
+            // The sheet owns one immutable snapshot. Typing during preparation
+            // should not restart indexing.
+            index = try? await MomentIndex.prepare(project)
         }
-        .onChange(of: query) { _, text in filter(text) }
-    }
-
-    private func filter(_ text: String) {
-        results = index?.matches(text) ?? []
-        cursor = 0
+        .onChange(of: query) { _, value in
+            if pendingReturn != value { pendingReturn = nil }
+            cursor = 0
+        }
+        .task(id: index == nil ? nil : query) {
+            let requested = query
+            // Both operations can only throw cancellation. A superseded task
+            // must never navigate or replace the newer results.
+            guard let index, let hits = try? await index.search(requested),
+                  !Task.isCancelled, requested == query else { return }
+            results = hits
+            displayedQuery = requested
+            cursor = 0
+            if pendingReturn == requested {
+                pendingReturn = nil
+                if let first = hits.first { choose(first) }
+            }
+        }
     }
 
     private func result(_ item: MomentIndex.Hit, selected: Bool) -> some View {

@@ -449,3 +449,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** HistoryTests, LibraryTests, PackageTests, RecoveryTests
 - **Files** Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/ProjectLibrary.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/AutosaveTests.swift, tests/HistoryTests.swift, tests/InterfaceTests.swift, tests/LibraryTests.swift, tests/PackageTests.swift, tests/ProjectBoundsTests.swift, tests/RecoveryTests.swift
 - **Next** Inspect the picker with mixed healthy and missing primary files.
+
+## 046 · Move transcript lookup off the main actor · 2026-12-15 · PASS
+
+- **Problem** A 20000-cue build and lookup blocked the main actor for about 106 ms in isolated debug runs.
+- **Change** Prepare one index off the main actor. Cancel superseded queries and publish only the requested text. Hold Return until its results arrive.
+- **Evidence** Three isolated debug probes measured gaps of 3.10, 3.06 and 3.06 ms. One mixed run with window creation reached 175 ms. A cancelled query cannot publish incomplete results.
+- **Checks** planner 12 tests passed (0.1s), focused 17 tests passed (5.4s), full 144 tests passed (56.7s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** InterfaceTests, MomentTests, TranscriptTests
+- **Files** Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, tests/TranscriptTests.swift
+- **Next** Check a long middle match, keyboard search, recovery and release layout in each appearance.

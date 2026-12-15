@@ -6,8 +6,8 @@ struct MarkerDraft: Hashable {
     let existing: TimelineMarker?
 }
 
-struct MomentIndex {
-    struct Hit: Identifiable {
+struct MomentIndex: Sendable {
+    struct Hit: Identifiable, Sendable {
         enum Source: Int { case marker, clip, caption }
         struct ID: Hashable {
             let source: Source
@@ -22,18 +22,34 @@ struct MomentIndex {
 
     private let rows: [Hit]
 
+    // Nonisolated async entry points keep folding and matching off the main actor
+    // and inherit cancellation from the view task.
+    static func prepare(_ project: ClipProject) async throws -> Self {
+        try Task.checkCancellation()
+        let index = Self(project)
+        try Task.checkCancellation()
+        return index
+    }
+
+    func search(_ text: String) async throws -> [Hit] {
+        try Task.checkCancellation()
+        let hits = matches(text)
+        try Task.checkCancellation()
+        return hits
+    }
+
     init(_ project: ClipProject) {
         let duration = project.totalDuration
         var hits: [Hit] = []
         func append(_ source: Hit.Source, _ id: UUID, _ time: Double, _ text: String) {
-            guard time <= duration else { return }
+            guard time <= duration, !Task.isCancelled else { return }
             hits.append(Hit(id: .init(source: source, uuid: id), projectID: project.id,
                             time: time, title: text, searchKey: Self.fold(text)))
         }
         for m in project.markers { append(.marker, m.id, m.time, m.name) }
         for c in project.clips { append(.clip, c.id, c.timelineStart, c.name) }
         for c in project.captions { append(.caption, c.id, c.startTime, c.text) }
-        rows = hits.sorted { $0.time < $1.time }
+        rows = Task.isCancelled ? [] : hits.sorted { $0.time < $1.time }
     }
 
     private static func fold(_ text: String) -> String {
@@ -42,7 +58,13 @@ struct MomentIndex {
 
     func matches(_ text: String) -> [Hit] {
         let query = Self.fold(text.trimmingCharacters(in: .whitespacesAndNewlines))
-        return query.isEmpty ? rows : rows.filter { $0.searchKey.contains(query) }
+        if query.isEmpty { return rows }
+        var found: [Hit] = []
+        for (i, hit) in rows.enumerated() {
+            if i.isMultiple(of: 128), Task.isCancelled { return [] }
+            if hit.searchKey.contains(query) { found.append(hit) }
+        }
+        return found
     }
 }
 
