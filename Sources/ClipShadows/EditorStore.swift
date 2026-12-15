@@ -4,7 +4,12 @@ import Foundation
 
 @MainActor
 final class EditorStore: ObservableObject {
-    @Published private(set) var project = ClipProject()
+    @Published private(set) var project = ClipProject() {
+        didSet {
+            if project.mediaPool != oldValue.mediaPool { refreshMediaIndex() }
+        }
+    }
+    private var mediaIndex: [UUID: MediaAsset] = [:]
     @Published private(set) var revision: ProjectLibrary.Revision?
     @Published private(set) var hasUnsavedChanges = false
     @Published var selectedClipId: UUID?
@@ -73,6 +78,7 @@ final class EditorStore: ObservableObject {
         } catch {
             errorBanner = "The last project couldn’t be opened. Its file is intact. Open Projects to recover a previous save."
         }
+        refreshMediaIndex()
         if previewEnabled {
             installPlayerObserver()
             schedulePreviewRebuild()
@@ -85,17 +91,27 @@ final class EditorStore: ObservableObject {
         undoManager.levelsOfUndo = 100
     }
 
+    private func refreshMediaIndex() {
+        mediaIndex = Dictionary(project.mediaPool.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    func media(for id: UUID) -> MediaAsset? { mediaIndex[id] }
+
     func resolveMediaURL(for id: UUID) -> URL? {
-        guard let asset = project.mediaPool.first(where: { $0.id == id }) else { return nil }
+        guard let asset = media(for: id) else { return nil }
         return ProjectLocation.mediaURL(asset.relativePath, in: mediaDir)
     }
 
     func resolver(for project: ClipProject) -> @Sendable (UUID) -> URL? {
-        let urls = Dictionary(uniqueKeysWithValues: project.mediaPool.compactMap { asset -> (UUID, URL)? in
-            guard let url = ProjectLocation.mediaURL(asset.relativePath, in: mediaDir) else { return nil }
-            return (asset.id, url)
-        })
-        return { urls[$0] }
+        // Snapshot names only. The composition task checks the filesystem off the UI
+        // thread and resolves each participating source once per build.
+        let directory = mediaDir
+        let used = Set(project.clips.lazy.map(\.mediaId))
+        let paths = Dictionary(uniqueKeysWithValues: project.mediaPool.lazy
+            .filter { used.contains($0.id) }.map { ($0.id, $0.relativePath) })
+        return { id in
+            paths[id].flatMap { ProjectLocation.mediaURL($0, in: directory) }
+        }
     }
 
     // MARK: Project lifecycle

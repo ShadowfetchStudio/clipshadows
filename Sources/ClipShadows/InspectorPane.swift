@@ -66,7 +66,7 @@ struct InspectorPane: View {
             else { value.transform = transform }
             binding.wrappedValue = value
         })
-        let media = store.project.mediaPool.first { $0.id == clip.mediaId }
+        let media = store.media(for: clip.mediaId)
         return VStack(spacing: 0) {
             InspectorSection("Timing", symbol: "clock") {
                 HStack {

@@ -17,7 +17,10 @@ enum CompositionBuilder {
         guard project.totalDuration > 0 else { throw EditorError("Add a clip or a caption first.") }
         let composition = AVMutableComposition()
         let assets = Dictionary(uniqueKeysWithValues: project.mediaPool.map { ($0.id, $0) })
+        var files: [UUID: URL] = [:]
         var sources: [UUID: AVURLAsset] = [:]
+        var pictures: [UUID: (track: AVAssetTrack, range: CMTimeRange, transform: CGAffineTransform)] = [:]
+        var sounds: [UUID: (track: AVAssetTrack, range: CMTimeRange)] = [:]
         var stills: [UUID: CIImage] = [:]
         var inputs: [AVMutableAudioMixInputParameters] = []
         var layers: [VisualLayer] = []
@@ -36,9 +39,18 @@ enum CompositionBuilder {
             var audioParameters: AVMutableAudioMixInputParameters?
             for (i, clip) in clips.enumerated() {
                 try Task.checkCancellation()
-                guard let media = assets[clip.mediaId], let url = resolveURL(clip.mediaId),
-                      FileManager.default.isReadableFile(atPath: url.path) else {
-                    throw EditorError("“\(clip.name)” is offline. Relink it in the media library.")
+                guard let media = assets[clip.mediaId] else {
+                    throw EditorError("No media entry for “\(clip.name)”.")
+                }
+                let url: URL
+                if let cached = files[media.id] {
+                    url = cached
+                } else {
+                    guard let file = resolveURL(media.id), FileManager.default.isReadableFile(atPath: file.path) else {
+                        throw EditorError("“\(clip.name)” is offline. Relink it in the media library.")
+                    }
+                    files[media.id] = file
+                    url = file
                 }
                 let start = time(clip.timelineStart)
                 let end = time(clip.timelineEnd)
@@ -63,14 +75,17 @@ enum CompositionBuilder {
                 let asset = sources[media.id] ?? AVURLAsset(url: url)
                 sources[media.id] = asset
                 if lane.isVideo {
-                    guard let source = try await asset.loadTracks(withMediaType: .video).first else {
+                    if pictures[media.id] == nil, let track = try await asset.loadTracks(withMediaType: .video).first {
+                        let (range, transform) = try await track.load(.timeRange, .preferredTransform)
+                        pictures[media.id] = (track, range, transform)
+                    }
+                    guard let (source, sourceRange, transform) = pictures[media.id] else {
                         throw EditorError("The video track in “\(clip.name)” is unavailable.")
                     }
                     // Alternating tracks let the previous shot remain visible under a dissolve.
                     let slot = i % 2
                     let output = try videoTracks[slot] ?? addTrack(.video)
                     videoTracks[slot] = output
-                    let sourceRange = try await source.load(.timeRange)
                     let actual = range.intersection(sourceRange)
                     guard !actual.isEmpty else { throw EditorError("“\(clip.name)” has no frames in this range.") }
                     try output.insertTimeRange(actual, of: source, at: start)
@@ -92,14 +107,16 @@ enum CompositionBuilder {
                         output.scaleTimeRange(CMTimeRange(start: end, duration: handle.duration),
                                               toDuration: time(clip.timelineEnd + tail) - end)
                     }
-                    let transform = try await source.load(.preferredTransform)
                     layers.append(VisualLayer(clip: clip, source: .movie(output.trackID, transform), end: clip.timelineEnd + tail))
                 }
                 if !clip.muted, clip.volume > 0, media.hasAudio {
-                    guard let source = try await asset.loadTracks(withMediaType: .audio).first else {
+                    if sounds[media.id] == nil, let track = try await asset.loadTracks(withMediaType: .audio).first {
+                        sounds[media.id] = (track, try await track.load(.timeRange))
+                    }
+                    guard let (source, sourceRange) = sounds[media.id] else {
                         throw EditorError("The audio track in “\(clip.name)” is unavailable.")
                     }
-                    let actual = range.intersection(try await source.load(.timeRange))
+                    let actual = range.intersection(sourceRange)
                     if actual.isEmpty { continue }
                     if audioTrack == nil {
                         let track = try addTrack(.audio)

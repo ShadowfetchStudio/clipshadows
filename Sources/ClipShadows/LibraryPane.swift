@@ -200,7 +200,7 @@ struct MediaRow: View {
             if offline {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).frame(width: 56, height: 38)
             } else {
-                Thumbnail(asset: asset, url: store.resolveMediaURL(for: asset.id))
+                Thumbnail(asset: asset, directory: store.mediaDir)
                     .frame(width: 58, height: 38).clipShape(RoundedRectangle(cornerRadius: 5))
             }
             VStack(alignment: .leading, spacing: 3) {
@@ -257,7 +257,7 @@ struct MediaRow: View {
 
 struct Thumbnail: View {
     let asset: MediaAsset
-    let url: URL?
+    let directory: URL
     var time: Double = 0
     var look: ColorLookPreset?
     @State private var image: CGImage?
@@ -277,7 +277,7 @@ struct Thumbnail: View {
         }
         .task(id: "\(asset.relativePath)-\(time)-\(look?.id ?? "")") {
             image = nil
-            guard asset.kind != .audio, let url else { return }
+            guard asset.kind != .audio, let url = ProjectLocation.mediaURL(asset.relativePath, in: directory) else { return }
             guard let thumbnail = try? await MediaPreviews.shared.thumbnail(for: asset, url: url, at: time),
                   !Task.isCancelled else { return }
             if let look, look != .neutral {
@@ -295,9 +295,8 @@ struct Thumbnail: View {
 struct LooksBrowser: View {
     @EnvironmentObject private var store: EditorStore
     private var media: MediaAsset? {
-        let id = store.selectedClip?.mediaId
-        return store.project.mediaPool.first { $0.id == id && $0.kind != .audio }
-            ?? store.project.mediaPool.first { $0.kind != .audio }
+        if let id = store.selectedClip?.mediaId, let asset = store.media(for: id), asset.kind != .audio { return asset }
+        return store.project.mediaPool.first { $0.kind != .audio }
     }
 
     var body: some View {
@@ -313,7 +312,7 @@ struct LooksBrowser: View {
                             VStack(spacing: 5) {
                                 Group {
                                     if let media {
-                                        Thumbnail(asset: media, url: store.resolveMediaURL(for: media.id), look: look)
+                                        Thumbnail(asset: media, directory: store.mediaDir, look: look)
                                     } else {
                                         Image(systemName: "photo").frame(maxWidth: .infinity, maxHeight: .infinity)
                                             .background(.quaternary)

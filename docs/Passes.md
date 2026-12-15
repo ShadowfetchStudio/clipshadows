@@ -171,3 +171,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** DeliveryTests, PackageTests, RenderTests
 - **Files** scripts/pass.py, scripts/test_pass.py
 - **Next** Profile playback with long mixed-format projects before deciding whether proxy media would help. Test live on-device Speech with permission on a supported Mac.
+
+## 018 · Resolve only active media when preparing large timelines · 2026-12-15 · PASS
+
+- **Problem** A six-minute timeline with three sources and a thousand unused library entries spent a median 61.4 milliseconds preparing paths on the main thread and looked up sources once per edit.
+- **Change** Snapshot path names for used assets, check each source once per build and reuse loaded video and audio track information. Index the current media and defer thumbnail and waveform path checks to their loading tasks.
+- **Evidence** The old build failed both lookup assertions. Across five alternating debug pairs, setup medians fell from 160.25 to 38.65 ms, path preparation from 61.41 to 0.28 ms and source resolutions from 360 to 3. Separate tests confirm relink, Undo, reopen and project changes refresh the index.
+- **Checks** planner 8 tests passed (0.1s), focused 21 tests passed (3.3s), full 67 tests passed (4.3s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 67 tests passed (47.1s)
+- **Regression** CompositionTests, ImportTests, ScaleTests
+- **Files** Sources/ClipShadows/CompositionBuilder.swift, Sources/ClipShadows/EditorSmartTools.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/Models.swift, Sources/ClipShadows/TimelineView.swift, tests/ScaleTests.swift
+- **Next** Test live speech on supported offline languages with the owner’s consent. Evaluate proxy media against real long-form 4K sources on additional Macs.

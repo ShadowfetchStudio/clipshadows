@@ -3,7 +3,7 @@ import Foundation
 extension EditorStore {
     var selectedHasAudio: Bool {
         guard let selectedClip else { return false }
-        return project.mediaPool.contains { $0.id == selectedClip.mediaId && $0.hasAudio }
+        return media(for: selectedClip.mediaId)?.hasAudio == true
     }
 
     func removeDeadAirOnSelectedClip(thresholdDb: Double = -36, minSilence: Double = 0.55) {

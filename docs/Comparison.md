@@ -16,6 +16,21 @@ Reviewed December 15, 2026. The baseline was a single-project SwiftUI editor. It
 | [Final Cut Pro transfers between Macs](https://support.apple.com/en-jo/guide/final-cut-pro/ver2ccd060e8/mac) and [Kdenlive project archives](https://docs.kdenlive.org/en/user_interface/menu/file_menu.html) gather an edit and its sources. | Moving one cut required copying the entire library. | Save one Finder package with the full files used by the timeline. Exclude unreferenced media and open a fresh editable copy each time. Verify failed imports leave the library intact. |
 | [Premiere Pro proxies](https://helpx.adobe.com/premiere/desktop/organize-media/ingest-proxy-workflow/create-proxies.html) and [Kdenlive project settings](https://docs.kdenlive.org/en/project_and_asset_management/project_settings/general_settings.html) separate editing cost from output quality. | Preview work was repeated on every change, and obsolete tasks could replace newer results. | Prioritize cancellable preview work and bounded caches. A separate proxy transcoder can wait for performance measurements on long source material. |
 
+## Six-minute preview check
+
+Run `swift test --filter ScaleTests` on a Mac. The test generates three source files and adds 1,000 unused entries to the library. It places 120 one-second video shots, 120 two-second stills and 120 two-second audio clips on parallel picture and sound tracks. It measures preparation of a 320 × 180 preview before any frames are played.
+
+Five alternating pairs of debug runs on the same Apple silicon Mac produced these medians. The baseline used the same fixture against [307ab42](https://github.com/ShadowfetchStudio/clipshadows/commit/307ab42). Each row has its own median, including elapsed time for the whole setup.
+
+| Work per build | Baseline | After reusing source information |
+| --- | ---: | ---: |
+| Prepare media paths | 61.408 ms | 0.279 ms |
+| Build the AVFoundation composition | 72.567 ms | 38.368 ms |
+| Total setup | 160.249 ms | 38.647 ms |
+| Resolve source URLs | 360 | 3 |
+
+The test prints times and checks source lookups, instruction counts, sound and duration. Elapsed time varies by hardware and workload. Playback frame rate and export speed require separate measurements.
+
 ## Engineering references
 
 - Apple’s [file and data type guidance](https://developer.apple.com/documentation/uniformtypeidentifiers/defining-file-and-data-types-for-your-app) informed the project package declaration and file extension.

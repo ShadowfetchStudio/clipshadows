@@ -275,8 +275,8 @@ struct ClipProject: Codable, Equatable {
     var updatedAt: Date = Date()
 
     var totalDuration: Double {
-        let clipEnd = clips.map(\.timelineEnd).max() ?? 0
-        let capEnd = captions.map(\.endTime).max() ?? 0
+        let clipEnd = clips.lazy.map(\.timelineEnd).max() ?? 0
+        let capEnd = captions.lazy.map(\.endTime).max() ?? 0
         return max(clipEnd, capEnd)
     }
 }

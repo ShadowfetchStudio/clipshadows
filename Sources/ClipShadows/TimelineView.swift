@@ -240,7 +240,7 @@ private struct ClipBlock: View {
     let height: CGFloat
     @State private var draft: TimelineClip?
     private var selected: Bool { store.selectedClipId == clip.id && store.selectedCaptionId == nil }
-    private var asset: MediaAsset? { store.project.mediaPool.first { $0.id == clip.mediaId } }
+    private var asset: MediaAsset? { store.media(for: clip.mediaId) }
 
     var body: some View {
         let current = draft ?? clip
@@ -282,13 +282,13 @@ private struct ClipBlock: View {
             let isVideo = clip.track.isVideo
             ZStack(alignment: .leading) {
                 if let asset, asset.hasAudio, !clip.muted {
-                    Waveform(asset: asset, url: store.resolveMediaURL(for: asset.id), clip: current, viewport: viewport)
+                    Waveform(asset: asset, directory: store.mediaDir, clip: current, viewport: viewport)
                         .frame(height: max(8, height - 4))
                         .opacity(isVideo ? 0.42 : 1.0)
                 }
                 HStack(spacing: 0) {
                     if isVideo, let asset, width > 95, height >= 27 {
-                        Thumbnail(asset: asset, url: store.resolveMediaURL(for: asset.id), time: clip.sourceStart)
+                        Thumbnail(asset: asset, directory: store.mediaDir, time: clip.sourceStart)
                             .frame(width: min(height * 1.75, 105), height: height)
                             .clipped()
                     }
@@ -389,7 +389,7 @@ private struct ClipBlock: View {
 
 private struct Waveform: View {
     let asset: MediaAsset
-    let url: URL?
+    let directory: URL
     let clip: TimelineClip
     let viewport: TimelineViewport
     @State private var peaks: [Float] = []
@@ -414,7 +414,7 @@ private struct Waveform: View {
             context.fill(path, with: .color(.white.opacity(0.72)))
         }
         .task(id: asset.relativePath) {
-            guard let url else { return }
+            guard let url = ProjectLocation.mediaURL(asset.relativePath, in: directory) else { return }
             peaks = (try? await MediaPreviews.shared.waveform(for: asset, url: url)) ?? []
         }
         .accessibilityHidden(true)
