@@ -589,3 +589,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** RangeTests, ReleaseTests
 - **Files** Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/TimelineEditing.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/ExcerptTests.swift, tests/RangeTests.swift, tests/ReleaseTests.swift, tests/WorkspaceTests.swift
 - **Next** Rename the Unreleased heading when the next build is assigned.
+
+## 060 · Match search words in any order · 2026-12-15 · PASS
+
+- **Problem** Find in Timeline compared the whole typed phrase, so river fox found nothing for the caption The fox crossed the river.
+- **Change** Split the folded query into words and require each in the same marker, clip name or caption, testing the longest first. Keep folding, cancellation checks and timeline order. Excerpts emphasize the phrase or else each word near the first match.
+- **Evidence** The new MomentTests case failed seven expectations before the change. measureRepeatedLookup took 65-78 ms for 100 queries over 2000 rows before and 70-88 ms after in debug builds.
+- **Checks** planner 12 tests passed (0.1s), focused 23 tests passed (9.8s), full 155 tests passed (6.2s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** MomentTests, TranscriptTests
+- **Files** Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, tests/MomentTests.swift
+- **Next** Consider ranking exact phrase matches above scattered words if long transcripts return too many results.

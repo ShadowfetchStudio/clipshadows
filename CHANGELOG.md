@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **X** marks the shot under the playhead and highlights it, as in Final Cut Pro. Previously it marked the selected clip, which after opening a project was the first shot. At a cut it marks the incoming shot. When the playhead is over no clip, such as at the very end, X still marks the selected clip.
+- **Find in Timeline** matches every word you type in any order, so “river fox” finds “The fox crossed the river”. Each word must appear in the same marker, clip name or caption. Case and accents are still ignored, and results stay in timeline order. Long captions emphasize each matching word.
 
 ## 1.6.0 · Build 7 — 2026-12-15
 

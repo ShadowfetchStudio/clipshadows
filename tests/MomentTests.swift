@@ -124,6 +124,47 @@ struct MomentTests {
         #expect(store.playhead == 0)
     }
 
+    /// Every typed word must appear in one moment's name or text, in any order. Folding still
+    /// ignores case, accents and width. Results stay in timeline order.
+    @Test func wordsMatchInAnyOrder() async throws {
+        var project = Fixture.project(count: 3)
+        project.clips[0].name = "Interview Zoë wide"
+        project.clips[1].name = "Wide shot"
+        project.clips[2].name = "Interview close"
+        project.markers = [TimelineMarker(time: 3, name: "Café opening scene")]
+        project.captions = [CaptionCue(id: UUID(), text: "The fox crossed the river", startTime: 6, endTime: 8)]
+        let index = MomentIndex(project)
+        #expect(index.matches("wide zoe").map(\.title) == ["Interview Zoë wide"])
+        #expect(index.matches("  ZOË \t  interview ").map(\.time) == [0])
+        #expect(index.matches("scene CAFE").map(\.time) == [3])
+        #expect(index.matches("river fox").map(\.time) == [6])
+        #expect(index.matches("fox crossed").map(\.time) == [6], "the typed phrase still matches")
+        #expect(index.matches("fox fox the").map(\.time) == [6], "repeated words are harmless")
+        #expect(index.matches("wide").map(\.time) == [0, 5], "one word keeps substring matching")
+        #expect(index.matches("interview").map(\.time) == [0, 10], "timeline order is unchanged")
+        #expect(index.matches("int wi").map(\.time) == [0], "each word can be a prefix")
+        // Each result is one marker, clip or caption. Words split across moments do not combine.
+        #expect(index.matches("wide river").isEmpty)
+        #expect(index.matches("zoe absent").isEmpty)
+
+        let excerpt = MomentIndex.excerpt("The fox crossed the river", matching: "river FOX")
+        let emphasized = excerpt.runs.filter { $0.inlinePresentationIntent == .stronglyEmphasized }
+            .map { String(excerpt[$0.range].characters) }
+        #expect(emphasized == ["fox", "river"])
+        #expect(String(excerpt.characters) == "The fox crossed the river")
+        let phrase = MomentIndex.excerpt("The fox crossed the river", matching: "fox crossed")
+        #expect(phrase.runs.filter { $0.inlinePresentationIntent == .stronglyEmphasized }
+            .map { String(phrase[$0.range].characters) } == ["fox crossed"])
+
+        // A superseded search returns nothing rather than a partial list.
+        let cancelled = Task {
+            while !Task.isCancelled { await Task.yield() }
+            return index.matches("river fox")
+        }
+        cancelled.cancel()
+        #expect(await cancelled.value.isEmpty)
+    }
+
     @Test func measureRepeatedLookup() {
         var project = Fixture.project(count: 1000)
         project.captions = (0..<1000).map { CaptionCue(id: UUID(), text: "Review take \($0)", startTime: Double($0), endTime: Double($0+1)) }

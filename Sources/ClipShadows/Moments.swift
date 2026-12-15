@@ -69,21 +69,34 @@ struct MomentIndex: Sendable {
     }
 
     /// Construct snippets only for visible rows. Keep the full title for speech and help.
+    /// Emphasize the typed phrase, or else each typed word near the earliest one.
     static func excerpt(_ title: String, matching query: String) -> AttributedString {
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty, let match = title.range(of: term,
-            options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
-        else { return AttributedString(title) }
-        let start = title.index(match.lowerBound, offsetBy: -12, limitedBy: title.startIndex) ?? title.startIndex
-        let end = title.index(match.upperBound, offsetBy: 38, limitedBy: title.endIndex) ?? title.endIndex
+        guard !term.isEmpty else { return AttributedString(title) }
+        var found = title.range(of: term, options: options, locale: .current).map { [$0] } ?? []
+        if found.isEmpty {
+            found = term.split(whereSeparator: \.isWhitespace)
+                .compactMap { title.range(of: $0, options: options, locale: .current) }
+                .sorted { $0.lowerBound < $1.lowerBound }
+        }
+        guard let first = found.first else { return AttributedString(title) }
+        let start = title.index(first.lowerBound, offsetBy: -12, limitedBy: title.startIndex) ?? title.startIndex
+        let end = title.index(first.upperBound, offsetBy: 38, limitedBy: title.endIndex) ?? title.endIndex
         func oneLine(_ part: Substring) -> String {
             part.map { $0.isNewline ? " " : String($0) }.joined()
         }
-        var result = AttributedString((start == title.startIndex ? "" : "…") + oneLine(title[start..<match.lowerBound]))
-        var emphasis = AttributedString(oneLine(title[match]))
-        emphasis.inlinePresentationIntent = .stronglyEmphasized
-        result += emphasis
-        result += AttributedString(oneLine(title[match.upperBound..<end]) + (end == title.endIndex ? "" : "…"))
+        var result = AttributedString(start == title.startIndex ? "" : "…")
+        var cursor = start
+        // Overlapping words keep the first emphasis. Words past the excerpt stay plain.
+        for match in found where match.lowerBound >= cursor && match.upperBound <= end {
+            result += AttributedString(oneLine(title[cursor..<match.lowerBound]))
+            var emphasis = AttributedString(oneLine(title[match]))
+            emphasis.inlinePresentationIntent = .stronglyEmphasized
+            result += emphasis
+            cursor = match.upperBound
+        }
+        result += AttributedString(oneLine(title[cursor..<end]) + (end == title.endIndex ? "" : "…"))
         return result
     }
 
@@ -91,13 +104,26 @@ struct MomentIndex: Sendable {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
     }
 
+    /// Every word must appear in the same moment, in any order. Results keep timeline order.
     func matches(_ text: String) -> [Hit] {
         let query = Self.fold(text.trimmingCharacters(in: .whitespacesAndNewlines))
         if query.isEmpty { return rows }
+        // Test the longest word first. It is usually the rarest, so most rows fail at once.
+        let unique: Set<String> = Set(query.split(whereSeparator: \.isWhitespace).map { String($0) })
+        let words: [String] = unique.sorted { (a: String, b: String) -> Bool in
+            a.count == b.count ? a < b : a.count > b.count
+        }
+        let first = words[0], rest = words.dropFirst()
         var found: [Hit] = []
         for (i, hit) in rows.enumerated() {
             if i.isMultiple(of: 128), Task.isCancelled { return [] }
-            if hit.searchKey.contains(query) { found.append(hit) }
+            guard hit.searchKey.contains(first) else { continue }
+            var all = true
+            for word in rest where !hit.searchKey.contains(word) {
+                all = false
+                break
+            }
+            if all { found.append(hit) }
         }
         return found
     }

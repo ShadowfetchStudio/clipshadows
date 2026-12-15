@@ -126,7 +126,7 @@ struct MomentSearchSheet: View {
                         ProgressView().controlSize(.small).accessibilityLabel("Searching timeline")
                     } else if results.isEmpty {
                         ContentUnavailableView("No Matches", systemImage: "magnifyingglass",
-                            description: Text("Try a shorter name or a phrase from a caption."))
+                            description: Text("Try fewer words or part of a name. Words can be in any order."))
                     }
                 }
                 .onChange(of: cursor) { _, i in
