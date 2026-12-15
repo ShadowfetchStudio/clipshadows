@@ -99,10 +99,24 @@ extension MediaAsset {
 }
 
 extension Double {
-    var durationText: String {
+    var durationText: String { durationText(in: .current) }
+
+    func durationText(in locale: Locale) -> String {
         guard isFinite, self >= 0, self < 1e9 else { return "–" }
-        if self < 60 { return String(format: "%.1f s", self) }
-        return String(format: "%d:%02d", Int(self) / 60, Int(self) % 60)
+        // Round the entire time first so the seconds can never read 60.
+        let milliseconds = Int((self * 1_000).rounded())
+        if self > 0 && milliseconds == 0 { return "<1 ms" }
+        let seconds = milliseconds / 1_000
+        var fraction = String(format: "%03d", milliseconds % 1_000)
+        while fraction.last == "0" { fraction.removeLast() }
+        let separator = locale.decimalSeparator ?? "."
+        if seconds < 60 {
+            return "\(seconds)\(separator)\(fraction.isEmpty ? "0" : fraction) s"
+        }
+        let clock = seconds < 3_600
+            ? String(format: "%d:%02d", seconds / 60, seconds % 60)
+            : String(format: "%d:%02d:%02d", seconds / 3_600, (seconds / 60) % 60, seconds % 60)
+        return fraction.isEmpty ? clock : clock + separator + fraction
     }
 }
 

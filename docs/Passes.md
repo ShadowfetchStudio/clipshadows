@@ -221,3 +221,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** RenderTests, WorkspaceTests
 - **Files** scripts/pass.py, scripts/test_pass.py
 - **Next** Measure sustained 4K playback with multiple real codecs on additional Macs. Verify live speech only with permission on a supported device.
+
+## 023 · Show accurate durations and motion values for short shots · 2026-12-15 · PASS
+
+- **Problem** After splitting a 24 fps clip one frame in, the accessibility label said the first piece lasted 0.0 s and the remaining piece still lasted 4.0 s. Interpolated positions displayed negative zero.
+- **Change** Round once to milliseconds before formatting durations. Keep fractional seconds through minute and hour boundaries. Share localized percentage and angle labels between visible and accessible inspector controls and normalize zero.
+- **Evidence** Eight duration assertions failed before the fix. Compact light and dark windows now report 0.042 s and 3.958 s after a first-frame split. The inspector reads 100.13 percent scale with offsets of −0.05 and −0.04 percent. Undo restores four seconds and zero offsets. Tests cover 24, 30 and 60 fps, decimal commas and time rollovers.
+- **Checks** planner 11 tests passed (0.1s), focused 28 tests passed (1.6s), full 72 tests passed (3.8s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 72 tests passed (25.8s)
+- **Regression** MotionTests, TimelineTests, WorkspaceTests
+- **Files** Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/WorkspaceTests.swift
+- **Next** Check sustained 4K playback with real long-form sources on additional Macs. Test live local speech only with permission on a supported device.

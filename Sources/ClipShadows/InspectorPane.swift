@@ -91,7 +91,7 @@ struct InspectorPane: View {
                     }
                     .help("Enter seconds or step by one frame. Later clips on this track move with the change.")
                 } else {
-                    Adjustment("Speed", value: binding.speed, range: 0.25...4, reset: 1, format: "%.2f×", step: 0.05)
+                    Adjustment("Speed", value: binding.speed, range: 0.25...4, reset: 1, format: .number("%.2f×"), step: 0.05)
                 }
                 if clip.track.isVideo {
                     Picker("Transition", selection: binding.transitionIn) {
@@ -100,7 +100,7 @@ struct InspectorPane: View {
                         }
                     }
                     if clip.transitionIn != .cut {
-                        Adjustment("Length", value: binding.transitionDuration, range: 0.1...2, reset: 0.35, format: "%.2f s")
+                        Adjustment("Length", value: binding.transitionDuration, range: 0.1...2, reset: 0.35, format: .number("%.2f s"))
                     }
                 }
             }
@@ -134,11 +134,11 @@ struct InspectorPane: View {
                         Text("Fill").tag(FillMode.aspectFill)
                         Text("Fit").tag(FillMode.aspectFit)
                     }.pickerStyle(.segmented)
-                    Adjustment("Scale", value: motion.scale, range: 0.1...3, reset: 1, format: "%.0f%%", multiplier: 100)
-                    Adjustment("Position X", value: motion.panX, range: -1...1, reset: 0, format: "%+.0f%%", multiplier: 100)
-                    Adjustment("Position Y", value: motion.panY, range: -1...1, reset: 0, format: "%+.0f%%", multiplier: 100)
-                    Adjustment("Rotation", value: motion.rotationDegrees, range: -180...180, reset: 0, format: "%.0f°", step: 1)
-                    Adjustment("Opacity", value: motion.opacity, range: 0...1, reset: 1, format: "%.0f%%", multiplier: 100)
+                    Adjustment("Scale", value: motion.scale, range: 0.1...3, reset: 1, format: .percent)
+                    Adjustment("Position X", value: motion.panX, range: -1...1, reset: 0, format: .signedPercent)
+                    Adjustment("Position Y", value: motion.panY, range: -1...1, reset: 0, format: .signedPercent)
+                    Adjustment("Rotation", value: motion.rotationDegrees, range: -180...180, reset: 0, format: .degrees, step: 1)
+                    Adjustment("Opacity", value: motion.opacity, range: 0...1, reset: 1, format: .percent)
                     if clip.track == .videoOverlay {
                         HStack {
                             Text("Corner")
@@ -171,9 +171,9 @@ struct InspectorPane: View {
                         }
                     }
                     Group {
-                        Adjustment("Volume", value: binding.volume, range: 0...1, reset: 1, format: "%.0f%%", multiplier: 100)
-                        Adjustment("Fade in", value: binding.fadeIn, range: 0...3, reset: 0, format: "%.2f s")
-                        Adjustment("Fade out", value: binding.fadeOut, range: 0...3, reset: 0, format: "%.2f s")
+                        Adjustment("Volume", value: binding.volume, range: 0...1, reset: 1, format: .percent)
+                        Adjustment("Fade in", value: binding.fadeIn, range: 0...3, reset: 0, format: .number("%.2f s"))
+                        Adjustment("Fade out", value: binding.fadeOut, range: 0...3, reset: 0, format: .number("%.2f s"))
                     }.disabled(clip.muted)
                     HStack {
                         Button("Find Silence…") { store.sheet = .silence }
@@ -210,14 +210,14 @@ struct InspectorPane: View {
                     }.padding(14)
                     Divider()
                     InspectorSection("Light", symbol: "sun.max") {
-                        Adjustment("Exposure", value: grade.exposure, range: -2...2, reset: 0, format: "%+.2f")
+                        Adjustment("Exposure", value: grade.exposure, range: -2...2, reset: 0, format: .number("%+.2f"))
                         Adjustment("Contrast", value: grade.contrast, range: 0.5...1.6, reset: 1)
                         Adjustment("Highlights", value: grade.highlights, range: 0.5...1.2, reset: 1)
                         Adjustment("Shadows", value: grade.shadows, range: -0.3...0.3, reset: 0)
                     }
                     InspectorSection("Color", symbol: "paintpalette") {
-                        Adjustment("Warmth", value: grade.temperature, range: 3500...9500, reset: 6500, format: "%.0f K", step: 50)
-                        Adjustment("Tint", value: grade.tint, range: -50...50, reset: 0, format: "%+.0f", step: 1)
+                        Adjustment("Warmth", value: grade.temperature, range: 3500...9500, reset: 6500, format: .number("%.0f K"), step: 50)
+                        Adjustment("Tint", value: grade.tint, range: -50...50, reset: 0, format: .number("%+.0f"), step: 1)
                         Adjustment("Saturation", value: grade.saturation, range: 0...2, reset: 1)
                         Adjustment("Vibrance", value: grade.vibrance, range: -0.5...1, reset: 0)
                     }
@@ -269,8 +269,8 @@ struct InspectorPane: View {
                             ForEach(CaptionStyle.allCases) { style in Text(style.title).tag(style) }
                         }
                         Toggle("Uppercase", isOn: binding.isUppercased)
-                        Adjustment("Size", value: binding.fontSize, range: 24...96, reset: 54, format: "%.0f pt", step: 1)
-                        Adjustment("Position", value: binding.yPosition, range: 0.1...0.9, reset: 0.78, format: "%.0f%%", multiplier: 100)
+                        Adjustment("Size", value: binding.fontSize, range: 24...96, reset: 54, format: .number("%.0f pt"), step: 1)
+                        Adjustment("Position", value: binding.yPosition, range: 0.1...0.9, reset: 0.78, format: .percent)
                         Button("Apply Style to All") { store.applyStyleToAllCaptions(cue.style) }
                             .disabled(store.project.captions.count < 2)
                     }.controlSize(.small)
@@ -315,27 +315,49 @@ struct InspectorSection<Content: View>: View {
     }
 }
 
+enum AdjustmentFormat {
+    case number(String), percent, signedPercent, degrees
+
+    func label(_ value: Double, locale: Locale = .current) -> String {
+        guard value.isFinite else { return "–" }
+        switch self {
+        case .number(let format):
+            return String(format: format, locale: locale, value == 0 ? 0 : value)
+        case .percent, .signedPercent:
+            let rounded = (value * 10_000).rounded() / 10_000
+            let style = FloatingPointFormatStyle<Double>.Percent(locale: locale)
+                .precision(.fractionLength(0...2))
+            if case .signedPercent = self, rounded != 0 {
+                return rounded.formatted(style.sign(strategy: .always()))
+            }
+            return (rounded == 0 ? 0 : rounded).formatted(style)
+        case .degrees:
+            let rounded = (value * 100).rounded() / 100
+            let style = FloatingPointFormatStyle<Double>(locale: locale).precision(.fractionLength(0...2))
+            return (rounded == 0 ? 0 : rounded).formatted(style) + "°"
+        }
+    }
+}
+
 struct Adjustment: View {
     let title: String
     @Binding var value: Double
     let range: ClosedRange<Double>
     let reset: Double
-    var format: String = "%.2f"
-    var multiplier: Double = 1
+    var format: AdjustmentFormat
     var step: Double = 0.01
 
     init(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, reset: Double,
-         format: String = "%.2f", multiplier: Double = 1, step: Double = 0.01) {
+         format: AdjustmentFormat = .number("%.2f"), step: Double = 0.01) {
         self.title = title
         self._value = value
         self.range = range
         self.reset = reset
         self.format = format
-        self.multiplier = multiplier
         self.step = step
     }
 
-    private var displayed: String { String(format: format, value * multiplier) }
+    private var displayed: String { format.label(value) }
 
     var body: some View {
         HStack(spacing: 7) {

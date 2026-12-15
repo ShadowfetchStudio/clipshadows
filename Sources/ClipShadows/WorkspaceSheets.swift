@@ -261,8 +261,8 @@ private struct AudioToolSheet: View {
                 Text("Speech stays on this Mac. Requires offline recognition for the language you choose. Transcribing again replaces generated captions linked to this clip.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                Adjustment("Threshold", value: $threshold, range: -60 ... -15, reset: -36, format: "%.0f dB", step: 1)
-                Adjustment("Min. pause", value: $duration, range: 0.25...3, reset: 0.55, format: "%.2f s", step: 0.05)
+                Adjustment("Threshold", value: $threshold, range: -60 ... -15, reset: -36, format: .number("%.0f dB"), step: 1)
+                Adjustment("Min. pause", value: $duration, range: 0.25...3, reset: 0.55, format: .number("%.2f s"), step: 0.05)
                 Text("Review the cuts before applying them. A short margin at each cut protects the edges of words.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }

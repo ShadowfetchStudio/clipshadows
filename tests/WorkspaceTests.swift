@@ -157,4 +157,34 @@ struct WorkspaceTests {
         #expect(!editor.hasSelection)
         #expect(editor.page == .edit)
     }
+
+    @Test func shortShotsKeepTheirDurationAtAllProjectRates() {
+        let english = Locale(identifier: "en_US")
+        for (fps, expected) in [(24, "0.042 s"), (30, "0.033 s"), (60, "0.017 s")] {
+            #expect((1.0 / Double(fps)).durationText(in: english) == expected)
+        }
+        #expect((4 - 1.0 / 24).durationText(in: english) == "3.958 s")
+        #expect((59.9999).durationText(in: english) == "1:00")
+        #expect((61.25).durationText(in: english) == "1:01.25")
+        #expect((3600.04).durationText(in: english) == "1:00:00.04")
+        #expect((4.0).durationText(in: english) == "4.0 s")
+        #expect((0.0001).durationText(in: english) == "<1 ms")
+        #expect(Double.nan.durationText(in: english) == "–")
+    }
+
+    @Test func motionReadoutsPreserveSmallChangesAndNeverShowNegativeZero() {
+        let english = Locale(identifier: "en_US")
+        let position = AdjustmentFormat.signedPercent
+        #expect(position.label(-0.000520833, locale: english) == "-0.05%")
+        #expect(position.label(0.000416666, locale: english) == "+0.04%")
+        #expect(position.label(-0.0000001, locale: english) == "0%")
+        #expect(position.label(-0.0, locale: english) == "0%")
+        #expect(position.label(0.3, locale: english) == "+30%")
+        #expect(AdjustmentFormat.percent.label(1.00123, locale: english) == "100.12%")
+        #expect(AdjustmentFormat.degrees.label(-0.08, locale: english) == "-0.08°")
+        #expect(AdjustmentFormat.number("%.2f×").label(1.25, locale: english) == "1.25×")
+        let french = Locale(identifier: "fr_FR")
+        #expect((1.0 / 24).durationText(in: french) == "0,042 s")
+        #expect(position.label(-0.000520833, locale: french).contains("0,05"))
+    }
 }
