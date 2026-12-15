@@ -57,7 +57,7 @@ struct TimelineTools: View {
                            in: log2(min(1, store.fitZoom, store.timelineZoom))...log2(500))
                         .frame(width: 90).accessibilityLabel("Timeline zoom")
                 }
-                IconButton("Zoom in (⌘+)", "plus.magnifyingglass", size: 12) { store.setZoom(store.timelineZoom * 1.5) }
+                IconButton("Zoom in (⌘=)", "plus.magnifyingglass", size: 12) { store.setZoom(store.timelineZoom * 1.5) }
                 IconButton("Zoom to fit (⇧Z)", "arrow.left.and.right.square", size: 14) { store.setZoom(store.fitZoom) }
             }
         }

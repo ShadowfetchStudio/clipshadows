@@ -322,7 +322,7 @@ private struct ShortcutSheet: View {
         ("Move clip earlier or later", "⌥⌘←  ⌥⌘→"),
         ("Mark in or out", "I  O"), ("Clear export range", "⌥X"),
         ("Delete and close the gap", "⌘Delete"), ("Add marker", "M"), ("Jump to marker", "⌥←  ⌥→"),
-        ("Toggle snapping", "N"), ("Zoom in or out", "⌘+  ⌘−  or pinch"), ("Zoom to fit", "⇧Z"),
+        ("Toggle snapping", "N"), ("Zoom in or out", "⌘=  ⌘−  or pinch"), ("Zoom to fit", "⇧Z"),
         ("Find in the sidebar", "⌘F"), ("Add caption", "⌘T"),
         ("Edit, color or captions", "⌘1  ⌘2  ⌘3"), ("Library or inspector", "⌥⌘1  ⌥⌘2"),
         ("Undo or redo", "⌘Z  ⇧⌘Z"), ("Export", "⌘E")
