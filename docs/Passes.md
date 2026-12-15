@@ -270,3 +270,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CleanupTests
 - **Files** Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/ProjectPackage.swift, Sources/ClipShadows/StagingLedger.swift, tests/CleanupTests.swift
 - **Next** Snap export ranges to the export frame grid.
+
+## 028 · Snap marked ranges to whole export frames · 2026-12-15 · PASS
+
+- **Problem** Marks snap to the project rate, so a 30 fps range exported at 24 fps (frames 3 to 14 = 2.4 to 11.2 export frames) began and ended partway through a frame. Mark Clip Range on a retimed clip used raw clip bounds that fall between frames. Validation accepted the result within one frame.
+- **Change** ExportRange.snap rounds both ends to whole frames of the export rate, keeps at least one frame and stays inside the timeline; HardwareExporter applies it to every marked range. Mark Clip Range snaps to whole project frames.
+- **Evidence** Before the change the 30-to-24 fps export failed its frame-count, movie-duration and track-duration checks and the retimed clip marked a bound 0.43 frames off the grid. Afterwards the excerpt decodes as exactly 9 frames spaced 1/24 s apart with a 0.375 s duration, the retimed clip marks whole frames, and edge cases keep one frame and stay inside the timeline.
+- **Checks** planner 11 tests passed (0.1s), focused 18 tests passed (12.8s), full 82 tests passed (3.7s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** RangeTests
+- **Files** Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/HardwareExporter.swift, tests/RangeTests.swift
+- **Next** Cover a clip whose picture starts after its sound.

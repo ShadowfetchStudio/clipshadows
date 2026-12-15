@@ -142,4 +142,69 @@ struct RangeTests {
         let pixel = RenderTests.pixel(CIImage(cgImage: start.image), x: 100, y: 100)
         #expect(pixel[0] < 30 && pixel[2] > 215)
     }
+
+    @Test func crossRateRangeEndsOnWholeExportFrames() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let red = try await fixture.video("red", color: .red, frames: 30)
+        var draft = ClipProject()
+        draft.fps = .fps30
+        draft.mediaPool = [red]
+        draft.append(red)
+        let p = draft
+        // Marks on the 30 fps grid: frames 3 to 14. At 24 fps that is 2.4 to 11.2 frames.
+        let marked = 3.0 / 30 ..< 14.0 / 30
+        let snapped = try #require(ExportRange.snap(marked, fps: 24, duration: p.totalDuration))
+        #expect(abs(snapped.lowerBound - 2.0 / 24) < 1e-9 && abs(snapped.upperBound - 11.0 / 24) < 1e-9)
+        let url = fixture.root.appending(path: "cross.mp4")
+        try await HardwareExporter.export(project: p, resolveURL: fixture.resolver(p), codec: .h264,
+                                          canvas: .square1x1, fps: .fps24, destinationURL: url,
+                                          range: marked) { _, _ in }
+        let movie = AVURLAsset(url: url)
+        let track = try #require(try await movie.loadTracks(withMediaType: .video).first)
+        let reader = try AVAssetReader(asset: movie)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+        reader.add(output)
+        #expect(reader.startReading())
+        var stamps: [Double] = []
+        while let sample = output.copyNextSampleBuffer() {
+            if sample.numSamples > 0 { stamps.append(sample.presentationTimeStamp.seconds) }
+        }
+        // The writer keeps source times behind an edit list, so compare against the first frame.
+        #expect(stamps.count == 9)
+        let origin = stamps.min() ?? 0
+        for (i, time) in stamps.sorted().enumerated() { #expect(abs(time - origin - Double(i) / 24) < 0.001, "frame \(i)") }
+        #expect(abs(try await movie.load(.duration).seconds - 9.0 / 24) < 0.001)
+        #expect(abs(try await track.load(.timeRange).duration.seconds - 9.0 / 24) < 0.001)
+    }
+
+    @Test @MainActor func retimedClipMarksWholeFrames() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.edit("Setup") {
+            $0 = Fixture.project(count: 1)
+            $0.clips[0].speed = 0.7
+            $0.clips[0].timelineStart = 1.0 / 30
+        }
+        let clip = try #require(editor.project.clips.first)
+        #expect(abs(clip.timelineEnd * 30 - (clip.timelineEnd * 30).rounded()) > 0.1)
+        editor.selectClip(clip.id)
+        editor.markSelectedClip()
+        let range = try #require(editor.exportRange)
+        for bound in [range.lowerBound, range.upperBound] {
+            #expect(abs(bound * 30 - (bound * 30).rounded()) < 1e-9)
+        }
+        #expect(range.upperBound <= editor.project.totalDuration)
+        #expect(range.upperBound > clip.timelineEnd - 1.0 / 30)
+    }
+
+    @Test func snappingKeepsAtLeastOneFrameAndStaysInside() throws {
+        #expect(ExportRange.snap(0.0 ..< 0.001, fps: 30, duration: 2) == 0.0 ..< 1.0 / 30)
+        let end = try #require(ExportRange.snap(1.99 ..< 2.0, fps: 24, duration: 2))
+        #expect(end.upperBound == 2 && end.lowerBound == 48.0 / 24 - 1.0 / 24)
+        let partial = try #require(ExportRange.snap(0.5 ..< 1.01, fps: 30, duration: 1.01))
+        #expect(partial.upperBound == 1.0)
+        #expect(ExportRange.snap(0 ..< 1, fps: 30, duration: 0) == nil)
+    }
 }

@@ -74,9 +74,15 @@ enum HardwareExporter {
         onProgress: @escaping @Sendable (Double, String) -> Void
     ) async throws {
         try Task.checkCancellation()
-        if let range {
-            guard range.lowerBound >= 0, range.upperBound <= project.totalDuration + 0.00001,
-                  !range.isEmpty else { throw EditorError("Choose an export range inside the project.") }
+        var range = range
+        if let marked = range {
+            guard marked.lowerBound >= 0, marked.upperBound <= project.totalDuration + 0.00001,
+                  !marked.isEmpty else { throw EditorError("Choose an export range inside the project.") }
+            // Marks follow the project rate. Deliver whole frames of the export rate.
+            guard let snapped = ExportRange.snap(marked, fps: fps.rawValue, duration: project.totalDuration) else {
+                throw EditorError("This export range is too short.")
+            }
+            range = snapped
         }
         let destination = try ExportDestination(url: destinationURL, replace: replace)
         let ticket = ledger?.register(destination.staging)
