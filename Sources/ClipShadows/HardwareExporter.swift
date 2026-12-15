@@ -1,7 +1,55 @@
 import AVFoundation
 import Foundation
 
-// MARK: - 4K / Social Hardware Exporter (VideoToolbox)
+/// Validate and finish a sibling file before replacing an approved destination.
+/// A batch export never replaces an existing item.
+struct ExportDestination {
+    let final: URL
+    let staging: URL
+    let existing: URLResourceValues?
+
+    init(url: URL, replace: Bool) throws {
+        final = url
+        let fm = FileManager.default
+        if fm.fileExists(atPath: url.path) {
+            guard replace else { throw EditorError("A file named “\(url.lastPathComponent)” already exists.") }
+            let resource = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey, .fileSizeKey, .fileResourceIdentifierKey])
+            guard resource.isRegularFile == true, resource.isSymbolicLink != true else {
+                throw EditorError("Choose a regular file as the export destination.")
+            }
+            existing = resource
+        } else {
+            existing = nil
+        }
+        staging = url.deletingLastPathComponent().appendingPathComponent(".clipshadows-\(UUID()).\(url.pathExtension)")
+    }
+
+    func commit() throws {
+        try Task.checkCancellation()
+        let fm = FileManager.default
+        if let existing {
+            let now = try final.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey, .fileResourceIdentifierKey])
+            guard now.fileSize == existing.fileSize, now.contentModificationDate == existing.contentModificationDate,
+                  now.fileResourceIdentifier?.isEqual(existing.fileResourceIdentifier) == true else {
+                throw EditorError("The destination changed during export. Choose another file.")
+            }
+            _ = try fm.replaceItemAt(final, withItemAt: staging)
+        } else {
+            try fm.moveItem(at: staging, to: final)
+        }
+    }
+
+    static func available(_ url: URL) -> URL {
+        var result = url
+        var number = 2
+        while FileManager.default.fileExists(atPath: result.path) {
+            let name = url.deletingPathExtension().lastPathComponent
+            result = url.deletingLastPathComponent().appendingPathComponent("\(name) \(number).\(url.pathExtension)")
+            number += 1
+        }
+        return result
+    }
+}
 
 enum HardwareExporter {
     nonisolated static func export(
@@ -11,22 +59,31 @@ enum HardwareExporter {
         canvas: CanvasPreset,
         fps: FrameRatePreset,
         destinationURL: URL,
+        replace: Bool = false,
+        burnCaptions: Bool = true,
         onProgress: @escaping @Sendable (Double, String) -> Void
     ) async throws {
-        onProgress(0.02, "Building 4K timeline composition…")
+        try Task.checkCancellation()
+        let destination = try ExportDestination(url: destinationURL, replace: replace)
+        defer { try? FileManager.default.removeItem(at: destination.staging) }
+        onProgress(0.02, "Preparing timeline…")
         var exportProject = project
         exportProject.canvas = canvas
         exportProject.fps = fps
+        if !burnCaptions {
+            exportProject.captions = project.captions.map { cue in
+                var hidden = cue
+                hidden.text = ""
+                return hidden
+            }
+        }
         let built = try await CompositionBuilder.build(project: exportProject, resolveURL: resolveURL, renderSizeOverride: canvas.size)
 
-        let totalDur = max(built.composition.duration.seconds, 0.1)
-        let fm = FileManager.default
-        if fm.fileExists(atPath: destinationURL.path) {
-            try fm.removeItem(at: destinationURL)
-        }
-
+        try Task.checkCancellation()
+        let duration = try await built.composition.load(.duration)
+        let totalDur = duration.seconds
         let fileType: AVFileType = (codec == .proRes422HQ) ? .mov : .mp4
-        let writer = try AVAssetWriter(outputURL: destinationURL, fileType: fileType)
+        let writer = try AVAssetWriter(outputURL: destination.staging, fileType: fileType)
         let reader = try AVAssetReader(asset: built.composition)
 
         // Video output from Metal-graded AVVideoComposition
@@ -34,12 +91,13 @@ enum HardwareExporter {
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
         ]
         let videoOutput = AVAssetReaderVideoCompositionOutput(
-            videoTracks: built.composition.tracks(withMediaType: .video),
+            videoTracks: try await built.composition.loadTracks(withMediaType: .video),
             videoSettings: videoReadSettings
         )
         videoOutput.videoComposition = built.videoComposition
         videoOutput.alwaysCopiesSampleData = false
-        if reader.canAdd(videoOutput) { reader.add(videoOutput) }
+        guard reader.canAdd(videoOutput) else { throw EditorError("Cannot configure the video reader.") }
+        reader.add(videoOutput)
 
         let pixels = canvas.size.width * canvas.size.height
         let is4K = pixels >= 3840 * 2000
@@ -47,6 +105,7 @@ enum HardwareExporter {
 
         var videoWriteSettings: [String: Any] = [
             AVVideoWidthKey: Int(canvas.size.width),
+            AVVideoColorPropertiesKey: VideoColor.properties,
             AVVideoHeightKey: Int(canvas.size.height)
         ]
         switch codec {
@@ -69,10 +128,11 @@ enum HardwareExporter {
 
         let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoWriteSettings)
         videoInput.expectsMediaDataInRealTime = false
-        if writer.canAdd(videoInput) { writer.add(videoInput) }
+        guard writer.canAdd(videoInput) else { throw EditorError("Cannot configure the video writer.") }
+        writer.add(videoInput)
 
         // Audio mix output
-        let audioTracks = built.composition.tracks(withMediaType: .audio)
+        let audioTracks = try await built.composition.loadTracks(withMediaType: .audio)
         var audioOutput: AVAssetReaderAudioMixOutput?
         var audioInput: AVAssetWriterInput?
         if !audioTracks.isEmpty {
@@ -87,7 +147,8 @@ enum HardwareExporter {
             ])
             aOut.audioMix = built.audioMix
             aOut.alwaysCopiesSampleData = false
-            if reader.canAdd(aOut) { reader.add(aOut) }
+            guard reader.canAdd(aOut) else { throw EditorError("Cannot configure the audio reader.") }
+            reader.add(aOut)
             audioOutput = aOut
 
             let audioWriteSettings: [String: Any] = (codec == .proRes422HQ)
@@ -108,67 +169,87 @@ enum HardwareExporter {
                 ]
             let aIn = AVAssetWriterInput(mediaType: .audio, outputSettings: audioWriteSettings)
             aIn.expectsMediaDataInRealTime = false
-            if writer.canAdd(aIn) { writer.add(aIn) }
+            guard writer.canAdd(aIn) else { throw EditorError("Cannot configure the audio writer.") }
+            writer.add(aIn)
             audioInput = aIn
         }
 
-        guard reader.startReading() else {
-            throw reader.error ?? NSError(domain: "ClipShadows", code: 20, userInfo: [NSLocalizedDescriptionKey: "Failed to start composition reader."])
+        defer {
+            if reader.status == .reading { reader.cancelReading() }
+            if writer.status == .writing { writer.cancelWriting() }
         }
-        guard writer.startWriting() else {
-            throw writer.error ?? NSError(domain: "ClipShadows", code: 21, userInfo: [NSLocalizedDescriptionKey: "Failed to start hardware encoder."])
-        }
+        guard reader.startReading() else { throw reader.error ?? EditorError("Cannot read this timeline.") }
+        guard writer.startWriting() else { throw writer.error ?? EditorError("Cannot start the encoder.") }
         writer.startSession(atSourceTime: .zero)
-        onProgress(0.05, "Encoding \(canvas.shortLabel) \(fps.label) via VideoToolbox…")
 
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let group = DispatchGroup()
-
-            group.enter()
-            let vQueue = DispatchQueue(label: "clipshadows.export.video")
-            videoInput.requestMediaDataWhenReady(on: vQueue) {
-                while videoInput.isReadyForMoreMediaData {
-                    if let sample = videoOutput.copyNextSampleBuffer() {
-                        let pts = CMSampleBufferGetPresentationTimeStamp(sample).seconds
-                        if pts.isFinite {
-                            let pct = max(0.05, min(0.98, pts / totalDur))
-                            onProgress(pct, "Encoding \(canvas.shortLabel) · \(Int(pct * 100))%")
-                        }
-                        videoInput.append(sample)
-                    } else {
-                        videoInput.markAsFinished()
-                        group.leave()
-                        break
-                    }
-                }
+        // One cooperative task owns both streams. It never crosses a concurrency
+        // boundary with an unprotected AVAssetReaderOutput or AVAssetWriterInput.
+        var finishedVideo = false
+        var finishedAudio = audioInput == nil
+        var frames = 0
+        var lastProgress = 0.0
+        var lastActivity = ContinuousClock.now
+        while !finishedVideo || !finishedAudio {
+            try Task.checkCancellation()
+            guard writer.status == .writing, reader.status != .failed, reader.status != .cancelled else {
+                throw writer.error ?? reader.error ?? EditorError("Encoding stopped unexpectedly.")
             }
-
-            if let audioInput, let audioOutput {
-                group.enter()
-                let aQueue = DispatchQueue(label: "clipshadows.export.audio")
-                audioInput.requestMediaDataWhenReady(on: aQueue) {
-                    while audioInput.isReadyForMoreMediaData {
-                        if let sample = audioOutput.copyNextSampleBuffer() {
-                            audioInput.append(sample)
-                        } else {
-                            audioInput.markAsFinished()
-                            group.leave()
-                            break
-                        }
+            var advanced = false
+            if !finishedVideo && videoInput.isReadyForMoreMediaData {
+                if let sample = videoOutput.copyNextSampleBuffer() {
+                    guard videoInput.append(sample) else { throw writer.error ?? EditorError("A video frame could not be written.") }
+                    frames += 1
+                    let p = min(0.98, 0.05 + 0.93 * sample.presentationTimeStamp.seconds / totalDur)
+                    if p - lastProgress >= 0.005 {
+                        lastProgress = p
+                        onProgress(p, "Encoding \(canvas.shortLabel)")
                     }
+                } else {
+                    finishedVideo = true
+                    videoInput.markAsFinished()
                 }
+                advanced = true
             }
-
-            group.notify(queue: DispatchQueue.global(qos: .userInitiated)) {
-                continuation.resume()
+            if !finishedAudio, let audioOutput, let audioInput, audioInput.isReadyForMoreMediaData {
+                if let sample = audioOutput.copyNextSampleBuffer() {
+                    guard audioInput.append(sample) else { throw writer.error ?? EditorError("An audio sample could not be written.") }
+                } else {
+                    finishedAudio = true
+                    audioInput.markAsFinished()
+                }
+                advanced = true
+            }
+            if advanced {
+                lastActivity = .now
+            } else {
+                guard lastActivity.duration(to: .now) < .seconds(120) else {
+                    throw EditorError("The encoder stopped responding. Try another format.")
+                }
+                try await Task.sleep(for: .milliseconds(2))
             }
         }
-
+        guard reader.status == .completed, frames > 0 else {
+            throw reader.error ?? EditorError("The timeline did not produce a complete video.")
+        }
+        try Task.checkCancellation()
+        writer.endSession(atSourceTime: duration)
         await writer.finishWriting()
-        if writer.status == .failed {
-            throw writer.error ?? NSError(domain: "ClipShadows", code: 22, userInfo: [NSLocalizedDescriptionKey: "Hardware export failed."])
+        guard writer.status == .completed else {
+            throw writer.error ?? EditorError("Cannot finish writing the movie.")
         }
-        onProgress(1.0, "Export complete!")
+
+        let result = AVURLAsset(url: destination.staging)
+        let tracks = try await result.loadTracks(withMediaType: .video)
+        let renderedLength = try await result.load(.duration)
+        guard let track = tracks.first, try await track.load(.naturalSize) == canvas.size,
+              abs(renderedLength.seconds - totalDur) <= 1.0 / Double(fps.rawValue) + 0.01 else {
+            throw EditorError("The rendered movie has an unexpected size or duration.")
+        }
+        if !audioTracks.isEmpty, try await result.loadTracks(withMediaType: .audio).isEmpty {
+            throw EditorError("The movie is missing its audio mix.")
+        }
+        try destination.commit()
+        onProgress(1.0, "Movie saved")
     }
 
     nonisolated static func exportSRT(captions: [CaptionCue], to url: URL) throws {

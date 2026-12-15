@@ -41,3 +41,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CompositionTests, RenderTests
 - **Files** Sources/ClipShadows/CompositionBuilder.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/MovieFrames.swift, Sources/ClipShadows/RenderEngine.swift, Sources/ClipShadows/SmartAutoTools.swift, Sources/ClipShadows/VideoCompositor.swift, tests/CompositionTests.swift, tests/MediaFixtures.swift, tests/RenderTests.swift
 - **Next** Protect existing destinations, check codec and audio outputs, cancel work cleanly, and remove the original sendability warnings.
+
+## 005 · Validate movie output before replacing any destination · 2026-12-15 · PASS
+
+- **Problem** The previous exporter deleted an existing file up front, ignored append errors, had no cancellation and passed non-Sendable streams to independent callbacks.
+- **Change** Keep both streams on one cooperative task, stage beside the destination, validate the completed tracks, and replace only after confirmation. Choose fresh batch filenames, report partial successes and support cancellation.
+- **Evidence** Encoded, reopened and sampled H.264, 4K 60 fps HEVC and ProRes 422 HQ with audio. Cancelling during a replacement preserved the original bytes and cleared the temporary movie. Silent source output contained no spurious audio track. All four compiler warnings were removed.
+- **Checks** focused 13 tests passed (3.6s), full 23 tests passed (3.3s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** CompositionTests, ExportTests
+- **Files** Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
+- **Next** Import files in selection order without blocking the UI. Add efficient waveform data and preview silence edits before committing.

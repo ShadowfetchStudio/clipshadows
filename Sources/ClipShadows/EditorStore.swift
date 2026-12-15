@@ -17,6 +17,8 @@ final class EditorStore: ObservableObject {
     @Published var isProcessingTool = false
     @Published var isImporting = false
     @Published var isExporting = false
+    @Published var lastExport: [URL] = []
+    var exportID: UUID?
     @Published var exportProgress = 0.0
     @Published var exportStatus = ""
     @Published var statusBanner: String?

@@ -1,0 +1,87 @@
+import AVFoundation
+import CoreImage
+import Foundation
+import Testing
+@testable import ClipShadows
+
+@Suite(.serialized)
+struct ExportTests {
+    @Test(arguments: [ExportCodecPreset.h264, .hevc, .proRes422HQ])
+    func outputHasExpectedTracks(_ codec: ExportCodecPreset) async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let red = try await fixture.video("shot", color: .red, frames: 12)
+        let sound = try fixture.tone("tone", duration: 0.4)
+        var project = ClipProject()
+        project.mediaPool = [red, sound]
+        project.append(red)
+        project.append(sound)
+        let url = fixture.root.appending(path: "edited." + codec.fileExtension)
+        let canvas: CanvasPreset = codec == .hevc ? .uhd4K16x9 : .square1x1
+        let fps: FrameRatePreset = codec == .hevc ? .fps60 : .fps30
+        try await HardwareExporter.export(project: project, resolveURL: fixture.resolver(project),
+                                          codec: codec, canvas: canvas, fps: fps, destinationURL: url) { _, _ in }
+        let movie = AVURLAsset(url: url)
+        let video = try await movie.loadTracks(withMediaType: .video)
+        let audio = try await movie.loadTracks(withMediaType: .audio)
+        let track = try #require(video.first)
+        let size = try await track.load(.naturalSize)
+        let rate = try await track.load(.nominalFrameRate)
+        let duration = try await movie.load(.duration)
+        #expect(size == canvas.size)
+        #expect(abs(Double(rate) - Double(fps.rawValue)) < 0.01)
+        #expect(abs(duration.seconds - 0.4) < 0.04)
+        #expect(audio.count == 1)
+        let formats = try await track.load(.formatDescriptions)
+        let types: [ExportCodecPreset: FourCharCode] = [.h264: kCMVideoCodecType_H264,
+            .hevc: kCMVideoCodecType_HEVC, .proRes422HQ: kCMVideoCodecType_AppleProRes422HQ]
+        #expect(formats.first?.mediaSubType.rawValue == types[codec])
+        let result = try await AVAssetImageGenerator(asset: movie).image(at: .zero)
+        #expect(RenderTests.pixel(CIImage(cgImage: result.image), x: 100, y: 100)[0] > 220)
+    }
+
+    @Test func cancellationPreservesAnExistingMovie() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let red = try fixture.still("red", color: .red)
+        var project = ClipProject()
+        project.mediaPool = [red]
+        project.append(red)
+        let url = fixture.root.appending(path: "final.mp4")
+        let before = Data("original".utf8)
+        try before.write(to: url)
+        let source = project
+        let operation = Task {
+            try await HardwareExporter.export(project: source, resolveURL: fixture.resolver(source), codec: .h264,
+                                              canvas: .hd1080p16x9, fps: .fps30, destinationURL: url, replace: true) { p, _ in
+                if p >= 0.1 { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }
+        await #expect(throws: CancellationError.self) { try await operation.value }
+        #expect(try Data(contentsOf: url) == before)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.root.path).sorted() == ["final.mp4", "red.png"])
+    }
+
+    @Test func successfulExportReplacesOnlyWhenConfirmed() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let media = try await fixture.video("footage", color: .blue, frames: 6)
+        var p = ClipProject()
+        p.mediaPool = [media]
+        p.append(media)
+        let url = fixture.root.appending(path: "final.mp4")
+        try Data("prior".utf8).write(to: url)
+        let project = p
+        await #expect(throws: EditorError.self) {
+            try await HardwareExporter.export(project: project, resolveURL: fixture.resolver(project),
+                                              codec: .h264, canvas: .socialVertical9x16, fps: .fps30, destinationURL: url) { _, _ in }
+        }
+        #expect(try String(contentsOf: url, encoding: .utf8) == "prior")
+        try await HardwareExporter.export(project: project, resolveURL: fixture.resolver(project),
+                                          codec: .h264, canvas: .socialVertical9x16, fps: .fps30, destinationURL: url, replace: true) { _, _ in }
+        let asset = AVURLAsset(url: url)
+        let tracks = try await asset.loadTracks(withMediaType: .audio)
+        #expect(tracks.isEmpty)
+        #expect(try await asset.load(.duration).seconds > 0.1)
+    }
+}
