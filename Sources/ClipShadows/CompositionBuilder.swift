@@ -54,7 +54,6 @@ enum CompositionBuilder {
                 }
                 let start = time(clip.timelineStart)
                 let end = time(clip.timelineEnd)
-                let duration = end - start
                 let range = CMTimeRange(start: time(clip.sourceStart), end: time(clip.sourceEnd))
                 var tail = 0.0
                 if i + 1 < clips.count {
@@ -88,9 +87,25 @@ enum CompositionBuilder {
                     videoTracks[slot] = output
                     let actual = range.intersection(sourceRange)
                     guard !actual.isEmpty else { throw EditorError("“\(clip.name)” has no frames in this range.") }
-                    try output.insertTimeRange(actual, of: source, at: start)
-                    if actual.duration != duration {
-                        output.scaleTimeRange(CMTimeRange(start: start, duration: actual.duration), toDuration: duration)
+                    // Keep recorded timing when the picture covers less of the clip than its sound,
+                    // as in many camera files. Hold the nearest frame instead of stretching the picture.
+                    let held = min(actual.duration, time(1 / max(media.fps, 1)))
+                    let tolerance = time(0.001)
+                    var at = start + time((actual.start - range.start).seconds / clip.speed)
+                    if at - start < tolerance { at = start }
+                    var length = min(time(actual.duration.seconds / clip.speed), end - at)
+                    if end - (at + length) < tolerance { length = end - at }
+                    if at > start {
+                        try output.insertTimeRange(CMTimeRange(start: actual.start, duration: held), of: source, at: start)
+                        output.scaleTimeRange(CMTimeRange(start: start, duration: held), toDuration: at - start)
+                    }
+                    try output.insertTimeRange(actual, of: source, at: at)
+                    if actual.duration != length {
+                        output.scaleTimeRange(CMTimeRange(start: at, duration: actual.duration), toDuration: length)
+                    }
+                    if at + length < end {
+                        try output.insertTimeRange(CMTimeRange(start: actual.end - held, duration: held), of: source, at: at + length)
+                        output.scaleTimeRange(CMTimeRange(start: at + length, duration: held), toDuration: end - at - length)
                     }
                     if tail > 0 {
                         // Use the outgoing handle where possible. Hold the last frame for an exhausted source.

@@ -82,6 +82,40 @@ struct CompositionTests {
         #expect(colors[1][0] < 10)
     }
 
+    /// Camera files often carry sound that outlasts the picture. The picture must stay at
+    /// its recorded speed and hold its last frame, never stretch to the sound's length.
+    @Test func shortVideoTrackKeepsItsTimingBesideLongerSound() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let url = try await fixture.camera("camera", frames: 12, soundSeconds: 0.8) { $0 < 6 ? .red : .blue }
+        let duration = try await AVURLAsset(url: url).load(.duration).seconds
+        #expect(duration > 0.75)
+        let camera = MediaAsset(id: UUID(), name: "camera", relativePath: url.lastPathComponent, kind: .video,
+                                duration: duration, width: 320, height: 180, fps: 30, hasAudio: true, addedAt: .now)
+        var project = ClipProject()
+        project.mediaPool = [camera]
+        project.append(camera)
+        let samples = try await fixture.read(project, sample: [0, 5, 6, 9, 11, 12, 20, 23], pixels: [center])
+        for index in [0, 5] { #expect(try #require(samples[index])[0][0] > 210, "frame \(index)") }
+        for index in [6, 9, 11, 12, 20, 23] { #expect(try #require(samples[index])[0][2] > 210, "frame \(index)") }
+        // The delivered movie keeps the full sound and the corrected picture timing.
+        let movie = fixture.root.appending(path: "delivered.mp4")
+        let edit = project
+        try await HardwareExporter.export(project: edit, resolveURL: fixture.resolver(edit), codec: .h264,
+                                          canvas: .square1x1, fps: .fps30, destinationURL: movie) { _, _ in }
+        let output = AVURLAsset(url: movie)
+        #expect(abs(try await output.load(.duration).seconds - duration) < 0.04)
+        let frames = AVAssetImageGenerator(asset: output)
+        frames.requestedTimeToleranceBefore = .zero
+        frames.requestedTimeToleranceAfter = .zero
+        let early = try await frames.image(at: CMTime(value: 4, timescale: 30)).image
+        let late = try await frames.image(at: CMTime(value: 9, timescale: 30)).image
+        #expect(RenderTests.pixel(CIImage(cgImage: early), x: 540, y: 540)[0] > 210)
+        #expect(RenderTests.pixel(CIImage(cgImage: late), x: 540, y: 540)[2] > 210)
+        let sound = try await AudioAnalysis.scan(movie, start: 0, end: 0.75, waveformOnly: true)
+        #expect(sound.peaks.filter { $0 > 0.05 }.count >= Int(Double(sound.peaks.count) * 0.9))
+    }
+
     @Test func offlineSourcesFailExplicitly() async throws {
         let project = Fixture.project(count: 1)
         await #expect(throws: EditorError.self) {

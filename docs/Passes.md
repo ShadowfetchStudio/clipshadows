@@ -231,3 +231,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** MotionTests, TimelineTests, WorkspaceTests
 - **Files** Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/WorkspaceTests.swift
 - **Next** Check sustained 4K playback with real long-form sources on additional Macs. Test live local speech only with permission on a supported device.
+
+## 024 · Keep picture timing when a camera file's sound outlasts its video · 2026-12-15 · PASS
+
+- **Problem** A clip whose source sound ran longer than its picture was slowed to fill the clip. With 0.4 s of picture beside 0.8 s of sound, timeline frames 6, 9 and 11 showed source frames 3, 4 and 5, drifting away from the sound.
+- **Change** Place the picture at its recorded offset and speed within the clip, and hold the first or last frame over any uncovered head or tail instead of scaling the whole source range. Differences under a millisecond still close by scaling so ordinary clips are unchanged.
+- **Evidence** A new composition test with a generated camera movie failed three frame assertions before the change. Afterwards every sampled frame matches its source, the held frame covers the tail, and an H.264 export keeps 0.8 s of sound with frame 4 red and frame 9 blue when decoded.
+- **Checks** planner 11 tests passed (0.1s), focused 14 tests passed (8.5s), full 73 tests passed (3.3s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 73 tests passed (39.2s)
+- **Regression** CompositionTests
+- **Files** Sources/ClipShadows/CompositionBuilder.swift, tests/CompositionTests.swift, tests/MediaFixtures.swift
+- **Next** Add a fixture whose picture starts after its sound to exercise the held head frame, and audit dissolve handles for sources with short picture tracks.

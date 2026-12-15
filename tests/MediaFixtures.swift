@@ -41,6 +41,51 @@ extension Fixture {
                           duration: duration, width: 0, height: 0, fps: 0, hasAudio: true, addedAt: .now)
     }
 
+    /// A camera-style movie whose sound track can outlast its picture, encoded in one pass.
+    func camera(_ name: String, frames: Int, soundSeconds: Double,
+                color: @escaping @Sendable (Int) -> CIColor) async throws -> URL {
+        let picture = root.appending(path: name + "-picture.mov")
+        try await MovieFrames.write(to: picture, size: CGSize(width: 320, height: 180), fps: 30, count: frames) {
+            CIImage(color: color($0))
+        }
+        let tone = try tone(name + "-sound", duration: soundSeconds)
+        let url = root.appending(path: name + ".mov")
+        let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        var inputs: [(AVAssetReaderTrackOutput, AVAssetWriterInput)] = []
+        var readers: [AVAssetReader] = []
+        for (file, type) in [(picture, AVMediaType.video), (root.appending(path: tone.relativePath), .audio)] {
+            let asset = AVURLAsset(url: file)
+            let track = try #require(try await asset.loadTracks(withMediaType: type).first)
+            let reader = try AVAssetReader(asset: asset)
+            let pcm: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 16,
+                                      AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
+                                      AVLinearPCMIsNonInterleaved: false]
+            let output = AVAssetReaderTrackOutput(track: track, outputSettings: type == .audio ? pcm : nil)
+            reader.add(output)
+            let hint = try await track.load(.formatDescriptions).first
+            let input = AVAssetWriterInput(mediaType: type, outputSettings: type == .audio ? [
+                AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 1
+            ] : nil, sourceFormatHint: type == .video ? hint : nil)
+            input.expectsMediaDataInRealTime = false
+            writer.add(input)
+            readers.append(reader)
+            inputs.append((output, input))
+        }
+        for reader in readers { #expect(reader.startReading()) }
+        #expect(writer.startWriting())
+        writer.startSession(atSourceTime: .zero)
+        for (output, input) in inputs {
+            while let sample = output.copyNextSampleBuffer() {
+                while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
+                #expect(input.append(sample))
+            }
+            input.markAsFinished()
+        }
+        await writer.finishWriting()
+        if let error = writer.error { throw error }
+        return url
+    }
+
     func resolver(_ project: ClipProject) -> @Sendable (UUID) -> URL? {
         let urls = Dictionary(uniqueKeysWithValues: project.mediaPool.map { ($0.id, root.appending(path: $0.relativePath)) })
         return { urls[$0] }
