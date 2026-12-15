@@ -96,11 +96,22 @@ struct ClipShadowsRootView: View {
             }
             .frame(minHeight: 292, idealHeight: 500, maxHeight: .infinity)
             .layoutPriority(1)
-            MultiTrackTimelineView()
-                .frame(minHeight: 264, idealHeight: 306, maxHeight: 520)
-                .focusable()
-                .focused($timelineFocused)
-                .simultaneousGesture(TapGesture().onEnded { timelineFocused = true })
+            if store.showTimeline {
+                MultiTrackTimelineView()
+                    .frame(minHeight: 264, idealHeight: 306, maxHeight: 520)
+                    .focusable()
+                    .focusEffectDisabled()
+                    .focused($timelineFocused)
+                    .overlay(alignment: .top) {
+                        if timelineFocused {
+                            Rectangle().fill(Color(nsColor: .keyboardFocusIndicatorColor))
+                                .frame(height: 2).allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                    }
+                    .simultaneousGesture(TapGesture().onEnded { timelineFocused = true })
+            } else {
+                TimelineStatus().fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(minWidth: 1040, minHeight: 620)
         .preferredColorScheme(appearance.scheme)
@@ -174,6 +185,7 @@ struct ClipShadowsRootView: View {
             if id != nil { timelineFocused = true }
         }
         .onChange(of: store.project.id) { _, _ in
+            store.showTimeline = true
             store.page = .edit
             store.showIndex = false
             timelineFocused = true
@@ -211,6 +223,10 @@ struct ClipShadowsRootView: View {
             }
             .help("Import media (⌘I)")
             .disabled(store.isImporting)
+            Button { store.showTimeline.toggle() } label: {
+                Label(store.showTimeline ? "Hide Timeline" : "Show Timeline", systemImage: "rectangle.bottomthird.inset.filled")
+            }
+            .help("Show or hide the timeline (⌥⌘3)")
             Button { store.showInspector.toggle() } label: {
                 Label(store.showInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right")
             }

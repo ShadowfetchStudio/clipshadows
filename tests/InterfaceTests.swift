@@ -93,20 +93,6 @@ struct InterfaceTests {
         return (window, hosting)
     }
 
-    @MainActor private func labels(in element: Any, depth: Int = 0) -> [String] {
-        guard depth < 40, let object = element as? NSObject else { return [] }
-        var found: [String] = []
-        for key in ["accessibilityLabel", "accessibilityTitle"] where object.responds(to: NSSelectorFromString(key)) {
-            if let text = object.value(forKey: key) as? String, !text.isEmpty { found.append(text) }
-        }
-        if object.responds(to: NSSelectorFromString("accessibilityChildren")) {
-            for child in (object.value(forKey: "accessibilityChildren") as? [Any]) ?? [] {
-                found += labels(in: child, depth: depth + 1)
-            }
-        }
-        return found
-    }
-
     /// Spin the main run loop so SwiftUI and AppKit finish layout, as the app's event loop would.
     @MainActor private func spin(_ seconds: Double) {
         RunLoop.main.run(until: .now.addingTimeInterval(seconds))
@@ -178,6 +164,53 @@ struct InterfaceTests {
         clip.endTransform = ClipTransform(scale: 2)
         let spoken = clip.accessibilityDescription(clock: clock)
         #expect(spoken.hasSuffix("2.5 s, 2× speed, muted, animated"), "\(spoken)")
+    }
+
+    @Test @MainActor func findSurvivesAHiddenSidebarAndNoMatches() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.edit("Setup") { $0 = Fixture.project() }
+        let (window, view) = host(ClipShadowsRootView().environmentObject(editor),
+                                  size: CGSize(width: 1040, height: 620))
+        defer { window.close() }
+        func descendant<T: NSView>(_ type: T.Type, in root: NSView) -> T? {
+            if let found = root as? T { return found }
+            for child in root.subviews {
+                if let found = descendant(type, in: child) { return found }
+            }
+            return nil
+        }
+        await settle()
+        editor.showLibrary = false
+        await settle(0.15)
+        editor.showLibrary = true
+        editor.findRequest = true
+        await settle()
+        let search = try #require(descendant(NSSearchField.self, in: view))
+        #expect(search.currentEditor() != nil)
+        #expect(descendant(NSTableView.self, in: view) != nil)
+        search.stringValue = "unknown-cut"
+        NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: search)
+        await settle(0.2)
+        #expect(descendant(NSSearchField.self, in: view) === search)
+        #expect(search.stringValue == "unknown-cut")
+        #expect(descendant(NSTableView.self, in: view) == nil)
+        search.stringValue = ""
+        NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: search)
+        await settle(0.2)
+        #expect(descendant(NSTableView.self, in: view) != nil)
+        #expect(editor.fitZoom * max(1, editor.project.totalDuration) >= 850)
+        let before = editor.project
+        editor.seek(to: 4)
+        editor.setZoom(180)
+        editor.showTimeline = false
+        await settle(0.2)
+        editor.showTimeline = true
+        await settle(0.2)
+        #expect(editor.timelineZoom == 180)
+        #expect(editor.project == before)
+        #expect(editor.playhead == 4)
     }
 
     /// Renders the main window, settings and the export sheet in light and dark appearances.

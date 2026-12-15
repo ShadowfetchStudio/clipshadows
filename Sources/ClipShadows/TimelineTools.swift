@@ -3,6 +3,9 @@ import SwiftUI
 struct TimelineTools: View {
     @EnvironmentObject private var store: EditorStore
 
+    @AppStorage("timelineThumbnails") private var thumbnails = true
+    @AppStorage("timelineWaveforms") private var waveforms = true
+
     var body: some View {
         // Narrow windows keep every tool but show symbols only and drop the zoom slider.
         ViewThatFits(in: .horizontal) {
@@ -49,6 +52,13 @@ struct TimelineTools: View {
             } label: { Label("Range", systemImage: "selection.pin.in.out") }
             .fixedSize().disabled(!store.hasTimeline).help("Mark a range for export")
             Spacer()
+            Menu {
+                Toggle("Show Video Thumbnails", isOn: $thumbnails)
+                Toggle("Show Audio Waveforms", isOn: $waveforms)
+            } label: {
+                Label("Timeline Appearance", systemImage: "slider.horizontal.3")
+            }
+            .labelStyle(.iconOnly).fixedSize().help("Timeline appearance")
             Toggle(isOn: $store.snapping) { Label("Snapping", systemImage: "arrow.right.and.line.vertical.and.arrow.left") }
                 .toggleStyle(.button)
                 .tint(.accentColor)
@@ -95,7 +105,7 @@ struct TimelineStatus: View {
                 Label("Unsaved changes", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.primary)
                 Button("Retry Save") { store.saveProject() }.controlSize(.small)
-                Button("Save a Copy") { store.duplicateProject() }.controlSize(.small)
+                Button("Save a Copy") { store.duplicateProject() }.controlSize(.small).disabled(store.busy)
             } else if let message = store.statusBanner {
                 Text(message).lineLimit(1)
                     .task(id: message) {

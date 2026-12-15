@@ -380,3 +380,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** AutosaveTests, InterfaceTests, ProjectBoundsTests, StudioTests, WorkspaceTests
 - **Files** Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/ProjectLibrary.swift, Sources/ClipShadows/ProjectSave.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineEditing.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/ViewerPane.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/AutosaveTests.swift, tests/EnduranceTests.swift, tests/ProjectBoundsTests.swift, tests/StudioTests.swift
 - **Next** Fix Find focus after timeline clicks, resize focus ring and inspect light appearance.
+
+## 039 · Native search and adjustable workspace · 2026-12-15 · PASS
+
+- **Problem** Find stayed on the timeline and its large focus ring overlapped the resized timeline. Long sessions need a way to simplify busy tracks.
+- **Change** Use NSSearchField with a durable focus request, indicate timeline focus at its edge, make shortcuts scrollable and expose panel, thumbnail and waveform controls.
+- **Evidence** Hosted test initially failed to locate a native search field. After the fix it focused from a hidden sidebar and restored the list. Live Command-F filtered the library, Escape restored four items and Option-Command-3 hid tracks.
+- **Checks** planner 12 tests passed (0.1s), focused 28 tests passed (4.1s), full 126 tests passed (4.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** InterfaceTests, StudioTests, WorkspaceTests
+- **Files** Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/InterfaceTests.swift
+- **Next** Inspect decoded preview captures and export paths.

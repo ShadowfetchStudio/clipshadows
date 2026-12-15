@@ -254,7 +254,8 @@ struct MediaRow: View {
         .padding(.horizontal, 5)
         .background(store.selectedClip?.mediaId == asset.id ? Color.accentColor.opacity(0.13) : .clear,
                     in: RoundedRectangle(cornerRadius: 8))
-        .accessibilityValue(store.selectedClip?.mediaId == asset.id ? "Source of selected clip" : "")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(store.selectedClip?.mediaId == asset.id ? "Source of selected clip" : "Media")
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { if offline { store.presentRelinkPanel(asset) } else { add(nil) } }
         .contextMenu {

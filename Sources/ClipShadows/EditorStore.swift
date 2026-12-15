@@ -27,6 +27,7 @@ final class EditorStore: ObservableObject {
     @Published var snapping = true
     @Published var page = StudioPage.edit
     @Published var showLibrary = true
+    @Published var showTimeline = true
     @Published var showInspector = true
     @Published var showIndex = false
     /// Incremented by Find (⌘F) to focus the sidebar search field.

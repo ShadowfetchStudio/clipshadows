@@ -56,8 +56,8 @@ struct MultiTrackTimelineView: View {
                 }
                 .onChange(of: available) { _, width in store.updateFit(width: width, duration: duration) }
                 .onChange(of: store.project.id, initial: true) { _, _ in
-                    store.updateFit(width: available, duration: duration, reset: true)
-                    position.scrollTo(x: 0)
+                    store.updateFit(width: available, duration: duration, reset: store.playhead == 0)
+                    position.scrollTo(x: max(0, store.playhead * store.timelineZoom - available * 0.44))
                 }
                 .onChange(of: duration) { prior, value in
                     store.updateFit(width: available, duration: value, reset: prior == 0)
@@ -259,6 +259,8 @@ private struct ClipBlock: View {
     let clip: TimelineClip
     let viewport: TimelineViewport
     let height: CGFloat
+    @AppStorage("timelineThumbnails") private var thumbnails = true
+    @AppStorage("timelineWaveforms") private var waveforms = true
     @State private var draft: TimelineClip?
     private var selected: Bool { store.selectedClipId == clip.id && store.selectedCaptionId == nil }
     private var asset: MediaAsset? { store.media(for: clip.mediaId) }
@@ -302,13 +304,13 @@ private struct ClipBlock: View {
         if width > 16 {
             let isVideo = clip.track.isVideo
             ZStack(alignment: .leading) {
-                if let asset, asset.hasAudio, !clip.muted {
+                if waveforms, let asset, asset.hasAudio, !clip.muted {
                     Waveform(asset: asset, directory: store.mediaDir, clip: current, viewport: viewport)
                         .frame(height: max(8, height - 4))
                         .opacity(isVideo ? 0.42 : 1.0)
                 }
                 HStack(spacing: 0) {
-                    if isVideo, let asset, width > 125, height >= 27 {
+                    if thumbnails, isVideo, let asset, width > 125, height >= 27 {
                         Thumbnail(asset: asset, directory: store.mediaDir, time: clip.sourceStart)
                             .frame(width: min(width * 0.32, height * 1.65, 100), height: height)
                             .clipped()

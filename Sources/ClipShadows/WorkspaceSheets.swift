@@ -169,7 +169,6 @@ private struct ExportSheet: View {
     @State private var useRange = true
 
     private var range: Range<Double>? { useRange ? store.exportRange : nil }
-    private var delivery: ExportWindow { ExportWindow(project: store.project, range: range, fps: fps) }
 
     init(project: ClipProject) {
         _canvas = State(initialValue: project.canvas)
@@ -178,7 +177,8 @@ private struct ExportSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        let delivery = ExportWindow(project: store.project, range: range, fps: fps)
+        return VStack(alignment: .leading, spacing: 18) {
             SheetHeader(symbol: "square.and.arrow.up", title: "Export Movie",
                         detail: "\(store.project.name) · \(delivery.duration.durationText)")
             Picker("Output", selection: $batch) {
@@ -326,21 +326,29 @@ private struct ShortcutSheet: View {
         ("Toggle snapping", "N"), ("Zoom in or out", "⌘=  ⌘−  or pinch"), ("Zoom to fit", "⇧Z"),
         ("Find in the sidebar", "⌘F"), ("Add caption", "⌘T"),
         ("Edit, color or captions", "⌘1  ⌘2  ⌘3"), ("Library or inspector", "⌥⌘1  ⌥⌘2"),
+        ("Show or hide timeline", "⌥⌘3"), ("Mark clip range", "X"),
         ("Undo or redo", "⌘Z  ⇧⌘Z"), ("Export", "⌘E")
     ]
 
     var body: some View {
         VStack(spacing: 16) {
             SheetHeader(symbol: "keyboard", title: "Keyboard Shortcuts")
-            Grid(alignment: .leading, horizontalSpacing: 30, verticalSpacing: 7) {
-                ForEach(rows, id: \.0) { item in
-                    GridRow {
-                        Text(item.0)
-                        Text(item.1).font(.body.weight(.medium)).gridColumnAlignment(.trailing)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(rows, id: \.0) { item in
+                        HStack(spacing: 16) {
+                            Text(item.0)
+                            Spacer()
+                            Text(item.1).font(.body.weight(.medium))
+                        }
+                        .padding(.vertical, 6)
+                        .accessibilityElement(children: .combine)
+                        Divider()
                     }
-                }
+                }.padding(.trailing, 12)
             }
+            .frame(height: 380)
             HStack { Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction) }
-        }.padding(22).frame(width: 394)
+        }.padding(22).frame(width: 424)
     }
 }

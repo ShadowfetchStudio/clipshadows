@@ -267,7 +267,9 @@ struct TrackBadge: View {
     }
 }
 
-struct FilterField: View {
+/// Keep search in the pane across list, empty, error and no-match states.
+/// AppKit owns the field editor, including the clear button, Escape and focus ring.
+struct FilterField: NSViewRepresentable {
     let prompt: String
     @Binding var text: String
     @Binding var request: Bool
@@ -277,30 +279,42 @@ struct FilterField: View {
         _text = text
         _request = request
     }
-    @FocusState private var focused: Bool
 
-    var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(prompt, text: $text)
-                .textFieldStyle(.plain)
-                .focused($focused)
-                .onChange(of: request, initial: true) { _, wantsFocus in
-                    if wantsFocus { focused = true; request = false }
-                }
-                .onExitCommand {
-                    if text.isEmpty { focused = false } else { text = "" }
-                }
-            if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Clear filter")
+    @MainActor final class Coordinator: NSObject, NSSearchFieldDelegate {
+        var field: FilterField
+        init(_ field: FilterField) { self.field = field }
+
+        func controlTextDidChange(_ notification: Notification) {
+            if let search = notification.object as? NSSearchField { field.text = search.stringValue }
+        }
+
+        @objc func searchChanged(_ search: NSSearchField) {
+            if field.text != search.stringValue { field.text = search.stringValue }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> NSSearchField {
+        let field = NSSearchField()
+        field.delegate = context.coordinator
+        field.target = context.coordinator
+        field.action = #selector(Coordinator.searchChanged(_:))
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return field
+    }
+
+    func updateNSView(_ field: NSSearchField, context: Context) {
+        context.coordinator.field = self
+        field.placeholderString = prompt
+        field.setAccessibilityLabel(prompt)
+        if field.stringValue != text { field.stringValue = text }
+        if request {
+            DispatchQueue.main.async { [weak field] in
+                guard request, let field, let window = field.window, window.makeFirstResponder(field) else { return }
+                field.selectText(nil)
+                request = false
             }
         }
-        .padding(.horizontal, 8)
-        .frame(height: 28)
-        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 7))
-        .overlay(RoundedRectangle(cornerRadius: 7)
-            .strokeBorder(focused ? Color(nsColor: .keyboardFocusIndicatorColor) : Color(nsColor: .separatorColor),
-                          lineWidth: focused ? 2 : 0.5))
     }
 }

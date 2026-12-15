@@ -54,6 +54,8 @@ struct EditorCommands: Commands {
                 .keyboardShortcut("1", modifiers: [.option, .command])
             Button(store.showInspector ? "Hide Inspector" : "Show Inspector") { store.showInspector.toggle() }
                 .keyboardShortcut("2", modifiers: [.option, .command])
+            Button(store.showTimeline ? "Hide Timeline" : "Show Timeline") { store.showTimeline.toggle() }
+                .keyboardShortcut("3", modifiers: [.option, .command])
             Divider()
             Menu("Workspace Size") {
                 Button("Compact") { resize(width: 1040, height: 620) }
