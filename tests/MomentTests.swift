@@ -3,6 +3,34 @@ import Testing
 @testable import ClipShadows
 
 struct MomentTests {
+    @Test @MainActor func markFilteredMoment() throws {
+        let f = try Fixture()
+        defer { f.cleanUp() }
+        let store = EditorStore(root: f.root, previewEnabled: false)
+        var p = Fixture.project()
+        p.addMarker(at: 2, name: "Keep")
+        p.addMarker(at: 4, name: "Other")
+        p.addMarker(at: 10, name: "End")
+        p.captions = [CaptionCue(id: UUID(), text: "Phrase", startTime: 1, endTime: 3)]
+        store.makeProject(p)
+        let index = MomentIndex(p)
+        let keep = try #require(index.matches("Keep").first)
+        store.markMoment(keep)
+        #expect(store.exportRange == 2..<4)
+        #expect(store.playhead == 2)
+        store.markMoment(try #require(index.matches("Phrase").first))
+        #expect(store.exportRange == 1..<3)
+        store.markMoment(try #require(index.matches("").first { $0.id.source == .clip }))
+        #expect(store.exportRange == 0..<5)
+        store.markMoment(try #require(index.matches("End").first))
+        #expect(store.exportRange == 0..<5)
+        #expect(store.playhead == 0)
+        store.makeProject(Fixture.project())
+        store.markMoment(keep)
+        #expect(store.exportRange == nil)
+        #expect(store.playhead == 0)
+    }
+
     @Test func deletingThenMarkingDoesNotReuseAnExistingLabel() {
         var project = Fixture.project()
         project.addMarker(at: 1)

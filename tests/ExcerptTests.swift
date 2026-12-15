@@ -88,9 +88,7 @@ struct ExcerptTests {
             store.undoManager.undo()
             #expect(store.project.clips.count == 100)
             let undone = ContinuousClock.now
-            store.markIn()
-            store.moveToMarker(forward: true)
-            store.markOut()
+            store.markMoment(hit)
             let range = try #require(store.exportRange)
             #expect(range == 101..<101.5)
             let calls = Mutex(0)

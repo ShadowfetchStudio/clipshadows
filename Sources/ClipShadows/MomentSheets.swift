@@ -58,6 +58,16 @@ struct MomentSearchSheet: View {
     private var ready: Bool { displayedQuery == query }
     private var visible: [MomentIndex.Hit] { ready ? results : [] }
 
+    private var selectedHit: MomentIndex.Hit? {
+        visible.indices.contains(cursor) ? visible[cursor] : nil
+    }
+
+    private func mark(_ item: MomentIndex.Hit) {
+        guard ready else { return }
+        store.markMoment(item)
+        dismiss()
+    }
+
     private func choose(_ item: MomentIndex.Hit) {
         guard ready else { return }
         store.jump(to: item)
@@ -119,6 +129,12 @@ struct MomentSearchSheet: View {
                     .accessibilityLabel("Use Up and Down Arrow to select a result")
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Mark Range") {
+                    if let selectedHit { mark(selectedHit) }
+                }
+                .keyboardShortcut("r", modifiers: .command)
+                .disabled(selectedHit?.canMark != true)
+                .help("Mark the clip, caption or span to the next marker or project end (⌘R)")
                 Button("Go to Frame") {
                     if results.indices.contains(cursor) { choose(results[cursor]) }
                 }
@@ -177,5 +193,10 @@ struct MomentSearchSheet: View {
         .accessibilityLabel("\(kind), \(title), \(time)")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help("\(kind) · \(title)")
+        .contextMenu {
+            Button(item.id.source == .marker ? "Mark to Next Marker or End" : "Mark \(kind) Range") {
+                mark(item)
+            }.disabled(!item.canMark)
+        }
     }
 }

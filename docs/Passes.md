@@ -489,3 +489,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ExcerptTests, RangeTests, RenderTests
 - **Files** Sources/ClipShadows/CompositionBuilder.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/HardwareExporter.swift, tests/ExcerptTests.swift
 - **Next** Exercise filtered marker selection and preserve ordinary navigation.
+
+## 050 · Mark a found clip, caption or section · 2026-12-15 · PASS
+
+- **Problem** Setting both marks after finding a named section required leaving search and navigating to the next boundary.
+- **Change** Add Mark Range with Command-R and a secondary-click action. Preserve Return and use the full timeline for the next marker.
+- **Evidence** MomentTests covers a hidden next boundary, captions, clips, the timeline end and a different project. The same five-job fixture now invokes one selection command.
+- **Checks** planner 12 tests passed (0.1s), focused 20 tests passed (9.9s), full 150 tests passed (5.8s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** ExcerptTests, InterfaceTests, MomentTests
+- **Files** Sources/ClipShadows/MomentSheets.swift, Sources/ClipShadows/Moments.swift, tests/ExcerptTests.swift, tests/MomentTests.swift
+- **Next** Check cancellation between the last encoded frame and file replacement.

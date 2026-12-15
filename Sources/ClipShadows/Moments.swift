@@ -18,6 +18,7 @@ struct MomentIndex: Sendable {
         let time: Double
         let title: String
         let searchKey: String
+        let canMark: Bool
     }
 
     private let rows: [Hit]
@@ -44,7 +45,7 @@ struct MomentIndex: Sendable {
         func append(_ source: Hit.Source, _ id: UUID, _ time: Double, _ text: String) {
             guard time <= duration, !Task.isCancelled else { return }
             hits.append(Hit(id: .init(source: source, uuid: id), projectID: project.id,
-                            time: time, title: text, searchKey: Self.fold(text)))
+                            time: time, title: text, searchKey: Self.fold(text), canMark: time < duration))
         }
         for m in project.markers { append(.marker, m.id, m.time, m.name) }
         for c in project.clips { append(.clip, c.id, c.timelineStart, c.name) }
@@ -110,6 +111,27 @@ extension EditorStore {
                 project.addMarker(at: draft.time, name: title)
             }
         }
+    }
+
+    func markMoment(_ hit: MomentIndex.Hit) {
+        let id = hit.id.uuid
+        let duration = project.totalDuration
+        let end: Double?
+        switch hit.id.source {
+        case .marker:
+            guard project.markers.contains(where: { $0.id == id && $0.time == hit.time }) else { return }
+            // The next boundary may be hidden by the active filter.
+            end = project.markers.lazy.map(\.time).filter { $0 > hit.time }.min() ?? duration
+        case .clip:
+            end = project.clips.first { $0.id == id && $0.timelineStart == hit.time }?.timelineEnd
+        case .caption:
+            end = project.captions.first { $0.id == id && $0.startTime == hit.time }?.endTime
+        }
+        guard hit.projectID == project.id, let end, end > hit.time, hit.time < duration,
+              let marks = ExportRange.snap(hit.time..<end, fps: project.fps.rawValue, duration: duration) else { return }
+        exportRange = marks
+        pause()
+        seek(to: marks.lowerBound)
     }
 
     func jump(to hit: MomentIndex.Hit) {
