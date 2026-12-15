@@ -87,3 +87,7 @@ The optimized tests decode every frame of the practice movie. To keep the render
 ```sh
 CLIPSHADOWS_PROOF_DIR="$PWD/dist/Sample" swift test -c release --filter DeliveryTests
 ```
+
+## License
+
+ClipShadows is free and open source, released under the [MIT License](LICENSE).
