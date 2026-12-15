@@ -103,11 +103,8 @@ enum HardwareExporter {
             range = snapped
         }
         let destination = try ExportDestination(url: destinationURL, replace: replace)
-        let ticket = ledger?.register(destination.staging)
-        defer {
-            try? FileManager.default.removeItem(at: destination.staging)
-            ledger?.finish(ticket)
-        }
+        let cleanup = StagingLedger.cleanupAction(for: destination.staging, ledger: ledger)
+        defer { cleanup() }
         onProgress(0.02, "Preparing timeline…")
         var exportProject = project
         exportProject.canvas = canvas
@@ -317,11 +314,8 @@ enum HardwareExporter {
     nonisolated static func exportSubtitles(_ captions: [CaptionCue], as format: SubtitleFile.Format = .srt,
                                             to url: URL, replace: Bool = false, ledger: StagingLedger? = nil) throws {
         let destination = try ExportDestination(url: url, replace: replace)
-        let ticket = ledger?.register(destination.staging)
-        defer {
-            try? FileManager.default.removeItem(at: destination.staging)
-            ledger?.finish(ticket)
-        }
+        let cleanup = StagingLedger.cleanupAction(for: destination.staging, ledger: ledger)
+        defer { cleanup() }
         let text = try SubtitleFile.serialize(captions, as: format)
         try Data(text.utf8).write(to: destination.staging, options: .withoutOverwriting)
         try destination.commit()

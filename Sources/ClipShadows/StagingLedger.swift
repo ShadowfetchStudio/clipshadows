@@ -15,12 +15,14 @@ struct StagingLedger: Sendable {
         var pid: Int32
         var started: Int64
         var created: Date
+        var parentID: String? = nil // Older registrations have no directory identity.
     }
 
     /// A registration for one staging item. Pass it back to `finish(_:)`.
     struct Ticket: Sendable {
         let record: URL
         let item: URL
+        let parentID: String?
     }
 
     static let prefixes = [".clipshadows-", ".package-", ".import-"]
@@ -57,11 +59,12 @@ struct StagingLedger: Sendable {
             try fm.createDirectory(at: directory, withIntermediateDirectories: true)
             guard Self.isDirectory(directory) else { return nil }
             let record = directory.appending(path: "\(UUID().uuidString).json")
-            let entry = Entry(path: item.standardizedFileURL.path, pid: getpid(), started: Self.currentStart, created: .now)
+            let entry = Entry(path: item.standardizedFileURL.path, pid: getpid(), started: Self.currentStart, created: .now,
+                              parentID: Self.parentID(item))
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             try encoder.encode(entry).write(to: record, options: .atomic)
-            return Ticket(record: record, item: item)
+            return Ticket(record: record, item: item, parentID: entry.parentID)
         } catch {
             return nil
         }
@@ -70,7 +73,7 @@ struct StagingLedger: Sendable {
     /// Remove the staging item if it is still there, then the registration.
     func finish(_ ticket: Ticket?) {
         guard let ticket, Self.isDirectory(directory),
-              Self.cleanup(ticket.item) != .retry else { return }
+              Self.cleanup(ticket.item, expectedParent: ticket.parentID) != .retry else { return }
         _ = unlink(ticket.record.path)
     }
 
@@ -117,7 +120,7 @@ struct StagingLedger: Sendable {
                 result.kept += 1
                 continue
             }
-            switch Self.cleanup(item) {
+            switch Self.cleanup(item, expectedParent: entry.parentID) {
             case .removed: result.removed.append(item)
             case .absent: break
             case .retry: result.kept += 1; continue
@@ -138,14 +141,31 @@ struct StagingLedger: Sendable {
         (try? FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType) == .typeDirectory
     }
 
+    private static func parentID(_ item: URL) -> String? {
+        var info = stat()
+        guard lstat(item.deletingLastPathComponent().path, &info) == 0,
+              info.st_mode & S_IFMT == S_IFDIR else { return nil }
+        return "\(info.st_dev):\(info.st_ino)"
+    }
+
+    /// Even exports without a writable journal must use the same guarded cleanup.
+    static func cleanupAction(for item: URL, ledger: Self?) -> @Sendable () -> Void {
+        if let ledger, let ticket = ledger.register(item) {
+            return { ledger.finish(ticket) }
+        }
+        let original = parentID(item)
+        return { _ = cleanup(item, expectedParent: original) }
+    }
+
     private enum Cleanup { case absent, removed, retry }
 
     /// Only remove the file kind generated for this name. A missing volume or failed
     /// removal leaves its record intact, so a subsequent launch can retry cleanup.
-    private static func cleanup(_ item: URL) -> Cleanup {
+    private static func cleanup(_ item: URL, expectedParent: String? = nil) -> Cleanup {
         let name = item.lastPathComponent
         guard isOwnedName(name) else { return .absent }
-        guard isDirectory(item.deletingLastPathComponent()) else { return .retry }
+        guard let parent = parentID(item) else { return .retry }
+        if let expectedParent, parent != expectedParent { return .absent }
         var info = stat()
         guard lstat(item.path, &info) == 0 else {
             return errno == ENOENT ? .absent : .retry

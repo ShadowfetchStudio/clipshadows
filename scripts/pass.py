@@ -51,7 +51,7 @@ def evidence(sections, files):
         elif failure and suites & linked:
             suites &= linked
             matches = 1
-        if matches or (failure and age == 0):
+        if matches or (failure and age == 0 and not files):
             score = matches * (3 if failure else 1) / (age + 1)
             if failure and age == 0:
                 score += 100

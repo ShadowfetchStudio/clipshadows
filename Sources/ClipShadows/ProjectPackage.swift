@@ -24,10 +24,9 @@ enum ProjectPackage {
         copy.mediaPool.removeAll { !used.contains($0.id) }
         try library.validate(copy)
         let staging = url.deletingLastPathComponent().appending(path: ".package-\(UUID())", directoryHint: .isDirectory)
-        let ticket = library.staging.register(staging)
-        defer { library.staging.finish(ticket) }
+        let cleanup = StagingLedger.cleanupAction(for: staging, ledger: library.staging)
+        defer { cleanup() }
         try fm.createDirectory(at: staging, withIntermediateDirectories: false)
-        defer { try? fm.removeItem(at: staging) }
         let media = staging.appending(path: "Media", directoryHint: .isDirectory)
         try fm.createDirectory(at: media, withIntermediateDirectories: false)
         for index in copy.mediaPool.indices {
@@ -68,10 +67,9 @@ enum ProjectPackage {
         project.updatedAt = .now
         let fm = FileManager.default
         let stage = library.media.appending(path: ".import-\(UUID())", directoryHint: .isDirectory)
-        let ticket = library.staging.register(stage)
-        defer { library.staging.finish(ticket) }
+        let cleanup = StagingLedger.cleanupAction(for: stage, ledger: library.staging)
+        defer { cleanup() }
         try fm.createDirectory(at: stage, withIntermediateDirectories: false)
-        defer { try? fm.removeItem(at: stage) }
         let required = Dictionary(grouping: project.clips, by: \.mediaId).mapValues { $0.map(\.sourceEnd).max() ?? 0 }
         project.mediaPool.removeAll { required[$0.id] == nil }
         for index in project.mediaPool.indices {

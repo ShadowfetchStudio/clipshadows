@@ -60,16 +60,11 @@ enum MediaImporter {
         // registered `.import-` item that the next launch removes, never a half-written library file.
         let dest = directory.appendingPathComponent(filename)
         let partial = directory.appendingPathComponent(".import-\(UUID().uuidString)" + (ext.isEmpty ? "" : ".\(ext)"))
-        let ticket = ledger?.register(partial)
-        defer { ledger?.finish(ticket) }
-        do {
-            try FileManager.default.copyItem(at: url, to: partial)
-            try Task.checkCancellation()
-            try FileManager.default.moveItem(at: partial, to: dest)
-        } catch {
-            try? FileManager.default.removeItem(at: partial)
-            throw error
-        }
+        let cleanup = StagingLedger.cleanupAction(for: partial, ledger: ledger)
+        defer { cleanup() }
+        try FileManager.default.copyItem(at: url, to: partial)
+        try Task.checkCancellation()
+        try FileManager.default.moveItem(at: partial, to: dest)
         return media
     }
 }

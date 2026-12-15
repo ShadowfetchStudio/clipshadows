@@ -38,7 +38,20 @@ struct ReliabilityTests {
         #expect(!FileManager.default.fileExists(atPath: folder.path))
         let leftovers = try FileManager.default.contentsOfDirectory(atPath: fixture.root.path).filter { $0.hasPrefix(".clipshadows-") }
         #expect(leftovers.isEmpty)
-        #expect((try? FileManager.default.contentsOfDirectory(atPath: library.staging.directory.path)) ?? [] == [])
+        // The folder may be a disconnected volume. Keep only its retry record until it returns.
+        let records = try FileManager.default.contentsOfDirectory(at: library.staging.directory, includingPropertiesForKeys: nil)
+        let record = try #require(records.count == 1 ? records.first : nil)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        var entry = try decoder.decode(StagingLedger.Entry.self, from: Data(contentsOf: record))
+        #expect(StagingLedger.isOwnedName(URL(fileURLWithPath: entry.path).lastPathComponent))
+        entry.started -= 1 // simulate a subsequent launch
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(entry).write(to: record)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        _ = library.staging.sweep(media: library.media)
+        #expect(!FileManager.default.fileExists(atPath: record.path))
     }
 
     @Test func failuresAreExplainedInPlainWords() throws {

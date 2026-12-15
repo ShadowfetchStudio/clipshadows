@@ -18,6 +18,12 @@ def entry(number, status, suites, files="Sources/ClipShadows/TimelineEditing.swi
 class PlannerTests(unittest.TestCase):
     timeline = {"Sources/ClipShadows/TimelineEditing.swift"}
 
+    def test_latest_unrelated_failure_cannot_displace_an_explicit_file(self):
+        entries = [entry(1, "PASS", "TimelineTests"),
+                   entry(2, "FAIL", "RenderTests, ExportTests, ImportTests", "Sources/ClipShadows/RenderEngine.swift")]
+        self.assertEqual(planner.priorities(entries, self.timeline), ["TimelineTests"])
+        self.assertIn("RenderTests", planner.priorities(entries, set()))
+
     def test_more_recent_passes_rank_higher_when_evidence_matches(self):
         entries = [entry(1, "PASS", "ExportTests"), entry(2, "PASS", "TimelineTests")]
         self.assertEqual(planner.priorities(entries, self.timeline), ["TimelineTests", "ExportTests"])

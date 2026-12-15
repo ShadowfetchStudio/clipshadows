@@ -350,3 +350,23 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** DataProtectionTests, PlaybackDeliveryTests, ReliabilityTests
 - **Files** Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/EditorPlayback.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/StagingLedger.swift, Sources/ClipShadows/ViewerPane.swift, Sources/ClipShadows/WorkspaceSheets.swift, scripts/install.sh, scripts/test-install.sh, tests/DataProtectionTests.swift, tests/PlaybackDeliveryTests.swift
 - **Next** Check delivery controls at minimum width and with a filtered library.
+
+## 036 · Guard live cleanup and retry missing drives · 2026-12-15 · FAIL
+
+- **Problem** A replacement directory at a reused path lost a same-named file. The export test expected a retry record to disappear before remount.
+- **Change** Check parent device and inode on both live and deferred removal, route cleanup through one path and verify retry on reconnection.
+- **Evidence** liveCleanupRefusesReplacedFolder reproduced deletion before fix. Simulate disappearance at 30% and verify the journal after a new launch.
+- **Checks** planner 11 tests failed (0.1s)
+- **Regression** CleanupTests, DataProtectionTests, ReliabilityTests
+- **Files** Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/ProjectPackage.swift, Sources/ClipShadows/StagingLedger.swift, tests/DataProtectionTests.swift, tests/ReliabilityTests.swift
+- **Next** Recheck interrupted exports on physical removable media.
+
+## 037 · Respect targeted regressions after failures · 2026-12-15 · PASS
+
+- **Problem** An unrelated failure occupied all three recommendations and broke the check runner.
+- **Change** Rank the latest failure unconditionally only when no paths are given. Verify the guarded cleanup from pass 036.
+- **Evidence** Two planner test failures with an unrelated three-suite record, plus live folder replacement and simulated drive loss.
+- **Checks** planner 12 tests passed (0.1s), focused 16 tests passed (11.9s), full 108 tests passed (4.0s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** CleanupTests, DataProtectionTests, ReliabilityTests
+- **Files** Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/ProjectPackage.swift, Sources/ClipShadows/StagingLedger.swift, scripts/pass.py, scripts/test_pass.py, tests/DataProtectionTests.swift, tests/ReliabilityTests.swift
+- **Next** Recheck UI layout and contrast at both sizes.

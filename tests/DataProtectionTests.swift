@@ -36,6 +36,22 @@ struct DataProtectionTests {
         }
     }
 
+    @Test func liveCleanupRefusesReplacedFolder() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let ledger = try ProjectLibrary(root: fixture.root).staging
+        let fm = FileManager.default
+        let folder = fixture.root.appending(path: "Destination")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        let file = folder.appending(path: ".clipshadows-\(UUID()).mov")
+        let ticket = try #require(ledger.register(file))
+        try fm.moveItem(at: folder, to: fixture.root.appending(path: "Original"))
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        try Data([42]).write(to: file)
+        ledger.finish(ticket)
+        #expect(fm.fileExists(atPath: file.path))
+    }
+
     @Test func inaccessibleParentKeepsTicketForNextLaunch() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
