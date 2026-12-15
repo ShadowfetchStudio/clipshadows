@@ -121,3 +121,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ExportTests, RangeTests, SubtitleTests
 - **Files** Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/RangeTests.swift
 - **Next** Run the complete sample through the release pipeline, reopen the delivered media and verify the regression planner against its actual history.
+
+## 013 · Learn from failed passes and decode the complete release sample · 2026-12-15 · PASS
+
+- **Problem** A new test could miss the focused run and a clean tree gave little guidance. Short codec fixtures did not prove the whole sample was deliverable.
+- **Change** Rank edited test files and prior failures, explain relevant history for proposed files and check the planner itself. Require evidence in each record. Verify every presentation timestamp, sound levels and both subtitle formats on optimized builds.
+- **Evidence** Seven planner tests cover recency, failure weighting, new files, stale suites, sensitive notes and the actual log. FFprobe independently counted 288 H.264 frames at 1920 × 1080 and 24 fps over 12.00 seconds with BT.709 and 48 kHz stereo AAC. Both subtitle files round-tripped all three lines.
+- **Checks** planner 7 tests passed (0.0s), focused 8 tests passed (4.7s), full 58 tests passed (2.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 58 tests passed (11.7s)
+- **Regression** DeliveryTests, ExportTests
+- **Files** scripts/pass.py, scripts/test_pass.py, tests/DeliveryTests.swift
+- **Next** Check the smallest overlay size against the renderer and make the practice artwork sharp at HD output. Then verify the public checkout and packaged app.
