@@ -19,3 +19,5 @@ python3 scripts/pass.py record --title "Short title" --problem "Observed behavio
 Replace the sample suite with the suite covering the change. Repeat `--suite` as needed. Add `--release` before publishing. Review the appended entry and commit it with the change. Keep failed entries and follow them with a corrective pass. For UI changes, inspect light and dark windows at the minimum width and make a real edit. For render changes, decode the result and check pixels, audio, timing and cancellation.
 
 `check` runs verification without recording. The runner tests its own planner, prioritizes changed test files and ranks related fixes by recency and past failures. A successful focused check is followed by the full suite. Release verification runs the optimized tests with warnings treated as errors and decodes the full sample. It records only summaries, tracked code filenames and the notes you provide. It does not send telemetry or change the editor while people use it.
+
+Verified project notes, known issues and the improvement backlog are in [.ai-learning/](.ai-learning/SESSION_HANDOFF.md).
