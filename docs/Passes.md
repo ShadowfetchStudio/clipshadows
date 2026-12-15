@@ -131,3 +131,23 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** DeliveryTests, ExportTests
 - **Files** scripts/pass.py, scripts/test_pass.py, tests/DeliveryTests.swift
 - **Next** Check the smallest overlay size against the renderer and make the practice artwork sharp at HD output. Then verify the public checkout and packaged app.
+
+## 014 · Reproduce undersized controls and caption collisions · 2026-12-15 · FAIL
+
+- **Problem** The inspector permits a 10 percent scale but the renderer stops at 20 percent. Simultaneous captions can share a box, and sample photos are smaller than their output.
+- **Change** Add pixel probes for actual overlay extent and simultaneous cue coverage. Check that generated sources cover the HD canvas throughout the zoom.
+- **Evidence** A red pixel remained outside the requested bounds, a second subtitle occupied the same rows, and each photo was 1024 by 576.
+- **Checks** planner 7 tests passed (0.1s), focused 13 tests failed (1.3s)
+- **Regression** MotionTests, RenderTests
+- **Files** tests/MotionTests.swift, tests/RenderTests.swift
+- **Next** Respect the selected scale, separate overlapping text inside the canvas and raise the sample resolution.
+
+## 015 · Match small overlay sizes and separate simultaneous subtitles · 2026-12-15 · PASS
+
+- **Problem** Two subtitles could obscure each other and the smallest overlay was twice the requested size. The sample showed soft edges when zoomed in.
+- **Change** Respect the inspector’s scale, measure long lines before drawing, choose a nearby free row for overlapping cues and render original landscapes with extra room for the camera move.
+- **Evidence** Both failing pixel probes passed. The sample now uses 2304 by 1296 stills. Its new release movie decoded 288 frames and the poster comes from frame 30. The same experiment covered a split, a fade and subtitle round trips.
+- **Checks** planner 7 tests passed (0.1s), focused 14 tests passed (7.1s), full 60 tests passed (3.2s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** DeliveryTests, MotionTests, RenderTests
+- **Files** Sources/ClipShadows/RenderEngine.swift, Sources/ClipShadows/SampleProject.swift, tests/MotionTests.swift, tests/RenderTests.swift
+- **Next** Support moving a single edit between Macs without exposing the rest of the library. Verify recovery with absent or invalid package media.

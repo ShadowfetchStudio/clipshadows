@@ -28,11 +28,12 @@ enum SampleProject {
             try Task.checkCancellation()
             let filename = "\(UUID()).png"
             let url = directory.appending(path: filename)
-            let image = landscape(scene: i, phase: 0.25)
+            let image = landscape(scene: i, phase: 0.25, pixelScale: 2.25)
             guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else { throw EditorError("No RGB color space available.") }
             try ColorPipeline.sharedCIContext.writePNGRepresentation(of: image, to: url, format: .RGBA8, colorSpace: colorSpace)
             let media = MediaAsset(id: UUID(), name: name, relativePath: filename, kind: .image, duration: 4,
-                                   width: 1024, height: 576, fps: 0, hasAudio: false, addedAt: .now)
+                                   width: Int(image.extent.width), height: Int(image.extent.height),
+                                   fps: 0, hasAudio: false, addedAt: .now)
             project.mediaPool.append(media)
             project.append(media)
             let zoom = ClipTransform(scale: 1.12, panX: i == 1 ? 0.05 : -0.05, panY: -0.04)
@@ -59,12 +60,15 @@ enum SampleProject {
     }
 
     /// Draw the mountain layers in a common 1024 by 576 coordinate system.
-    static func landscape(scene: Int, phase: Double) -> CIImage {
+    static func landscape(scene: Int, phase: Double, pixelScale: Double = 1) -> CIImage {
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
-        guard let ctx = CGContext(data: nil, width: 1024, height: 576, bitsPerComponent: 8, bytesPerRow: 0,
+        let width = Int(1024 * pixelScale)
+        let height = Int(576 * pixelScale)
+        guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
-            return CIImage(color: .black)
+            return CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: width, height: height))
         }
+        ctx.scaleBy(x: pixelScale, y: pixelScale)
         func color(_ hex: Int, alpha: Double = 1) -> CGColor {
             CGColor(red: CGFloat(hex >> 16) / 255, green: CGFloat(hex >> 8 & 255) / 255,
                     blue: CGFloat(hex & 255) / 255, alpha: alpha)
@@ -133,28 +137,46 @@ enum SampleProject {
             ctx.setFillColor(color(n < 230 ? 0xffecb3 : mountains[4], alpha: intensity * (n < 230 ? 0.85 : 0.32)))
             ctx.fill(CGRect(x: x, y: y, width: 2 + noise(nd * 3) * 54, height: 0.5 + noise(nd * 9) * 2.0))
         }
-        // Near shores and small conifers move against the distant ridges.
+        // Vary the distance, crown and branch spacing of the two near shores.
         for side in 0...1 {
             let direction = side == 0 ? 1.0 : -1.0
             let edge = side == 0 ? 0.0 : 1024.0
             let length = (side == scene % 2 ? 425.0 : 258.0) + direction * phase * 22
             let base = side == 0 ? 80.0 : 55.0
             ctx.setFillColor(color(scene == 1 ? 0x0b2331 : 0x171c34))
+            func shore(_ k: Double) -> CGPoint {
+                CGPoint(x: edge + k * length * direction,
+                        y: base + 148 * (1 - pow(k, 0.75)) + 14 * sin(18 * k) * (1 - k))
+            }
             ctx.beginPath()
             ctx.move(to: CGPoint(x: edge, y: 0))
-            for n in 0...200 {
-                let k = Double(n) / 200
-                let x = edge + k * length * direction
-                let y = base + 148 * (1 - pow(k, 0.75)) + 14 * sin(18 * k) * (1 - k)
-                let tree = 2 + (1 - k) * pow(noise(Double(n + side * 230)), 3) * 155
-                ctx.addLine(to: CGPoint(x: x - direction * 3, y: y))
-                ctx.addLine(to: CGPoint(x: x, y: y + tree))
-                ctx.addLine(to: CGPoint(x: x + direction * 4, y: y))
-            }
-            ctx.addLine(to: CGPoint(x: edge, y: 0))
+            for n in 0...200 { ctx.addLine(to: shore(Double(n) / 200)) }
+            ctx.closePath()
             ctx.fillPath()
+            for n in 0..<154 {
+                let seed = Double(n + side * 230)
+                let k = (Double(n) + noise(seed + 720)) / 154
+                let trunk = shore(k)
+                let tree = 2 + pow(1 - k, 1.6) * (15 + pow(noise(seed), 2.4) * 108)
+                let radius = max(0.75, tree * (0.076 + 0.05 * noise(seed + 450)))
+                let tiers = tree < 10 ? 1 : tree < 30 ? 4 : 9
+                ctx.beginPath()
+                ctx.move(to: CGPoint(x: trunk.x, y: trunk.y + tree))
+                for branch in 1...tiers {
+                    let depth = Double(branch) / Double(tiers)
+                    let y = trunk.y + tree * (1 - depth)
+                    let w = radius * (0.12 + 0.88 * depth) * (0.76 + 0.35 * noise(seed + Double(branch) * 3))
+                    for sign in [-1.0, 1.0] {
+                        ctx.move(to: CGPoint(x: trunk.x, y: y + tree * min(depth, 2.3 / Double(tiers))))
+                        ctx.addLine(to: CGPoint(x: trunk.x + sign * w, y: y - 1.5))
+                        ctx.addLine(to: CGPoint(x: trunk.x, y: y - 0.4))
+                        ctx.closePath()
+                    }
+                }
+                ctx.fillPath()
+            }
         }
-        guard let cg = ctx.makeImage() else { return CIImage(color: .black) }
+        guard let cg = ctx.makeImage() else { return CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: width, height: height)) }
         return CIImage(cgImage: cg)
     }
 

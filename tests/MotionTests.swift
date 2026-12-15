@@ -47,6 +47,8 @@ struct MotionTests {
         #expect(reopened.clips.first?.endTransform != nil)
         #expect(reopened.totalDuration == 12)
         #expect(reopened.mediaPool.allSatisfy { FileManager.default.fileExists(atPath: library.media.appending(path: $0.relativePath).path) })
-        #expect(reopened.mediaPool.filter { $0.kind == .image }.count == 3)
+        let images = reopened.mediaPool.filter { $0.kind == .image }
+        #expect(images.count == 3)
+        #expect(images.allSatisfy { $0.width >= 2160 && $0.height >= 1215 })
     }
 }

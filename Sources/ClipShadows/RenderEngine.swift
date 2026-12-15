@@ -34,7 +34,7 @@ enum ColorPipeline {
         let scaleX = canvasSize.width / srcW
         let scaleY = canvasSize.height / srcH
         let baseScale = (transform.fillMode == .aspectFill) ? max(scaleX, scaleY) : min(scaleX, scaleY)
-        let finalScale = baseScale * max(0.2, transform.scale) * transitionZoom
+        let finalScale = baseScale * max(0.05, transform.scale) * transitionZoom
 
         // Core Graphics composes these transforms right-to-left.
         let t = CGAffineTransform(
@@ -160,6 +160,7 @@ enum CaptionRenderer {
 
         let scaleFactor = CGFloat(h) / 1080.0
 
+        var occupied: [CGRect] = []
         for cue in cues {
             let rawText = cue.isUppercased ? cue.text.uppercased() : cue.text
             guard !rawText.isEmpty else { continue }
@@ -221,19 +222,50 @@ enum CaptionRenderer {
                 attrs[.shadow] = shadow
             }
 
-            let attributed = NSAttributedString(string: rawText, attributes: attrs)
-            let bounds = attributed.boundingRect(with: NSSize(width: maxWidth, height: CGFloat(h) * 0.4), options: [.usesLineFragmentOrigin, .usesFontLeading])
-            let textW = ceil(bounds.width)
-            let textH = ceil(bounds.height)
+            // Measure before clipping. Long portrait lines need smaller lettering to keep
+            // the entire cue in the frame. Do not mutate the saved type size.
+            let maxHeight = CGFloat(h) * 0.40
+            let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
+            func measure(_ string: NSAttributedString) -> CGRect {
+                string.boundingRect(with: NSSize(width: maxWidth, height: .greatestFiniteMagnitude), options: options)
+            }
+            var attributed = NSAttributedString(string: rawText, attributes: attrs)
+            var bounds = measure(attributed)
+            var pointSize = font.pointSize
+            while (bounds.height > maxHeight || bounds.width > maxWidth + 1), pointSize > 10 * scaleFactor {
+                pointSize = max(10 * scaleFactor, pointSize * 0.85)
+                attrs[.font] = NSFont(descriptor: font.fontDescriptor, size: pointSize) ?? font
+                attributed = NSAttributedString(string: rawText, attributes: attrs)
+                bounds = measure(attributed)
+            }
+            let textW = min(ceil(maxWidth), ceil(bounds.width) + 1)
+            let textH = min(ceil(maxHeight), ceil(bounds.height))
 
             // Convert yPosition (0 top .. 1 bottom) to CoreGraphics y (0 bottom .. h top)
             let centerY = CGFloat(h) * (1.0 - CGFloat(cue.yPosition))
-            let drawRect = CGRect(
+            var drawRect = CGRect(
                 x: (CGFloat(w) - textW) / 2.0,
                 y: max(20 * scaleFactor, min(CGFloat(h) - textH - 20 * scaleFactor, centerY - textH / 2.0)),
                 width: textW,
                 height: textH
             )
+
+            // Simultaneous speakers often arrive with the same default position.
+            // Prefer the nearest free row, then the next one above or below it.
+            let gap = 17 * scaleFactor
+            let preferred = drawRect.minY
+            let candidates = [preferred] + occupied.flatMap { [$0.maxY + gap, $0.minY - textH - gap] }
+            for y in candidates.sorted(by: { abs($0 - preferred) < abs($1 - preferred) }) {
+                var candidate = drawRect
+                candidate.origin.y = y
+                let box = candidate.insetBy(dx: 0, dy: -gap)
+                if box.minY >= 0, box.maxY <= CGFloat(h),
+                   !occupied.contains(where: { $0.intersects(box.insetBy(dx: 0, dy: 0.1)) }) {
+                    drawRect = candidate
+                    break
+                }
+            }
+            occupied.append(drawRect.insetBy(dx: 0, dy: -gap))
 
             if let boxColor {
                 let padX = 24 * scaleFactor

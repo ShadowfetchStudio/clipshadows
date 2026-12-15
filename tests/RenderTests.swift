@@ -40,4 +40,31 @@ struct RenderTests {
         #expect(steps.count == 2)
         #expect(steps.last?.captions == [b])
     }
+
+    @Test func aTenPercentOverlayUsesExactlyTenPercentOfTheCanvas() {
+        let red = CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 100, height: 100))
+        let canvas = CGSize(width: 200, height: 200)
+        let output = ColorPipeline.composeFrame(source: red, canvasSize: canvas, transform: ClipTransform(scale: 0.1),
+                                                clipGrade: .init(), masterGrade: .init())
+        #expect(Self.pixel(output, x: 108, y: 100)[0] > 235)
+        #expect(Self.pixel(output, x: 113, y: 100)[0] < 10)
+    }
+
+    @Test func overlappingSubtitlesAreBothVisible() throws {
+        let size = CGSize(width: 640, height: 360)
+        let a = CaptionCue(id: UUID(), text: "First speaker", startTime: 0, endTime: 2, style: .cleanBox)
+        let b = CaptionCue(id: UUID(), text: "Other speaker", startTime: 1, endTime: 3, style: .cleanBox)
+        func rows(_ cues: [CaptionCue]) throws -> Int {
+            let layer = try #require(CaptionRenderer.renderOverlay(cues: cues, canvasSize: size))
+            var bytes = [UInt8](repeating: 0, count: 360 * 4)
+            ColorPipeline.sharedCIContext.render(layer, toBitmap: &bytes, rowBytes: 4,
+                                                 bounds: CGRect(x: 320, y: 0, width: 1, height: 360),
+                                                 format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+            return stride(from: 3, to: bytes.count, by: 4).filter { bytes[$0] > 100 }.count
+        }
+        let single = try rows([a])
+        let both = try rows([a, b])
+        #expect(single > 15)
+        #expect(both >= single * 2 - 2)
+    }
 }
