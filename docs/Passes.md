@@ -21,3 +21,23 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** HistoryTests, LibraryTests, TimelineTests
 - **Files** Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/EditorPlayback.swift, Sources/ClipShadows/EditorSmartTools.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/Models.swift, Sources/ClipShadows/ProjectLibrary.swift, Sources/ClipShadows/TimelineEditing.swift, tests/Fixtures.swift, tests/HistoryTests.swift, tests/LibraryTests.swift, tests/TimelineTests.swift
 - **Next** Verify rendered pixels and audio with real media. Use the same composition for preview and export.
+
+## 003 · Reproduce misplaced frames · 2026-12-15 · FAIL
+
+- **Problem** Fitting a landscape image into a square and rotating a square by 90 degrees produced black pixels at the canvas center.
+- **Change** Add red and green pixel probes to exercise transform order before modifying the renderer.
+- **Evidence** Three pixel expectations failed with the original affine matrix.
+- **Checks** focused 3 tests failed (1.0s)
+- **Regression** RenderTests
+- **Files** tests/RenderTests.swift
+- **Next** Translate to the destination center before rotating, scaling and subtracting the source center. Verify the result through the actual AVFoundation compositor.
+
+## 004 · Composite two video lanes and preserve frame geometry and color · 2026-12-15 · PASS
+
+- **Problem** V2 was ignored, fades substituted for dissolves, transforms could move the source offscreen and missing assets vanished without errors.
+- **Change** Use one AVFoundation compositor with explicit Rec. 709 color, source orientation, half-open frame instructions, a timed background for stills and gaps, and an outgoing handle or held last frame for dissolves.
+- **Evidence** Decoded synthetic shots at exact edit frames. Untagged red and blue initially had green values of 32 and 33. With explicit color properties both measured zero, and the midpoint contained both red and blue. Checked picture in picture, portrait fit, sound with stills and offline errors.
+- **Checks** focused 10 tests passed (4.4s), full 20 tests passed (3.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** CompositionTests, RenderTests
+- **Files** Sources/ClipShadows/CompositionBuilder.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/MovieFrames.swift, Sources/ClipShadows/RenderEngine.swift, Sources/ClipShadows/SmartAutoTools.swift, Sources/ClipShadows/VideoCompositor.swift, tests/CompositionTests.swift, tests/MediaFixtures.swift, tests/RenderTests.swift
+- **Next** Protect existing destinations, check codec and audio outputs, cancel work cleanly, and remove the original sendability warnings.

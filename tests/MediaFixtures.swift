@@ -1,0 +1,76 @@
+import AVFoundation
+import CoreImage
+import Foundation
+import ImageIO
+import Testing
+import UniformTypeIdentifiers
+@testable import ClipShadows
+
+extension Fixture {
+    func video(_ name: String, color: CIColor, frames: Int = 30,
+               orientation: CGAffineTransform = .identity) async throws -> MediaAsset {
+        let url = root.appending(path: name + ".mov")
+        try await MovieFrames.write(to: url, size: CGSize(width: 320, height: 180), fps: 30,
+                                    count: frames, transform: orientation) { _ in CIImage(color: color) }
+        return MediaAsset(id: UUID(), name: name, relativePath: url.lastPathComponent, kind: .video,
+                          duration: Double(frames) / 30, width: 320, height: 180, fps: 30, hasAudio: false, addedAt: .now)
+    }
+
+    func still(_ name: String, color: CIColor) throws -> MediaAsset {
+        let url = root.appending(path: name + ".png")
+        let image = CIImage(color: color).cropped(to: CGRect(x: 0, y: 0, width: 320, height: 180))
+        try ColorPipeline.sharedCIContext.writePNGRepresentation(of: image, to: url, format: .RGBA8,
+                                                               colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+        return MediaAsset(id: UUID(), name: name, relativePath: url.lastPathComponent, kind: .image,
+                          duration: 2, width: 320, height: 180, fps: 0, hasAudio: false, addedAt: .now)
+    }
+
+    func tone(_ name: String, duration: Double = 2, silence: Range<Double>? = nil) throws -> MediaAsset {
+        let file = root.appending(path: name + ".wav")
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1))
+        let writer = try AVAudioFile(forWriting: file, settings: format.settings)
+        let count = Int(duration * format.sampleRate)
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: UInt32(count)))
+        buffer.frameLength = UInt32(count)
+        for i in 0..<count {
+            let t = Double(i) / format.sampleRate
+            buffer.floatChannelData![0][i] = silence?.contains(t) == true ? 0 : 0.45 * Float(sin(440 * 2 * .pi * t))
+        }
+        try writer.write(from: buffer)
+        return MediaAsset(id: UUID(), name: name, relativePath: file.lastPathComponent, kind: .audio,
+                          duration: duration, width: 0, height: 0, fps: 0, hasAudio: true, addedAt: .now)
+    }
+
+    func resolver(_ project: ClipProject) -> @Sendable (UUID) -> URL? {
+        let urls = Dictionary(uniqueKeysWithValues: project.mediaPool.map { ($0.id, root.appending(path: $0.relativePath)) })
+        return { urls[$0] }
+    }
+
+    func read(_ project: ClipProject, sample: Set<Int>, pixels: [CGPoint]) async throws -> [Int: [[UInt8]]] {
+        let timeline = try await CompositionBuilder.build(project: project, resolveURL: resolver(project),
+                                                          renderSizeOverride: CGSize(width: 320, height: 180))
+        let reader = try AVAssetReader(asset: timeline.composition)
+        let tracks = try await timeline.composition.loadTracks(withMediaType: .video)
+        let output = AVAssetReaderVideoCompositionOutput(videoTracks: tracks, videoSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+        ])
+        output.videoComposition = timeline.videoComposition
+        reader.add(output)
+        guard reader.startReading() else { throw reader.error ?? EditorError("Failed to read.") }
+        var result: [Int: [[UInt8]]] = [:]
+        var count = 0
+        while let frame = output.copyNextSampleBuffer(), let pixelBuffer = frame.imageBuffer {
+            let index = Int((frame.presentationTimeStamp.seconds * Double(project.fps.rawValue)).rounded())
+            count += 1
+            if sample.contains(index) {
+                let image = CIImage(cvPixelBuffer: pixelBuffer)
+                result[index] = pixels.map { RenderTests.pixel(image, x: Int($0.x), y: Int($0.y)) }
+            }
+        }
+        if let error = reader.error { throw error }
+        #expect(reader.status == .completed)
+        #expect(count == Int((project.totalDuration * Double(project.fps.rawValue)).rounded(.up)))
+        #expect(Set(result.keys) == sample)
+        return result
+    }
+}
