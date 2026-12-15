@@ -1,0 +1,154 @@
+import Foundation
+
+struct EditorError: LocalizedError, Equatable {
+    var errorDescription: String?
+    init(_ message: String) { errorDescription = message }
+}
+
+/// Media are immutable shared copies. Revisions and project duplicates are small JSON files.
+struct ProjectLibrary {
+    struct Revision {
+        let project: ClipProject
+        let url: URL
+        fileprivate let bytes: Data
+    }
+
+    struct Entry: Identifiable {
+        let url: URL
+        let name: String
+        let date: Date
+        let duration: Double
+        let isReadable: Bool
+        var id: URL { url }
+    }
+
+    let directory: URL
+    var media: URL { directory.appending(path: "media", directoryHint: .isDirectory) }
+    var legacyURL: URL { directory.appending(path: "project.json") }
+    private var projects: URL { directory.appending(path: "Projects", directoryHint: .isDirectory) }
+    private var currentPointer: URL { directory.appending(path: "current.txt") }
+    private let fm = FileManager.default
+
+    init(root: URL) throws {
+        directory = root.appending(path: "ClipData", directoryHint: .isDirectory)
+        try fm.createDirectory(at: projects, withIntermediateDirectories: true)
+        try fm.createDirectory(at: media, withIntermediateDirectories: true)
+    }
+
+    static func encoded(_ project: ClipProject) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(project)
+    }
+
+    private func validate(_ project: ClipProject) throws {
+        guard project.formatVersion == ClipProject.currentVersion else {
+            throw EditorError("This project requires a different version of ClipShadows.")
+        }
+        let limit = 31 * 24 * 3600.0
+        guard Set(project.mediaPool.map(\.id)).count == project.mediaPool.count,
+              Set(project.clips.map(\.id)).count == project.clips.count,
+              Set(project.captions.map(\.id)).count == project.captions.count,
+              Set(project.markers.map(\.id)).count == project.markers.count else {
+            throw EditorError("This project contains duplicate identifiers.")
+        }
+        let assets = Dictionary(uniqueKeysWithValues: project.mediaPool.map { ($0.id, $0) })
+        for asset in project.mediaPool {
+            guard ProjectLocation.mediaURL(asset.relativePath, in: media) != nil,
+                  asset.duration > 0, asset.duration <= limit else {
+                throw EditorError("A media reference in this project is invalid.")
+            }
+        }
+        for clip in project.clips {
+            guard let asset = assets[clip.mediaId], clip.sourceStart >= 0,
+                  clip.sourceEnd > clip.sourceStart, clip.sourceEnd <= asset.duration + 0.001,
+                  (0.25...4).contains(clip.speed), clip.timelineStart >= 0, clip.timelineEnd <= limit,
+                  (0.05...10).contains(clip.transform.scale),
+                  abs(clip.transform.panX) <= 2, abs(clip.transform.panY) <= 2,
+                  !clip.track.isVideo || asset.kind != .audio else {
+                throw EditorError("An edit has invalid source or timeline bounds.")
+            }
+        }
+        for lane in TrackKind.allCases {
+            let clips = project.clips.filter { $0.track == lane }.sorted { $0.timelineStart < $1.timelineStart }
+            for (left, right) in zip(clips, clips.dropFirst()) where left.timelineEnd > right.timelineStart + 0.0001 {
+                throw EditorError("Two clips overlap on the same track.")
+            }
+        }
+        guard project.captions.allSatisfy({
+            $0.startTime >= 0 && $0.endTime > $0.startTime && $0.endTime <= limit
+                && (1...256).contains($0.fontSize) && (0...1).contains($0.yPosition)
+        }), project.markers.allSatisfy({ (0...limit).contains($0.time) }) else {
+            throw EditorError("A caption or marker has invalid timing or formatting.")
+        }
+    }
+
+    private func decode(_ data: Data) throws -> ClipProject {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let project = try decoder.decode(ClipProject.self, from: data)
+        try validate(project)
+        return project
+    }
+
+    private func projectURL(_ id: UUID) -> URL { projects.appending(path: id.uuidString + ".json") }
+
+    func current() throws -> Revision? {
+        if fm.fileExists(atPath: currentPointer.path) {
+            let key = try String(contentsOf: currentPointer, encoding: .utf8)
+            if let id = UUID(uuidString: key) { return try open(projectURL(id)) }
+        }
+        if fm.fileExists(atPath: legacyURL.path) { return try open(legacyURL) }
+        if let first = list().first { return try open(first.url) }
+        return nil
+    }
+
+    func open(_ url: URL) throws -> Revision {
+        let bytes = try Data(contentsOf: url)
+        return Revision(project: try decode(bytes), url: url, bytes: bytes)
+    }
+
+    func activate(_ revision: Revision) throws {
+        let key = revision.url == legacyURL ? "legacy" : revision.url.deletingPathExtension().lastPathComponent
+        try key.write(to: currentPointer, atomically: true, encoding: .utf8)
+    }
+
+    func create(_ project: ClipProject) throws -> Revision {
+        try validate(project)
+        let bytes = try Self.encoded(project)
+        let url = projectURL(project.id)
+        try bytes.write(to: url, options: .withoutOverwriting)
+        return Revision(project: project, url: url, bytes: bytes)
+    }
+
+    func backupURL(_ url: URL) -> URL { url.appendingPathExtension("previous") }
+
+    func backup(of revision: Revision) throws -> ClipProject {
+        try open(backupURL(revision.url)).project
+    }
+
+    func save(_ project: ClipProject, replacing revision: Revision) throws -> Revision {
+        try validate(project)
+        let bytes = try Self.encoded(project)
+        guard project.id == revision.project.id, try Data(contentsOf: revision.url) == revision.bytes else {
+            throw EditorError("The project changed on disk. Save a copy to keep both versions.")
+        }
+        if bytes != revision.bytes {
+            try revision.bytes.write(to: backupURL(revision.url), options: .atomic)
+            try bytes.write(to: revision.url, options: .atomic)
+        }
+        return Revision(project: project, url: revision.url, bytes: bytes)
+    }
+
+    func list() -> [Entry] {
+        var files = ((try? fm.contentsOfDirectory(at: projects, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "json" && UUID(uuidString: $0.deletingPathExtension().lastPathComponent) != nil }
+        if fm.fileExists(atPath: legacyURL.path) { files.append(legacyURL) }
+        return files.map { url in
+            let project = try? open(url).project
+            return Entry(url: url, name: project?.name ?? "Unreadable project", date: project?.updatedAt ?? .distantPast,
+                         duration: project?.totalDuration ?? 0, isReadable: project != nil)
+        }.sorted { $0.date > $1.date }
+    }
+}

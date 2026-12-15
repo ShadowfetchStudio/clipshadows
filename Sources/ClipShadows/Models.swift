@@ -162,7 +162,8 @@ struct MediaAsset: Identifiable, Codable, Hashable {
     }
 }
 
-enum TrackKind: String, Codable {
+enum TrackKind: String, Codable, CaseIterable {
+    var isVideo: Bool { self == .videoMain || self == .videoOverlay }
     case videoMain      // V1
     case videoOverlay   // V2 (B-Roll / PiP)
     case audioVoice     // A1 (Voiceover / VoiceShadows)
@@ -213,7 +214,7 @@ struct TimelineClip: Identifiable, Codable, Hashable {
     var transitionDuration: Double = 0.35
 
     var sourceDuration: Double {
-        max(0.05, sourceEnd - sourceStart)
+        max(0, sourceEnd - sourceStart)
     }
 
     var timelineDuration: Double {
@@ -246,13 +247,22 @@ struct CaptionCue: Identifiable, Codable, Hashable {
     var isUppercased: Bool = false
 
     var duration: Double {
-        max(0.1, endTime - startTime)
+        max(0, endTime - startTime)
     }
 }
 
-struct ClipProject: Codable {
+struct TimelineMarker: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var time: Double
+    var name: String
+}
+
+struct ClipProject: Codable, Equatable {
+    static let currentVersion = 2
+    var formatVersion = currentVersion
+    var markers: [TimelineMarker] = []
     var id: UUID = UUID()
-    var name: String = "Untitled 4K Edit"
+    var name: String = "Untitled Project"
     var canvas: CanvasPreset = .uhd4K16x9
     var fps: FrameRatePreset = .fps30
     var safeZone: SafeZoneOverlay = .none
@@ -289,7 +299,7 @@ enum StudioPage: String, CaseIterable, Identifiable {
 
 enum TimecodeFormatter {
     static func format(_ seconds: Double, fps: Int = 30) -> String {
-        let clamped = max(0, seconds)
+        let clamped = seconds.isFinite ? min(max(0, seconds), 1e9) : 0
         let totalFrames = Int((clamped * Double(fps)).rounded())
         let f = totalFrames % max(fps, 1)
         let totalSecs = totalFrames / max(fps, 1)
@@ -297,5 +307,53 @@ enum TimecodeFormatter {
         let m = (totalSecs / 60) % 60
         let h = totalSecs / 3600
         return String(format: "%02d:%02d:%02d:%02d", h, m, s, f)
+    }
+}
+
+extension ClipProject {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let version = try values.decodeIfPresent(Int.self, forKey: .formatVersion) ?? 1
+        guard (1...Self.currentVersion).contains(version) else {
+            throw EditorError("This project requires a different version of ClipShadows.")
+        }
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        canvas = try values.decode(CanvasPreset.self, forKey: .canvas)
+        fps = try values.decode(FrameRatePreset.self, forKey: .fps)
+        safeZone = try values.decode(SafeZoneOverlay.self, forKey: .safeZone)
+        masterGrade = try values.decode(ColorGrade.self, forKey: .masterGrade)
+        mediaPool = try values.decode([MediaAsset].self, forKey: .mediaPool)
+        clips = try values.decode([TimelineClip].self, forKey: .clips)
+        captions = try values.decode([CaptionCue].self, forKey: .captions)
+        updatedAt = try values.decode(Date.self, forKey: .updatedAt)
+        markers = try values.decodeIfPresent([TimelineMarker].self, forKey: .markers) ?? []
+        if version == 1 {
+            // Early builds changed speed without moving later clips out of the way.
+            for lane in TrackKind.allCases {
+                var end = 0.0
+                for i in clips.indices.filter({ clips[$0].track == lane }).sorted(by: { clips[$0].timelineStart < clips[$1].timelineStart }) {
+                    clips[i].timelineStart = max(clips[i].timelineStart, end)
+                    end = clips[i].timelineEnd
+                }
+            }
+        }
+    }
+}
+
+extension TimecodeFormatter {
+    static func parse(_ input: String, fps: Int) -> Double? {
+        let string = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let seconds = Double(string), seconds.isFinite, seconds >= 0 { return seconds }
+        let parts = string.split(separator: ":", omittingEmptySubsequences: false)
+        let values = parts.compactMap { Double($0) }
+        guard values.count == parts.count, (2...4).contains(values.count),
+              values.allSatisfy({ $0.isFinite && $0 >= 0 && $0 < 1e6 && $0.rounded() == $0 }), fps > 0 else { return nil }
+        let frames = values.count == 4 ? values[3] : 0
+        let minutes = values.count >= 3 ? values[1] : values[0]
+        let seconds = values.count >= 3 ? values[2] : values[1]
+        let hours = values.count >= 3 ? values[0] : 0
+        guard frames < Double(fps), seconds < 60, minutes < 60 else { return nil }
+        return hours * 3600 + minutes * 60 + seconds + frames / Double(fps)
     }
 }

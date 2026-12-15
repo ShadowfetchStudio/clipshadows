@@ -1,633 +1,359 @@
 import AppKit
 import AVFoundation
 import Foundation
-import UniformTypeIdentifiers
 
 @MainActor
 final class EditorStore: ObservableObject {
-    @Published var project: ClipProject = ClipProject()
+    @Published private(set) var project = ClipProject()
+    @Published private(set) var revision: ProjectLibrary.Revision?
+    @Published private(set) var hasUnsavedChanges = false
     @Published var selectedClipId: UUID?
     @Published var selectedCaptionId: UUID?
-    @Published var playhead: Double = 0.0
-    @Published var isPlaying: Bool = false
-    @Published var timelineZoom: Double = 42.0 // pixels per second
-
-    @Published var isBuildingPreview: Bool = false
-    @Published var isProcessingTool: Bool = false
-    @Published var isExporting: Bool = false
-    @Published var exportProgress: Double = 0.0
-    @Published var exportStatus: String = ""
+    @Published var playhead = 0.0
+    @Published var isPlaying = false
+    @Published var timelineZoom = 48.0
+    @Published var snapping = true
+    @Published var isBuildingPreview = false
+    @Published var isProcessingTool = false
+    @Published var isImporting = false
+    @Published var isExporting = false
+    @Published var exportProgress = 0.0
+    @Published var exportStatus = ""
     @Published var statusBanner: String?
     @Published var errorBanner: String?
 
     let player = AVPlayer()
-    private var timeObserver: Any?
-    private var rebuildTask: Task<Void, Never>?
-
-    let projectRoot: URL
-    let dataRoot: URL
+    let library: ProjectLibrary?
     let mediaDir: URL
-    let exportsDir: URL
-    private let projectFileURL: URL
+    let previewEnabled: Bool
+    var rebuildTask: Task<Void, Never>?
+    var exportTask: Task<Void, Never>?
+    var previewGeneration = 0
+    var playerObservation: NSKeyValueObservation?
+    var timeObserver: Any?
+    var playbackEnd: NSObjectProtocol?
+    private var saveTask: Task<Void, Never>?
+    private(set) var undoManager = UndoManager()
+    private var lastEdit: (key: String, date: Date)?
 
-    init() {
-        let root = Self.resolveProjectRoot()
-        self.projectRoot = root
-        self.dataRoot = root.appendingPathComponent("ClipData", isDirectory: true)
-        self.mediaDir = dataRoot.appendingPathComponent("media", isDirectory: true)
-        self.exportsDir = dataRoot.appendingPathComponent("exports", isDirectory: true)
-        self.projectFileURL = dataRoot.appendingPathComponent("project.json")
-
-        let fm = FileManager.default
-        try? fm.createDirectory(at: mediaDir, withIntermediateDirectories: true)
-        try? fm.createDirectory(at: exportsDir, withIntermediateDirectories: true)
-
-        loadProject()
-        installPlayerObserver()
-        schedulePreviewRebuild()
+    init(root: URL = ProjectLocation.root(), previewEnabled: Bool = true) {
+        self.previewEnabled = previewEnabled
+        mediaDir = root.appending(path: "ClipData/media", directoryHint: .isDirectory)
+        do {
+            library = try ProjectLibrary(root: root)
+        } catch {
+            library = nil
+            errorBanner = "Couldn’t open the library. \(error.localizedDescription)"
+            return
+        }
+        undoManager.groupsByEvent = false
+        undoManager.levelsOfUndo = 100
+        do {
+            if let existing = try library?.current() {
+                revision = existing
+                project = existing.project
+                selectedClipId = project.clips.first?.id
+            }
+        } catch {
+            errorBanner = "The last project couldn’t be opened. Its file is intact. Open Projects to recover a previous save."
+        }
+        if previewEnabled {
+            installPlayerObserver()
+            schedulePreviewRebuild()
+        }
     }
 
-    static func resolveProjectRoot() -> URL {
-        return ProjectLocation.root()
+    func attachUndoManager(_ manager: UndoManager?) {
+        guard let manager, manager !== undoManager else { return }
+        undoManager = manager
+        undoManager.levelsOfUndo = 100
     }
 
-    func resolveMediaURL(for mediaId: UUID) -> URL? {
-        guard let asset = project.mediaPool.first(where: { $0.id == mediaId }) else { return nil }
+    func resolveMediaURL(for id: UUID) -> URL? {
+        guard let asset = project.mediaPool.first(where: { $0.id == id }) else { return nil }
         return ProjectLocation.mediaURL(asset.relativePath, in: mediaDir)
     }
 
+    func resolver(for project: ClipProject) -> @Sendable (UUID) -> URL? {
+        let urls = Dictionary(uniqueKeysWithValues: project.mediaPool.compactMap { asset -> (UUID, URL)? in
+            guard let url = ProjectLocation.mediaURL(asset.relativePath, in: mediaDir) else { return nil }
+            return (asset.id, url)
+        })
+        return { urls[$0] }
+    }
+
+    // MARK: Project lifecycle
+
+    var projects: [ProjectLibrary.Entry] { library?.list() ?? [] }
+
+    @discardableResult
+    func flush() -> Bool {
+        saveTask?.cancel()
+        guard hasUnsavedChanges else { return true }
+        guard let library else {
+            errorBanner = "Library unavailable. The changes have not been saved."
+            return false
+        }
+        do {
+            let saved: ProjectLibrary.Revision
+            if let revision {
+                saved = try library.save(project, replacing: revision)
+            } else {
+                saved = try library.create(project)
+            }
+            revision = saved
+            try library.activate(saved)
+            hasUnsavedChanges = false
+            return true
+        } catch {
+            errorBanner = "Couldn’t save changes. \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    func saveProject() {
+        if flush() { statusBanner = "Changes saved" }
+    }
+
+    func newProject(named name: String, canvas: CanvasPreset, fps: FrameRatePreset) {
+        guard flush() else { return }
+        var fresh = ClipProject()
+        fresh.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if fresh.name.isEmpty { fresh.name = "Untitled Project" }
+        fresh.canvas = canvas
+        fresh.fps = fps
+        makeProject(fresh)
+    }
+
+    func duplicateProject() {
+        var copy = project
+        copy.id = UUID()
+        copy.name += " Copy"
+        copy.updatedAt = .now
+        makeProject(copy)
+    }
+
+    private func makeProject(_ project: ClipProject) {
+        guard let library else { return }
+        do {
+            try activate(library.create(project))
+        } catch {
+            errorBanner = "Couldn’t create the project. \(error.localizedDescription)"
+        }
+    }
+
+    func openProject(_ url: URL, recovering: Bool = false) {
+        guard let library, flush() else { return }
+        do {
+            if recovering {
+                var copy = try library.open(library.backupURL(url)).project
+                copy.id = UUID()
+                copy.name += " Recovered"
+                copy.updatedAt = .now
+                makeProject(copy)
+            } else {
+                try activate(library.open(url))
+            }
+        } catch {
+            errorBanner = "Couldn’t open the project. \(error.localizedDescription)"
+        }
+    }
+
+    private func activate(_ saved: ProjectLibrary.Revision) throws {
+        try library?.activate(saved)
+        saveTask?.cancel()
+        pause()
+        player.replaceCurrentItem(with: nil)
+        undoManager.removeAllActions(withTarget: self)
+        lastEdit = nil
+        revision = saved
+        project = saved.project
+        selectedClipId = project.clips.first?.id
+        selectedCaptionId = nil
+        playhead = 0
+        hasUnsavedChanges = false
+        errorBanner = nil
+        statusBanner = nil
+        schedulePreviewRebuild()
+    }
+
+    // MARK: One reversible operation per edit
+
+    private struct Snapshot {
+        let project: ClipProject
+        let clip: UUID?
+        let cue: UUID?
+        let playhead: Double
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(project: project, clip: selectedClipId, cue: selectedCaptionId, playhead: playhead)
+    }
+
+    private func record(_ state: Snapshot, name: String) {
+        let group = !undoManager.groupsByEvent && !undoManager.isUndoing && !undoManager.isRedoing
+        if group { undoManager.beginUndoGrouping() }
+        undoManager.registerUndo(withTarget: self) { store in
+            MainActor.assumeIsolated {
+                store.record(store.snapshot, name: name)
+                store.lastEdit = nil
+                store.project = state.project
+                store.selectedClipId = state.clip
+                store.selectedCaptionId = state.cue
+                store.playhead = state.playhead
+                store.changed(preview: true)
+            }
+        }
+        undoManager.setActionName(name)
+        if group { undoManager.endUndoGrouping() }
+    }
+
+    func edit(_ name: String, merge: String? = nil, preview: Bool = true, _ change: (inout ClipProject) -> Void) {
+        let before = snapshot
+        var edited = project
+        change(&edited)
+        guard edited != before.project else { return }
+        if let merge, let lastEdit, lastEdit.key == merge, Date.now.timeIntervalSince(lastEdit.date) < 0.6 {
+            // Preserve the first value across typing or dragging a slider.
+        } else {
+            record(before, name: name)
+        }
+        lastEdit = merge.map { ($0, Date.now) }
+        project = edited
+        changed(preview: preview)
+    }
+
+    private func changed(preview: Bool) {
+        project.updatedAt = .now
+        hasUnsavedChanges = true
+        playhead = min(playhead, project.totalDuration)
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            self?.flush()
+        }
+        if preview { schedulePreviewRebuild() }
+    }
+
     var selectedClip: TimelineClip? {
-        get { project.clips.first(where: { $0.id == selectedClipId }) }
+        get { project.clips.first { $0.id == selectedClipId } }
         set {
-            guard let newValue, let idx = project.clips.firstIndex(where: { $0.id == newValue.id }) else { return }
-            project.clips[idx] = newValue
-            saveProject()
-            schedulePreviewRebuild()
+            guard let clip = newValue, clip.id == selectedClipId else { return }
+            edit("Adjust Clip", merge: "clip-\(clip.id)") { $0.updateClip(clip) }
         }
     }
 
     var selectedCaption: CaptionCue? {
-        get { project.captions.first(where: { $0.id == selectedCaptionId }) }
+        get { project.captions.first { $0.id == selectedCaptionId } }
         set {
-            guard let newValue, let idx = project.captions.firstIndex(where: { $0.id == newValue.id }) else { return }
-            project.captions[idx] = newValue
-            saveProject()
-            schedulePreviewRebuild()
-        }
-    }
-
-    // MARK: - Playback & Transport
-
-    private func installPlayerObserver() {
-        let interval = CMTime(seconds: 1.0 / 30.0, preferredTimescale: 600)
-        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
-            Task { @MainActor in
-                guard let self else { return }
-                let sec = time.seconds
-                if sec.isFinite {
-                    self.playhead = sec
-                }
-                if self.isPlaying, self.player.rate == 0 {
-                    self.isPlaying = false
-                }
+            guard var cue = newValue, cue.id == selectedCaptionId,
+                  let index = project.captions.firstIndex(where: { $0.id == cue.id }) else { return }
+            cue.startTime = max(0, cue.startTime)
+            cue.endTime = max(cue.startTime + project.frameDuration, cue.endTime)
+            edit("Edit Caption", merge: "cue-\(cue.id)") {
+                $0.captions[index] = cue
+                $0.captions.sort { $0.startTime < $1.startTime }
             }
         }
     }
 
-    func togglePlay() {
-        if isPlaying {
-            player.pause()
-            isPlaying = false
-        } else {
-            if playhead >= max(0.1, project.totalDuration - 0.05) {
-                seek(to: 0)
-            }
-            player.play()
-            isPlaying = true
-        }
+    func selectClip(_ id: UUID?) {
+        selectedClipId = id
+        selectedCaptionId = nil
     }
 
-    func seek(to seconds: Double) {
-        let clamped = max(0, min(max(project.totalDuration, 0), seconds))
-        playhead = clamped
-        let cm = CMTime(seconds: clamped, preferredTimescale: 600)
-        player.seek(to: cm, toleranceBefore: .zero, toleranceAfter: .zero)
+    func selectCaption(_ id: UUID?) {
+        selectedCaptionId = id
+        selectedClipId = nil
     }
 
-    func stepFrame(delta: Int) {
-        let step = Double(delta) / Double(project.fps.rawValue)
-        seek(to: playhead + step)
-    }
-
-    // MARK: - Media Import (Video / Audio / VoiceShadows WAV / MP3)
-
-    func presentImportMediaPanel() {
-        let panel = NSOpenPanel()
-        panel.title = "Import 4K Video, Audio, or VoiceShadows Track"
-        panel.message = "Select MP4, MOV, ProRes, WAV, MP3, or M4A files to add to your ClipShadows Media Pool."
-        panel.allowedContentTypes = [.movie, .mpeg4Movie, .quickTimeMovie, .audio, .wav, .mp3, .mpeg4Audio]
-        panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
-        if panel.runModal() == .OK {
-            for url in panel.urls {
-                importMedia(from: url, autoAddToTimeline: true)
-            }
-        }
-    }
-
-    func importMedia(from sourceURL: URL, autoAddToTimeline: Bool = true) {
-        errorBanner = nil
-        let didAccess = sourceURL.startAccessingSecurityScopedResource()
-        let baseName = sourceURL.deletingPathExtension().lastPathComponent
-        let ext = sourceURL.pathExtension.lowercased()
-        let destName = "\(UUID().uuidString.prefix(8).lowercased())-\(sourceURL.lastPathComponent)"
-        let destURL = mediaDir.appendingPathComponent(destName)
-
-        do {
-            try FileManager.default.copyItem(at: sourceURL, to: destURL)
-        } catch {
-            if didAccess { sourceURL.stopAccessingSecurityScopedResource() }
-            errorBanner = "Could not import \(sourceURL.lastPathComponent): \(error.localizedDescription)"
-            return
-        }
-        if didAccess { sourceURL.stopAccessingSecurityScopedResource() }
-
-        Task {
-            let avAsset = AVURLAsset(url: destURL)
-            let dur = (try? await avAsset.load(.duration).seconds) ?? 0
-            let videoTrack = try? await avAsset.loadTracks(withMediaType: .video).first
-            let audioTrack = try? await avAsset.loadTracks(withMediaType: .audio).first
-
-            var w = 0, h = 0
-            var fps = 30.0
-            if let vt = videoTrack {
-                let nat = (try? await vt.load(.naturalSize)) ?? .zero
-                let tx = (try? await vt.load(.preferredTransform)) ?? .identity
-                let transformed = nat.applying(tx)
-                w = Int(abs(transformed.width).rounded())
-                h = Int(abs(transformed.height).rounded())
-                let fr = (try? await vt.load(.nominalFrameRate)) ?? 30
-                fps = Double(fr > 0 ? fr : 30)
-            }
-
-            let kind: MediaKind = (videoTrack != nil) ? .video : (["png", "jpg", "jpeg", "heic"].contains(ext) ? .image : .audio)
-            let media = MediaAsset(
-                id: UUID(),
-                name: baseName,
-                relativePath: destName,
-                kind: kind,
-                duration: max(0.5, dur),
-                width: w,
-                height: h,
-                fps: fps,
-                hasAudio: audioTrack != nil,
-                addedAt: Date()
-            )
-
-            await MainActor.run {
-                self.project.mediaPool.insert(media, at: 0)
-                if autoAddToTimeline {
-                    self.appendToTimeline(media: media)
-                } else {
-                    self.saveProject()
-                }
-                self.statusBanner = "Imported \"\(baseName)\" (\(media.resolutionLabel), \(String(format: "%.1fs", media.duration)))."
-            }
-        }
-    }
+    // MARK: Timeline commands
 
     func appendToTimeline(media: MediaAsset, trackOverride: TrackKind? = nil) {
-        let track: TrackKind = trackOverride ?? (media.kind == .video ? .videoMain : .audioVoice)
-        let existingEnd = project.clips.filter { $0.track == track }.map(\.timelineEnd).max() ?? 0
-        let clip = TimelineClip(
-            id: UUID(),
-            mediaId: media.id,
-            name: media.name,
-            track: track,
-            timelineStart: existingEnd,
-            sourceStart: 0,
-            sourceEnd: media.duration
-        )
-        project.clips.append(clip)
-        selectedClipId = clip.id
-        saveProject()
-        schedulePreviewRebuild()
+        edit("Add Clip") { project in
+            let clip = project.append(media, on: trackOverride, near: playhead)
+            selectClip(clip.id)
+        }
     }
 
-    // MARK: - NLE Timeline Operations (Split, Ripple Delete, Trim, Retime)
-
     func splitSelectedOrPlayhead() {
-        let target: TimelineClip? = {
-            if let sel = selectedClip, playhead > sel.timelineStart + 0.08, playhead < sel.timelineEnd - 0.08 {
-                return sel
-            }
-            return project.clips.first { $0.track == .videoMain && playhead > $0.timelineStart + 0.08 && playhead < $0.timelineEnd - 0.08 }
-        }()
-        guard let clip = target, let idx = project.clips.firstIndex(where: { $0.id == clip.id }) else {
-            statusBanner = "Move the playhead inside a clip to split (⌘B)."
+        guard let target = project.splitTarget(at: playhead, selected: selectedClipId) else {
+            statusBanner = "Move the playhead inside a clip to split it."
             return
         }
+        edit("Split Clip") { selectClip($0.split(target.id, at: playhead)) }
+    }
 
-        let offsetTimeline = playhead - clip.timelineStart
-        let splitSource = clip.sourceStart + offsetTimeline * clip.speed
-
-        var left = clip
-        left.sourceEnd = splitSource
-
-        var right = clip
-        right.id = UUID()
-        right.timelineStart = playhead
-        right.sourceStart = splitSource
-        right.transitionIn = .cut
-
-        project.clips[idx] = left
-        project.clips.insert(right, at: idx + 1)
-        selectedClipId = right.id
-        saveProject()
-        schedulePreviewRebuild()
-        statusBanner = "Split \"\(clip.name)\" at \(TimecodeFormatter.format(playhead, fps: project.fps.rawValue))."
+    func trimToPlayhead(_ edge: TrimEdge) {
+        guard let clip = project.splitTarget(at: playhead, selected: selectedClipId) else { return }
+        edit("Trim Clip") {
+            $0.trim(clip.id, edge: edge, to: playhead)
+            selectClip(clip.id)
+        }
     }
 
     func deleteSelectedClip(ripple: Bool = true) {
+        if let selectedCaption { deleteCaption(selectedCaption); return }
         guard let clip = selectedClip else { return }
-        let track = clip.track
-        let removedDuration = clip.timelineDuration
-        let removedStart = clip.timelineStart
-
-        project.clips.removeAll { $0.id == clip.id }
-        if ripple && track == .videoMain {
-            for i in project.clips.indices where project.clips[i].track == .videoMain && project.clips[i].timelineStart > removedStart {
-                project.clips[i].timelineStart = max(0, project.clips[i].timelineStart - removedDuration)
-            }
+        edit(ripple ? "Ripple Delete" : "Delete Clip") {
+            $0.removeClip(clip.id, ripple: ripple)
+            selectClip(nil)
         }
-        selectedClipId = project.clips.first?.id
-        saveProject()
-        schedulePreviewRebuild()
     }
 
     func duplicateSelectedClip() {
-        guard let clip = selectedClip else { return }
-        let trackEnd = project.clips.filter { $0.track == clip.track }.map(\.timelineEnd).max() ?? 0
-        var copy = clip
+        guard var copy = selectedClip else { return }
+        copy.timelineStart = project.clips.filter { $0.track == copy.track }.map(\.timelineEnd).max() ?? 0
         copy.id = UUID()
-        copy.timelineStart = trackEnd
-        project.clips.append(copy)
-        selectedClipId = copy.id
-        saveProject()
-        schedulePreviewRebuild()
-    }
-
-    func repackVideoTrack() {
-        let v1 = project.clips.filter { $0.track == .videoMain }.sorted { $0.timelineStart < $1.timelineStart }
-        var cursor = 0.0
-        for clip in v1 {
-            if let idx = project.clips.firstIndex(where: { $0.id == clip.id }) {
-                project.clips[idx].timelineStart = cursor
-                cursor += project.clips[idx].timelineDuration
-            }
-        }
-        saveProject()
-        schedulePreviewRebuild()
-    }
-
-    // MARK: - CapCut Pro Smart AI Tools
-
-    func removeDeadAirOnSelectedClip(thresholdDb: Double = -36.0, minSilence: Double = 0.55) {
-        guard let clip = selectedClip, let url = resolveMediaURL(for: clip.mediaId) else {
-            errorBanner = "Select a video or audio clip first to remove dead air."
-            return
-        }
-        isProcessingTool = true
-        errorBanner = nil
-        statusBanner = "Analyzing waveform for dead-air pauses…"
-
-        let clipSnapshot = clip
-        Task {
-            do {
-                let ranges = try await SmartAutoTools.detectActiveRanges(
-                    in: url,
-                    sourceStart: clipSnapshot.sourceStart,
-                    sourceEnd: clipSnapshot.sourceEnd,
-                    thresholdDb: thresholdDb,
-                    minSilenceDuration: minSilence
-                )
-                await MainActor.run {
-                    self.isProcessingTool = false
-                    guard ranges.count > 1 || (ranges.count == 1 && (ranges[0].1 - ranges[0].0) < clipSnapshot.sourceDuration - 0.4) else {
-                        self.statusBanner = "No long dead-air pauses detected in \"\(clipSnapshot.name)\"."
-                        return
-                    }
-                    self.project.clips.removeAll { $0.id == clipSnapshot.id }
-                    var cursor = clipSnapshot.timelineStart
-                    var lastId: UUID?
-                    for (rStart, rEnd) in ranges {
-                        var piece = clipSnapshot
-                        piece.id = UUID()
-                        piece.timelineStart = cursor
-                        piece.sourceStart = rStart
-                        piece.sourceEnd = rEnd
-                        piece.transitionIn = .cut
-                        self.project.clips.append(piece)
-                        cursor += piece.timelineDuration
-                        lastId = piece.id
-                    }
-                    if clipSnapshot.track == .videoMain {
-                        self.repackVideoTrack()
-                    }
-                    self.selectedClipId = lastId
-                    self.saveProject()
-                    self.schedulePreviewRebuild()
-                    self.statusBanner = "Removed dead air: tightened into \(ranges.count) punchy jump-cut clips."
-                }
-            } catch {
-                await MainActor.run {
-                    self.isProcessingTool = false
-                    self.errorBanner = "Silence detection failed: \(error.localizedDescription)"
-                }
-            }
+        edit("Duplicate Clip") {
+            $0.clips.append(copy)
+            selectClip(copy.id)
         }
     }
 
-    func generateAutoCaptions(style: CaptionStyle = .viralPop, wordsPerCue: Int = 4) {
-        let targetClip = selectedClip ?? project.clips.first(where: { $0.track == .audioVoice || $0.track == .videoMain })
-        guard let clip = targetClip, let url = resolveMediaURL(for: clip.mediaId) else {
-            errorBanner = "Add a video or VoiceShadows audio clip to the timeline first."
-            return
+    func addManualCaption(text: String = "New caption", style: CaptionStyle = .cleanBox) {
+        let start = project.frame(playhead)
+        let end = min(start + 3, project.totalDuration)
+        let cue = CaptionCue(id: UUID(), text: text, startTime: start,
+                             endTime: end > start ? end : start + 3, style: style)
+        edit("Add Caption") {
+            $0.captions.append(cue)
+            $0.captions.sort { $0.startTime < $1.startTime }
+            selectCaption(cue.id)
         }
-        isProcessingTool = true
-        errorBanner = nil
-        statusBanner = "Generating word-synced CapCut captions on-device…"
-
-        Task {
-            do {
-                let cues = try await SmartAutoTools.generateAutoCaptions(
-                    from: url,
-                    timelineOffset: clip.timelineStart,
-                    sourceStart: clip.sourceStart,
-                    sourceEnd: clip.sourceEnd,
-                    style: style,
-                    wordsPerCue: wordsPerCue
-                )
-                await MainActor.run {
-                    self.isProcessingTool = false
-                    self.project.captions.append(contentsOf: cues)
-                    self.project.captions.sort { $0.startTime < $1.startTime }
-                    self.selectedCaptionId = cues.first?.id
-                    self.saveProject()
-                    self.schedulePreviewRebuild()
-                    self.statusBanner = "Generated \(cues.count) synced caption cues on Track T1."
-                }
-            } catch {
-                await MainActor.run {
-                    self.isProcessingTool = false
-                    self.errorBanner = error.localizedDescription
-                }
-            }
-        }
-    }
-
-    func addManualCaption(text: String = "CLIPSHADOWS 4K", style: CaptionStyle = .viralPop) {
-        let cue = CaptionCue(
-            id: UUID(),
-            text: text,
-            startTime: playhead,
-            endTime: playhead + 3.0,
-            style: style
-        )
-        project.captions.append(cue)
-        project.captions.sort { $0.startTime < $1.startTime }
-        selectedCaptionId = cue.id
-        saveProject()
-        schedulePreviewRebuild()
     }
 
     func applyStyleToAllCaptions(_ style: CaptionStyle) {
-        for i in project.captions.indices {
-            project.captions[i].style = style
+        edit("Style All Captions") { project in
+            for i in project.captions.indices { project.captions[i].style = style }
         }
-        saveProject()
-        schedulePreviewRebuild()
     }
 
     func deleteCaption(_ cue: CaptionCue) {
-        project.captions.removeAll { $0.id == cue.id }
-        if selectedCaptionId == cue.id { selectedCaptionId = project.captions.first?.id }
-        saveProject()
-        schedulePreviewRebuild()
-    }
-
-    // MARK: - Live Metal Preview Composition Rebuild
-
-    func schedulePreviewRebuild() {
-        rebuildTask?.cancel()
-        rebuildTask = Task {
-            try? await Task.sleep(for: .milliseconds(90))
-            guard !Task.isCancelled else { return }
-            await rebuildPreviewNow()
+        edit("Delete Caption") {
+            $0.captions.removeAll { $0.id == cue.id }
+            if selectedCaptionId == cue.id { selectedCaptionId = nil }
         }
     }
 
-    func rebuildPreviewNow() async {
-        guard !project.clips.isEmpty else {
-            player.replaceCurrentItem(with: nil)
-            return
-        }
-        isBuildingPreview = true
-        let proj = project
-        let mediaDirURL = mediaDir
-        let resolver: @Sendable (UUID) -> URL? = { id in
-            guard let asset = proj.mediaPool.first(where: { $0.id == id }) else { return nil }
-            return ProjectLocation.mediaURL(asset.relativePath, in: mediaDirURL)
-        }
-        // Keep live preview responsive at max 1080p height while preserving exact canvas aspect ratio
-        let fullSize = proj.canvas.size
-        let previewScale = min(1.0, 1080.0 / max(fullSize.height, 1))
-        let previewSize = CGSize(
-            width: (fullSize.width * previewScale / 2).rounded() * 2,
-            height: (fullSize.height * previewScale / 2).rounded() * 2
-        )
-
-        do {
-            let built = try await CompositionBuilder.build(project: proj, resolveURL: resolver, renderSizeOverride: previewSize)
-            let item = AVPlayerItem(asset: built.composition)
-            item.videoComposition = built.videoComposition
-            item.audioMix = built.audioMix
-            let resumeTime = playhead
-            let wasPlaying = isPlaying
-            player.replaceCurrentItem(with: item)
-            let cm = CMTime(seconds: min(resumeTime, max(0, built.composition.duration.seconds)), preferredTimescale: 600)
-            await player.seek(to: cm, toleranceBefore: .zero, toleranceAfter: .zero)
-            if wasPlaying { player.play() }
-        } catch {
-            errorBanner = "Preview build error: \(error.localizedDescription)"
-        }
-        isBuildingPreview = false
+    func addMarker() {
+        edit("Add Marker", preview: false) { $0.addMarker(at: playhead) }
     }
+}
 
-    // MARK: - 4K & Social Hardware Export
-
-    func exportMovie(codec: ExportCodecPreset, canvas: CanvasPreset, fps: FrameRatePreset) {
-        guard !project.clips.isEmpty else {
-            errorBanner = "Add at least one clip to the timeline before exporting."
-            return
+extension ClipProject {
+    @discardableResult
+    mutating func append(_ asset: MediaAsset, on lane: TrackKind? = nil, near time: Double = 0) -> TimelineClip {
+        let track = lane ?? (asset.kind == .audio ? .audioVoice : .videoMain)
+        let end = clips.filter { $0.track == track }.map(\.timelineEnd).max() ?? 0
+        var clip = TimelineClip(id: UUID(), mediaId: asset.id, name: asset.name, track: track,
+                                timelineStart: end, sourceStart: 0, sourceEnd: asset.duration)
+        if track == .videoOverlay {
+            clip.timelineStart = freeStart(for: clip, near: frame(time))
+            clip.transform = ClipTransform(scale: 0.33, panX: 0.60, panY: 0.60, fillMode: .aspectFit)
+            clip.muted = true
         }
-        let panel = NSSavePanel()
-        panel.title = "Export \(canvas.shortLabel) (\(codec.rawValue))"
-        panel.nameFieldStringValue = "\(ProjectLocation.filename(project.name))_\(canvas.shortLabel.replacingOccurrences(of: " ", with: "_")).\(codec.fileExtension)"
-        panel.allowedContentTypes = codec == .proRes422HQ ? [.quickTimeMovie] : [.mpeg4Movie]
-        guard panel.runModal() == .OK, let dest = panel.url else { return }
-
-        runExport(to: dest, codec: codec, canvas: canvas, fps: fps)
-    }
-
-    func batchExportYouTubeAndSocial(fps: FrameRatePreset) {
-        guard !project.clips.isEmpty else {
-            errorBanner = "Add at least one clip to the timeline before batch exporting."
-            return
-        }
-        let panel = NSOpenPanel()
-        panel.title = "Choose Folder for Multi-Platform Batch Export"
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        guard panel.runModal() == .OK, let folder = panel.url else { return }
-
-        let safeBase = ProjectLocation.filename(project.name)
-        let jobs: [(String, CanvasPreset, ExportCodecPreset)] = [
-            ("\(safeBase)_YouTube_4K_16x9.mp4", .uhd4K16x9, .hevc),
-            ("\(safeBase)_TikTok_Reels_Shorts_9x16.mp4", .socialVertical9x16, .h264)
-        ]
-
-        isExporting = true
-        exportProgress = 0.02
-        exportStatus = "Starting Multi-Platform Batch Export (4K 16:9 + 9:16 Social)…"
-        errorBanner = nil
-
-        let proj = project
-        let mediaDirURL = mediaDir
-        let resolver: @Sendable (UUID) -> URL? = { id in
-            guard let asset = proj.mediaPool.first(where: { $0.id == id }) else { return nil }
-            return ProjectLocation.mediaURL(asset.relativePath, in: mediaDirURL)
-        }
-
-        Task.detached(priority: .userInitiated) {
-            do {
-                for (index, job) in jobs.enumerated() {
-                    let dest = folder.appendingPathComponent(job.0)
-                    let baseOffset = Double(index) / Double(jobs.count)
-                    let span = 1.0 / Double(jobs.count)
-                    try await HardwareExporter.export(
-                        project: proj,
-                        resolveURL: resolver,
-                        codec: job.2,
-                        canvas: job.1,
-                        fps: fps,
-                        destinationURL: dest
-                    ) { p, msg in
-                        Task { @MainActor in
-                            self.exportProgress = baseOffset + p * span
-                            self.exportStatus = "[\(index + 1)/\(jobs.count)] \(msg)"
-                        }
-                    }
-                }
-                if !proj.captions.isEmpty {
-                    try? HardwareExporter.exportSRT(captions: proj.captions, to: folder.appendingPathComponent("\(safeBase)_captions.srt"))
-                }
-                await MainActor.run {
-                    self.isExporting = false
-                    self.exportProgress = 1.0
-                    self.statusBanner = "Batch export finished! Saved 4K 16:9 + 9:16 Social MP4s to \(folder.lastPathComponent)."
-                    NSWorkspace.shared.activateFileViewerSelecting([folder])
-                }
-            } catch {
-                await MainActor.run {
-                    self.isExporting = false
-                    self.errorBanner = "Batch export failed: \(error.localizedDescription)"
-                }
-            }
-        }
-    }
-
-    func exportSRTSubtitles() {
-        guard !project.captions.isEmpty else {
-            errorBanner = "No captions on Track T1 to export."
-            return
-        }
-        let panel = NSSavePanel()
-        panel.title = "Export SRT Subtitles"
-        panel.nameFieldStringValue = "\(ProjectLocation.filename(project.name)).srt"
-        guard panel.runModal() == .OK, let dest = panel.url else { return }
-        do {
-            try HardwareExporter.exportSRT(captions: project.captions, to: dest)
-            statusBanner = "Exported SRT subtitles to \(dest.lastPathComponent)."
-        } catch {
-            errorBanner = "SRT export failed: \(error.localizedDescription)"
-        }
-    }
-
-    private func runExport(to dest: URL, codec: ExportCodecPreset, canvas: CanvasPreset, fps: FrameRatePreset) {
-        isExporting = true
-        exportProgress = 0.02
-        exportStatus = "Preparing hardware encoder…"
-        errorBanner = nil
-
-        let proj = project
-        let mediaDirURL = mediaDir
-        let resolver: @Sendable (UUID) -> URL? = { id in
-            guard let asset = proj.mediaPool.first(where: { $0.id == id }) else { return nil }
-            return ProjectLocation.mediaURL(asset.relativePath, in: mediaDirURL)
-        }
-
-        Task.detached(priority: .userInitiated) {
-            do {
-                try await HardwareExporter.export(
-                    project: proj,
-                    resolveURL: resolver,
-                    codec: codec,
-                    canvas: canvas,
-                    fps: fps,
-                    destinationURL: dest
-                ) { pct, msg in
-                    Task { @MainActor in
-                        self.exportProgress = pct
-                        self.exportStatus = msg
-                    }
-                }
-                await MainActor.run {
-                    self.isExporting = false
-                    self.exportProgress = 1.0
-                    self.statusBanner = "Exported \(dest.lastPathComponent) (\(canvas.shortLabel) · \(codec.rawValue))."
-                    NSWorkspace.shared.activateFileViewerSelecting([dest])
-                }
-            } catch {
-                await MainActor.run {
-                    self.isExporting = false
-                    self.errorBanner = "Export failed: \(error.localizedDescription)"
-                }
-            }
-        }
-    }
-
-    // MARK: - Persistence
-
-    func saveProject() {
-        project.updatedAt = Date()
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        if let data = try? encoder.encode(project) {
-            try? data.write(to: projectFileURL, options: .atomic)
-        }
-    }
-
-    private func loadProject() {
-        guard let data = try? Data(contentsOf: projectFileURL) else { return }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        if let loaded = try? decoder.decode(ClipProject.self, from: data) {
-            self.project = loaded
-            self.selectedClipId = loaded.clips.first?.id
-            self.selectedCaptionId = loaded.captions.first?.id
-        }
+        clips.append(clip)
+        return clip
     }
 }

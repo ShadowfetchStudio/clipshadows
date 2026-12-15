@@ -1,0 +1,140 @@
+import Foundation
+
+enum TrimEdge { case start, end }
+
+extension ClipProject {
+    var frameDuration: Double { 1 / Double(fps.rawValue) }
+
+    func frame(_ time: Double) -> Double {
+        guard time.isFinite else { return 0 }
+        return max(0, (time * Double(fps.rawValue)).rounded() / Double(fps.rawValue))
+    }
+
+    func snap(_ time: Double, threshold: Double, excluding id: UUID? = nil, playhead: Double? = nil) -> Double {
+        var candidates = [0.0] + markers.map(\.time)
+        if let playhead { candidates.append(playhead) }
+        for clip in clips where clip.id != id {
+            candidates += [clip.timelineStart, clip.timelineEnd]
+        }
+        for cue in captions where cue.id != id {
+            candidates += [cue.startTime, cue.endTime]
+        }
+        if let nearest = candidates.min(by: { abs($0 - time) < abs($1 - time) }),
+           abs(nearest - time) <= threshold { return nearest }
+        return frame(time)
+    }
+
+    mutating func addMarker(at time: Double) {
+        let t = min(totalDuration, frame(time))
+        guard !markers.contains(where: { abs($0.time - t) < frameDuration * 0.5 }) else { return }
+        markers.append(TimelineMarker(time: t, name: "Marker \(markers.count + 1)"))
+        markers.sort { $0.time < $1.time }
+    }
+
+    func markerTime(from time: Double, forward: Bool) -> Double? {
+        let margin = frameDuration * 0.5
+        return forward ? markers.map(\.time).filter { $0 > time + margin }.min()
+                       : markers.map(\.time).filter { $0 < time - margin }.max()
+    }
+
+    func clipIndex(_ id: UUID) -> Int? { clips.firstIndex { $0.id == id } }
+
+    func splitTarget(at time: Double, selected: UUID?) -> TimelineClip? {
+        let t = frame(time)
+        let editable = clips.filter { t > $0.timelineStart + 0.0001 && t < $0.timelineEnd - 0.0001 }
+        return editable.first { $0.id == selected } ?? editable.first { $0.track == .videoMain } ?? editable.first
+    }
+
+    @discardableResult
+    mutating func split(_ id: UUID, at time: Double) -> UUID? {
+        guard let i = clipIndex(id) else { return nil }
+        let t = frame(time)
+        var right = clips[i]
+        guard t > right.timelineStart + 0.0001, t < right.timelineEnd - 0.0001 else { return nil }
+        let source = right.sourceStart + (t - right.timelineStart) * right.speed
+        clips[i].sourceEnd = source
+        clips[i].fadeOut = 0
+        right.id = UUID()
+        right.sourceStart = source
+        right.timelineStart = t
+        right.transitionIn = .cut
+        right.fadeIn = 0
+        clips.insert(right, at: i + 1)
+        return right.id
+    }
+
+    /// An inspector retime moves subsequent edits by the duration delta, preserving intentional gaps.
+    mutating func updateClip(_ newValue: TimelineClip) {
+        guard let i = clipIndex(newValue.id), newValue.speed.isFinite else { return }
+        let old = clips[i]
+        var clip = newValue
+        clip.speed = min(4, max(0.25, clip.speed))
+        clips[i] = clip
+        shiftFollowing(old, by: clip.timelineDuration - old.timelineDuration)
+    }
+
+    mutating func shiftFollowing(_ old: TimelineClip, by delta: Double) {
+        guard abs(delta) > 0.0000001 else { return }
+        for i in clips.indices where clips[i].track == old.track && clips[i].timelineStart > old.timelineStart {
+            clips[i].timelineStart = max(0, clips[i].timelineStart + delta)
+        }
+    }
+
+    mutating func removeClip(_ id: UUID, ripple: Bool) {
+        guard let i = clipIndex(id) else { return }
+        let removed = clips.remove(at: i)
+        if ripple { shiftFollowing(removed, by: -removed.timelineDuration) }
+    }
+
+    /// Only resize within unused source handles and the adjacent free interval.
+    mutating func trim(_ id: UUID, edge: TrimEdge, to time: Double) {
+        guard let i = clipIndex(id), let asset = mediaPool.first(where: { $0.id == clips[i].mediaId }) else { return }
+        var clip = clips[i]
+        let others = clips.filter { $0.id != id && $0.track == clip.track }
+        let minimum = min(frameDuration, clip.timelineDuration)
+        switch edge {
+        case .start:
+            let previousEnd = others.filter { $0.timelineStart < clip.timelineStart }.map(\.timelineEnd).max() ?? 0
+            let lower = max(previousEnd, clip.timelineStart - clip.sourceStart / clip.speed)
+            let newTime = min(clip.timelineEnd - minimum, max(lower, frame(time)))
+            clip.sourceStart = max(0, clip.sourceStart + (newTime - clip.timelineStart) * clip.speed)
+            clip.timelineStart = max(0, newTime)
+        case .end:
+            let nextStart = others.filter { $0.timelineStart > clip.timelineStart }.map(\.timelineStart).min() ?? .infinity
+            let upper = min(nextStart, clip.timelineStart + (asset.duration - clip.sourceStart) / clip.speed)
+            let newTime = max(clip.timelineStart + minimum, min(upper, frame(time)))
+            clip.sourceEnd = min(asset.duration, clip.sourceStart + (newTime - clip.timelineStart) * clip.speed)
+        }
+        clips[i] = clip
+    }
+
+    /// Return the nearest free placement without displacing any existing edit.
+    func freeStart(for clip: TimelineClip, near requested: Double) -> Double {
+        let time = max(0, requested)
+        let duration = clip.timelineDuration
+        let others = clips.filter { $0.id != clip.id && $0.track == clip.track }.sorted { $0.timelineStart < $1.timelineStart }
+        var cursor = 0.0
+        var options: [Double] = []
+        for other in others {
+            if cursor + duration <= other.timelineStart + 0.000001 {
+                options.append(max(cursor, min(time, other.timelineStart - duration)))
+            }
+            cursor = max(cursor, other.timelineEnd)
+        }
+        options.append(max(time, cursor))
+        return options.min { abs($0 - time) < abs($1 - time) } ?? time
+    }
+
+    mutating func move(_ id: UUID, to time: Double) {
+        guard let i = clipIndex(id) else { return }
+        clips[i].timelineStart = freeStart(for: clips[i], near: frame(time))
+    }
+
+    mutating func closeGaps(on track: TrackKind) {
+        var cursor = 0.0
+        for i in clips.indices.filter({ clips[$0].track == track }).sorted(by: { clips[$0].timelineStart < clips[$1].timelineStart }) {
+            clips[i].timelineStart = cursor
+            cursor = clips[i].timelineEnd
+        }
+    }
+}

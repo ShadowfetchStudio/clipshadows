@@ -43,6 +43,7 @@ struct ClipShadowsApp: App {
 
 struct ClipShadowsRootView: View {
     @EnvironmentObject var store: EditorStore
+    @Environment(\.undoManager) private var undoManager
     @State private var page: StudioPage = .edit
     @State private var isDropTargeted = false
     @State private var gradeMaster = false
@@ -93,6 +94,8 @@ struct ClipShadowsRootView: View {
                     .frame(height: 245)
             }
         }
+        .onAppear { store.attachUndoManager(undoManager) }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in store.flush() }
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers)
         }
@@ -131,7 +134,7 @@ struct ClipShadowsRootView: View {
                 }
                 TextField("Project Name", text: Binding(
                     get: { store.project.name },
-                    set: { store.project.name = $0; store.saveProject() }
+                    set: { value in store.edit("Rename Project", preview: false) { $0.name = value } }
                 ))
                 .textFieldStyle(.plain)
                 .font(.system(size: 13.5, weight: .bold))
@@ -176,7 +179,7 @@ struct ClipShadowsRootView: View {
             HStack(spacing: 8) {
                 Picker("Canvas", selection: Binding(
                     get: { store.project.canvas },
-                    set: { store.project.canvas = $0; store.saveProject(); store.schedulePreviewRebuild() }
+                    set: { value in store.edit("Change Canvas", preview: true) { $0.canvas = value } }
                 )) {
                     ForEach(CanvasPreset.allCases) { preset in
                         Text(preset.shortLabel).tag(preset)
@@ -187,7 +190,7 @@ struct ClipShadowsRootView: View {
 
                 Picker("FPS", selection: Binding(
                     get: { store.project.fps },
-                    set: { store.project.fps = $0; store.saveProject(); store.schedulePreviewRebuild() }
+                    set: { value in store.edit("Change Frame Rate", preview: true) { $0.fps = value } }
                 )) {
                     ForEach(FrameRatePreset.allCases) { f in
                         Text(f.label).tag(f)
@@ -198,7 +201,7 @@ struct ClipShadowsRootView: View {
 
                 Picker("Safe Zone", selection: Binding(
                     get: { store.project.safeZone },
-                    set: { store.project.safeZone = $0; store.saveProject() }
+                    set: { value in store.edit("Change Guides", preview: false) { $0.safeZone = value } }
                 )) {
                     ForEach(SafeZoneOverlay.allCases) { sz in
                         Text(sz.rawValue).tag(sz)
@@ -569,9 +572,7 @@ struct ClipShadowsRootView: View {
             },
             set: { newVal in
                 if gradeMaster || store.selectedClip == nil {
-                    store.project.masterGrade = newVal
-                    store.saveProject()
-                    store.schedulePreviewRebuild()
+                    store.edit("Adjust Color", merge: "master") { $0.masterGrade = newVal }
                 } else if var c = store.selectedClip {
                     c.grade = newVal
                     store.selectedClip = c
@@ -745,9 +746,7 @@ struct ClipShadowsRootView: View {
             exportCanvas = canvas
             exportCodec = codec
             exportFPS = fps
-            store.project.canvas = canvas
-            store.project.fps = fps
-            store.schedulePreviewRebuild()
+
         } label: {
             HStack {
                 Text(title)
@@ -767,9 +766,7 @@ struct ClipShadowsRootView: View {
 
     private func applyLook(_ look: ColorLookPreset) {
         if gradeMaster || store.selectedClip == nil {
-            store.project.masterGrade = look.grade
-            store.saveProject()
-            store.schedulePreviewRebuild()
+            store.edit("Apply Look") { $0.masterGrade = look.grade }
         } else if var c = store.selectedClip {
             c.grade = look.grade
             store.selectedClip = c
