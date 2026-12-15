@@ -1,0 +1,113 @@
+import AVFoundation
+import CoreImage
+import Foundation
+import Testing
+@testable import ClipShadows
+
+@Suite(.serialized)
+struct RangeTests {
+    @Test @MainActor func pointsStayInBoundsAndResetForANewProject() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.edit("Setup") { $0 = Fixture.project() }
+        editor.seek(to: 1.999)
+        editor.markIn()
+        editor.seek(to: 6.004)
+        editor.markOut()
+        #expect(editor.exportRange == 2.0..<6.0)
+        editor.selectClip(editor.project.clips[1].id)
+        editor.deleteSelectedClip()
+        #expect(editor.exportRange == 2.0..<5.0)
+        editor.seek(to: 1)
+        editor.markOut()
+        #expect(editor.exportRange == 0.0..<1.0)
+        editor.seek(to: 3)
+        editor.markIn()
+        #expect(editor.exportRange == 3.0..<5.0)
+        editor.selectClip(editor.project.clips[0].id)
+        editor.markSelectedClip()
+        #expect(editor.exportRange == 0.0..<5.0)
+        editor.newProject(named: "New selection", canvas: .square1x1, fps: .fps30)
+        #expect(editor.exportRange == nil)
+    }
+
+    @Test func selectedSubtitlesClipAndStartAtZero() throws {
+        var p = ClipProject()
+        p.captions = [
+            CaptionCue(id: UUID(), text: "Before", startTime: 0, endTime: 1),
+            CaptionCue(id: UUID(), text: "First", startTime: 1, endTime: 3),
+            CaptionCue(id: UUID(), text: "Second", startTime: 3.25, endTime: 5),
+            CaptionCue(id: UUID(), text: "After", startTime: 4, endTime: 6)
+        ]
+        let selected = p.captions(in: 2..<4)
+        #expect(selected.map(\.text) == ["First", "Second"])
+        #expect(selected.map(\.startTime) == [0, 1.25])
+        #expect(selected.map(\.endTime) == [1, 2])
+        for format in SubtitleFile.Format.allCases {
+            let text = try SubtitleFile.serialize(selected, as: format)
+            #expect(try SubtitleFile.parse(text).map(\.startTime) == [0, 1.25])
+        }
+        #expect(p.captions(in: nil) == p.captions)
+        #expect(p.captions.count == 4)
+    }
+
+    @Test func nonzeroRangeStartsMidDissolveAndKeepsItsAudio() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let red = try fixture.still("first", color: .red)
+        let blue = try fixture.still("second", color: .blue)
+        let sound = try fixture.tone("score", duration: 4, silence: 0..<2)
+        var p = ClipProject()
+        p.mediaPool = [red, blue, sound]
+        p.append(red)
+        p.append(blue)
+        p.append(sound)
+        p.clips[1].transitionIn = .crossDissolve
+        p.clips[1].transitionDuration = 1
+        let url = fixture.root.appending(path: "selection.mp4")
+        try await HardwareExporter.export(project: p, resolveURL: fixture.resolver(p),
+                                          codec: .h264, canvas: .square1x1, fps: .fps30,
+                                          destinationURL: url, range: 2.5..<3.5) { _, _ in }
+        let movie = AVURLAsset(url: url)
+        #expect(abs(try await movie.load(.duration).seconds - 1) < 0.005)
+        let frames = AVAssetImageGenerator(asset: movie)
+        frames.requestedTimeToleranceBefore = .zero
+        frames.requestedTimeToleranceAfter = .zero
+        let first = try await frames.image(at: .zero)
+        let pixel = RenderTests.pixel(CIImage(cgImage: first.image), x: 100, y: 100)
+        #expect(pixel[0] > 60 && pixel[2] > 60)
+        let last = try await frames.image(at: CMTime(value: 29, timescale: 30))
+        let bluePixel = RenderTests.pixel(CIImage(cgImage: last.image), x: 100, y: 100)
+        #expect(bluePixel[0] < 30 && bluePixel[2] > 215)
+        let audio = try await AudioAnalysis.scan(url, start: 0, end: 1, waveformOnly: true)
+        #expect(audio.peaks.filter { $0 > 0.05 }.count >= 45)
+    }
+
+    @Test func selectionWorksWithVideoSamplesAndRejectsAnInvalidRange() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let first = try await fixture.video("red", color: .red, frames: 12)
+        let second = try await fixture.video("blue", color: .blue, frames: 12)
+        var draft = ClipProject()
+        draft.mediaPool = [first, second]
+        draft.append(first)
+        draft.append(second)
+        let p = draft
+        let url = fixture.root.appending(path: "short.mp4")
+        await #expect(throws: EditorError.self) {
+            try await HardwareExporter.export(project: p, resolveURL: fixture.resolver(p), codec: .h264,
+                                              canvas: .hd1080p16x9, fps: .fps30, destinationURL: url,
+                                              range: 2..<3) { _, _ in }
+        }
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+        try await HardwareExporter.export(project: p, resolveURL: fixture.resolver(p), codec: .h264,
+                                          canvas: .hd1080p16x9, fps: .fps30, destinationURL: url,
+                                          range: 0.4..<0.7) { _, _ in }
+        let movie = AVURLAsset(url: url)
+        #expect(abs(try await movie.load(.duration).seconds - 0.3) < 0.005)
+        let start = try await AVAssetImageGenerator(asset: movie).image(at: .zero)
+        let pixel = RenderTests.pixel(CIImage(cgImage: start.image), x: 100, y: 100)
+        #expect(pixel[0] < 30 && pixel[2] > 215)
+    }
+}

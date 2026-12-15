@@ -111,3 +111,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ArrangementTests, ImportTests, TimelineTests
 - **Files** Sources/ClipShadows/ClipArrangement.swift, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/ProjectLibrary.swift, Sources/ClipShadows/TimelineEditing.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/ArrangementTests.swift
 - **Next** Add in and out points for exporting a portion of a project. Verify picture, timing, audio, transitions and resynchronized sidecar text.
+
+## 012 · Export a marked range with synchronized sound and subtitles · 2026-12-15 · PASS
+
+- **Problem** Checking or sharing an excerpt required a destructive cut or a full-length render.
+- **Change** Add I and O marks, X to select a shot and Option-X to clear. Show the active range on the ruler and in the export sheet. Read only the marked time span and trim and rebase subtitle sidecars.
+- **Evidence** A decoded one-second range began halfway through a red-to-blue dissolve, ended blue and contained the expected tone. Another export began exactly at a movie cut. In the compact editor the ruler and export sheet agreed on 00:00:05:09 through 00:00:08:00. Checked picture in picture, six-second photo timing, two undos, shot exchange and fit on window resize.
+- **Checks** focused 26 tests passed (4.2s), full 57 tests passed (2.6s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** ExportTests, RangeTests, SubtitleTests
+- **Files** Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/ExportRange.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/RangeTests.swift
+- **Next** Run the complete sample through the release pipeline, reopen the delivered media and verify the regression planner against its actual history.

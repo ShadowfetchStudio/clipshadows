@@ -27,6 +27,13 @@ struct TimelineTools: View {
                 Button("Find Silence…") { store.sheet = .silence }
                 Button("Transcribe Clip…") { store.sheet = .transcribe }
             } label: { Label("Audio", systemImage: "waveform") }.fixedSize().disabled(!store.selectedHasAudio || store.busy)
+            Menu {
+                Button("Set Range Start (I)") { store.markIn() }
+                Button("Set Range End (O)") { store.markOut() }
+                Button("Mark Clip Range (X)") { store.markSelectedClip() }.disabled(store.selectedClip == nil)
+                Button("Clear Range (⌥X)") { store.exportRange = nil }.disabled(store.exportRange == nil)
+            } label: { Label("Range", systemImage: "selection.pin.in.out") }
+            .fixedSize().disabled(!store.hasTimeline).help("Mark a range for export")
             Spacer()
             Toggle(isOn: $store.snapping) { Label("Snapping", systemImage: "arrow.right.and.line.vertical.and.arrow.left") }
                 .toggleStyle(.button).labelStyle(.iconOnly).help("Snap to clips, markers and playhead (N)")
@@ -76,6 +83,12 @@ struct TimelineStatus: View {
                     Divider().frame(height: 12)
                     Text("\(clip.name) · \(clip.timelineDuration.durationText)").lineLimit(1)
                 }
+            }
+            if let range = store.exportRange, !store.busy {
+                Divider().frame(height: 12)
+                Text("Range  \(store.clock(range.lowerBound)) – \(store.clock(range.upperBound))")
+                    .monospacedDigit().lineLimit(1).layoutPriority(1)
+                IconButton("Clear range (⌥X)", "xmark.circle.fill", size: 12) { store.exportRange = nil }
             }
             if !store.lastExport.isEmpty, !store.isExporting {
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(store.lastExport) }

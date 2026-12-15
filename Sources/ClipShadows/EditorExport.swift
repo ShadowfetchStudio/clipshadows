@@ -17,7 +17,7 @@ extension EditorStore {
     }
 
     func exportMovie(codec: ExportCodecPreset, canvas: CanvasPreset, fps: FrameRatePreset,
-                     burnCaptions: Bool = true, sidecar: Bool = false) {
+                     burnCaptions: Bool = true, sidecar: Bool = false, range: Range<Double>? = nil) {
         guard !isExporting, project.totalDuration > 0 else { return }
         let panel = NSSavePanel()
         panel.title = "Export Movie"
@@ -26,11 +26,12 @@ extension EditorStore {
         panel.allowedContentTypes = codec == .proRes422HQ ? [.quickTimeMovie] : [.mpeg4Movie]
         guard panel.runModal() == .OK, let dest = panel.url, allowedOutput(dest) else { return }
         let job = ExportJob(url: dest, codec: codec, canvas: canvas, fps: fps, replace: true)
-        startExport([job], burnCaptions: burnCaptions,
+        startExport([job], burnCaptions: burnCaptions, range: range,
                     sidecar: sidecar ? dest.deletingPathExtension().appendingPathExtension("srt") : nil)
     }
 
-    func batchExportYouTubeAndSocial(fps: FrameRatePreset, burnCaptions: Bool = true, sidecar: Bool = true) {
+    func batchExportYouTubeAndSocial(fps: FrameRatePreset, burnCaptions: Bool = true,
+                                     sidecar: Bool = true, range: Range<Double>? = nil) {
         guard !isExporting, project.totalDuration > 0 else { return }
         let panel = NSOpenPanel()
         panel.title = "Choose Export Folder"
@@ -45,7 +46,7 @@ extension EditorStore {
             ExportJob(url: ExportDestination.available(folder.appending(path: "\(name) – Vertical.mp4")),
                       codec: .h264, canvas: .socialVertical9x16, fps: fps, replace: false)
         ]
-        startExport(jobs, burnCaptions: burnCaptions,
+        startExport(jobs, burnCaptions: burnCaptions, range: range,
                     sidecar: sidecar ? folder.appending(path: "\(name).srt") : nil)
     }
 
@@ -64,7 +65,7 @@ extension EditorStore {
         exportStatus = "Cancelling…"
     }
 
-    private func startExport(_ jobs: [ExportJob], burnCaptions: Bool, sidecar: URL?) {
+    private func startExport(_ jobs: [ExportJob], burnCaptions: Bool, range: Range<Double>?, sidecar: URL?) {
         guard !jobs.isEmpty, !isExporting else { return }
         let snapshot = project
         let resolve = resolver(for: snapshot)
@@ -88,7 +89,7 @@ extension EditorStore {
                     try Task.checkCancellation()
                     try await HardwareExporter.export(project: snapshot, resolveURL: resolve, codec: job.codec,
                                                        canvas: job.canvas, fps: job.fps, destinationURL: job.url,
-                                                       replace: job.replace, burnCaptions: burnCaptions) { progress, label in
+                                                       replace: job.replace, burnCaptions: burnCaptions, range: range) { progress, label in
                         Task { @MainActor in
                             guard self.exportID == id, self.exportTask?.isCancelled == false else { return }
                             self.exportProgress = max(self.exportProgress, (Double(index) + progress) / Double(jobs.count))
@@ -97,10 +98,11 @@ extension EditorStore {
                     }
                     finished.append(job.url)
                 }
-                if let sidecar, !snapshot.captions.isEmpty {
+                let cues = snapshot.captions(in: range)
+                if let sidecar, !cues.isEmpty {
                     try Task.checkCancellation()
                     let url = ExportDestination.available(sidecar)
-                    try HardwareExporter.exportSubtitles(snapshot.captions, to: url)
+                    try HardwareExporter.exportSubtitles(cues, to: url)
                     finished.append(url)
                 }
                 exportProgress = 1
@@ -114,15 +116,16 @@ extension EditorStore {
         }
     }
 
-    func exportSRTSubtitles(format: SubtitleFile.Format = .srt) {
-        guard !project.captions.isEmpty else { return }
+    func exportSRTSubtitles(format: SubtitleFile.Format = .srt, range: Range<Double>? = nil) {
+        let cues = project.captions(in: range)
+        guard !cues.isEmpty else { return }
         let panel = NSSavePanel()
         panel.title = "Export Subtitles"
         panel.nameFieldStringValue = "\(ProjectLocation.filename(project.name)).\(format.rawValue)"
         panel.allowedContentTypes = [UTType(filenameExtension: format.rawValue) ?? .plainText]
         guard panel.runModal() == .OK, let dest = panel.url, allowedOutput(dest) else { return }
         do {
-            try HardwareExporter.exportSubtitles(project.captions, as: format, to: dest, replace: true)
+            try HardwareExporter.exportSubtitles(cues, as: format, to: dest, replace: true)
             lastExport = [dest]
             statusBanner = "Saved \(dest.lastPathComponent)"
         } catch {

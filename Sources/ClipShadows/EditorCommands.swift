@@ -28,6 +28,13 @@ struct EditorCommands: Commands {
                 ForEach(SubtitleFile.Format.allCases) { format in
                     Button("\(format.name)…") { store.exportSRTSubtitles(format: format) }
                 }
+                if let range = store.exportRange {
+                    Divider()
+                    ForEach(SubtitleFile.Format.allCases) { format in
+                        Button("\(format.name) for Range…") { store.exportSRTSubtitles(format: format, range: range) }
+                            .disabled(store.project.captions(in: range).isEmpty)
+                    }
+                }
             }.disabled(store.project.captions.isEmpty)
         }
         CommandGroup(after: .toolbar) {
@@ -77,6 +84,15 @@ struct EditorCommands: Commands {
             Button("Add Marker") { store.addMarker() }.keyboardShortcut("m", modifiers: []).disabled(!store.hasTimeline)
             Button("Previous Marker") { store.moveToMarker(forward: false) }.keyboardShortcut(.leftArrow, modifiers: [.option])
             Button("Next Marker") { store.moveToMarker(forward: true) }.keyboardShortcut(.rightArrow, modifiers: [.option])
+            Divider()
+            Group {
+                Button("Set Range Start") { store.markIn() }.keyboardShortcut("i", modifiers: [])
+                Button("Set Range End") { store.markOut() }.keyboardShortcut("o", modifiers: [])
+                Button("Mark Clip Range") { store.markSelectedClip() }
+                    .keyboardShortcut("x", modifiers: []).disabled(store.selectedClip == nil)
+                Button("Clear Range") { store.exportRange = nil }
+                    .keyboardShortcut("x", modifiers: [.option]).disabled(store.exportRange == nil)
+            }.disabled(!store.hasTimeline)
             Divider()
             Button("Add Caption") { store.insertCaption() }.keyboardShortcut("t")
             Button("Detach Audio") { store.detachAudio() }.disabled(!store.canDetachAudio)

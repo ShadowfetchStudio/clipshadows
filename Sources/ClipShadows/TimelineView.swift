@@ -153,6 +153,16 @@ private struct TimelineRuler: View {
                     store.seek(to: store.snapping ? store.project.snap(time, threshold: 5 / viewport.zoom) : store.project.frame(time))
                 })
             Canvas { context, size in
+                if let range = store.exportRange {
+                    let x1 = range.lowerBound * viewport.zoom - viewport.left
+                    let x2 = range.upperBound * viewport.zoom - viewport.left
+                    let band = CGRect(x: x1, y: 0, width: x2 - x1, height: size.height)
+                    context.fill(Path(band), with: .color(.accentColor.opacity(0.18)))
+                    context.fill(Path(CGRect(x: x1, y: 0, width: x2 - x1, height: 3)), with: .color(.accentColor))
+                    for edge in [x1, x2 - 2] {
+                        context.fill(Path(CGRect(x: edge, y: 0, width: 2, height: size.height)), with: .color(.accentColor))
+                    }
+                }
                 let step = viewport.step
                 let start = max(0, floor(viewport.left / viewport.zoom / step) * step)
                 let end = (viewport.left + viewport.width) / viewport.zoom

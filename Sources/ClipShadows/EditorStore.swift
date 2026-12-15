@@ -29,6 +29,7 @@ final class EditorStore: ObservableObject {
     @Published var silenceReview: SilenceReview?
     @Published var toolStatus = ""
     var toolTask: Task<Void, Never>?
+    @Published var exportRange: Range<Double>?
     @Published var isExporting = false
     @Published var lastExport: [URL] = []
     var exportID: UUID?
@@ -195,6 +196,7 @@ final class EditorStore: ObservableObject {
         selectedClipId = project.clips.first?.id
         selectedCaptionId = nil
         lastExport = []
+        exportRange = nil
         playhead = 0
         hasUnsavedChanges = false
         errorBanner = nil
@@ -254,6 +256,7 @@ final class EditorStore: ObservableObject {
         project.updatedAt = .now
         hasUnsavedChanges = true
         playhead = min(playhead, project.totalDuration)
+        boundSelection()
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(350)) } catch { return }

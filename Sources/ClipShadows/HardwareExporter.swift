@@ -69,9 +69,14 @@ enum HardwareExporter {
         destinationURL: URL,
         replace: Bool = false,
         burnCaptions: Bool = true,
+        range: Range<Double>? = nil,
         onProgress: @escaping @Sendable (Double, String) -> Void
     ) async throws {
         try Task.checkCancellation()
+        if let range {
+            guard range.lowerBound >= 0, range.upperBound <= project.totalDuration + 0.00001,
+                  !range.isEmpty else { throw EditorError("Choose an export range inside the project.") }
+        }
         let destination = try ExportDestination(url: destinationURL, replace: replace)
         defer { try? FileManager.default.removeItem(at: destination.staging) }
         onProgress(0.02, "Preparing timeline…")
@@ -89,10 +94,14 @@ enum HardwareExporter {
 
         try Task.checkCancellation()
         let duration = try await built.composition.load(.duration)
-        let totalDur = duration.seconds
+        let start = range.map { CompositionBuilder.time($0.lowerBound) } ?? .zero
+        let end = range.map { min(duration, CompositionBuilder.time($0.upperBound)) } ?? duration
+        let totalDur = (end - start).seconds
+        guard totalDur > 0 else { throw EditorError("This export range is too short.") }
         let fileType: AVFileType = (codec == .proRes422HQ) ? .mov : .mp4
         let writer = try AVAssetWriter(outputURL: destination.staging, fileType: fileType)
         let reader = try AVAssetReader(asset: built.composition)
+        reader.timeRange = CMTimeRange(start: start, end: end)
 
         // Video output from Metal-graded AVVideoComposition
         let videoReadSettings: [String: Any] = [
@@ -188,7 +197,7 @@ enum HardwareExporter {
         }
         guard reader.startReading() else { throw reader.error ?? EditorError("Cannot read this timeline.") }
         guard writer.startWriting() else { throw writer.error ?? EditorError("Cannot start the encoder.") }
-        writer.startSession(atSourceTime: .zero)
+        writer.startSession(atSourceTime: start)
 
         // One cooperative task owns both streams. It never crosses a concurrency
         // boundary with an unprotected AVAssetReaderOutput or AVAssetWriterInput.
@@ -207,7 +216,7 @@ enum HardwareExporter {
                 if let sample = videoOutput.copyNextSampleBuffer() {
                     guard videoInput.append(sample) else { throw writer.error ?? EditorError("A video frame could not be written.") }
                     frames += 1
-                    let p = min(0.98, 0.05 + 0.93 * sample.presentationTimeStamp.seconds / totalDur)
+                    let p = min(0.98, 0.05 + 0.93 * (sample.presentationTimeStamp - start).seconds / totalDur)
                     if p - lastProgress >= 0.005 {
                         lastProgress = p
                         onProgress(p, "Encoding \(canvas.shortLabel)")
@@ -240,7 +249,7 @@ enum HardwareExporter {
             throw reader.error ?? EditorError("The timeline did not produce a complete video.")
         }
         try Task.checkCancellation()
-        writer.endSession(atSourceTime: duration)
+        writer.endSession(atSourceTime: end)
         await writer.finishWriting()
         guard writer.status == .completed else {
             throw writer.error ?? EditorError("Cannot finish writing the movie.")

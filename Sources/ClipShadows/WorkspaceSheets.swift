@@ -160,6 +160,13 @@ private struct ExportSheet: View {
     @State private var batch = false
     @State private var burn = true
     @State private var sidecar = false
+    @State private var useRange = true
+
+    private var range: Range<Double>? { useRange ? store.exportRange : nil }
+    private var duration: Double {
+        if let range { return range.upperBound - range.lowerBound }
+        return store.project.totalDuration
+    }
 
     init(project: ClipProject) {
         _canvas = State(initialValue: project.canvas)
@@ -170,12 +177,18 @@ private struct ExportSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             SheetHeader(symbol: "square.and.arrow.up", title: "Export Movie",
-                        detail: "\(store.project.name) · \(store.project.totalDuration.durationText)")
+                        detail: "\(store.project.name) · \(duration.durationText)")
             Picker("Output", selection: $batch) {
                 Text("Single Movie").tag(false)
                 Text("Landscape + Vertical").tag(true)
             }.pickerStyle(.segmented).labelsHidden()
             Form {
+                if let selection = store.exportRange {
+                    Picker("Range", selection: $useRange) {
+                        Text("Entire Project").tag(false)
+                        Text("\(store.clock(selection.lowerBound)) – \(store.clock(selection.upperBound))").tag(true)
+                    }
+                }
                 if batch {
                     LabeledContent("Landscape", value: "3840 × 2160 · HEVC")
                     LabeledContent("Vertical", value: "1080 × 1920 · H.264")
@@ -194,7 +207,7 @@ private struct ExportSheet: View {
                 Picker("Frame rate", selection: $fps) {
                     ForEach(FrameRatePreset.allCases) { f in Text(f.label).tag(f) }
                 }.pickerStyle(.segmented)
-                if !store.project.captions.isEmpty {
+                if !store.project.captions(in: range).isEmpty {
                     Toggle("Burn captions into the picture", isOn: $burn)
                     Toggle("Also save a separate SRT file", isOn: $sidecar)
                 }
@@ -208,11 +221,12 @@ private struct ExportSheet: View {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(batch ? "Choose Folder…" : "Export…") {
+                    let requestedRange = range
                     dismiss()
                     Task { @MainActor in
                         await Task.yield()
-                        if batch { store.batchExportYouTubeAndSocial(fps: fps, burnCaptions: burn, sidecar: sidecar) }
-                        else { store.exportMovie(codec: codec, canvas: canvas, fps: fps, burnCaptions: burn, sidecar: sidecar) }
+                        if batch { store.batchExportYouTubeAndSocial(fps: fps, burnCaptions: burn, sidecar: sidecar, range: requestedRange) }
+                        else { store.exportMovie(codec: codec, canvas: canvas, fps: fps, burnCaptions: burn, sidecar: sidecar, range: requestedRange) }
                     }
                 }
                 .keyboardShortcut(.defaultAction)
@@ -302,6 +316,7 @@ private struct ShortcutSheet: View {
         ("Import media", "⌘I"), ("Play or pause", "Space"), ("Step one frame", "←  →"),
         ("Split at playhead", "⌘B"), ("Trim start or end", "⌥[  ⌥]"), ("Duplicate clip", "⌘D"),
         ("Move clip earlier or later", "⌥⌘←  ⌥⌘→"),
+        ("Mark in or out", "I  O"), ("Clear export range", "⌥X"),
         ("Delete and close the gap", "⌘Delete"), ("Add marker", "M"), ("Jump to marker", "⌥←  ⌥→"),
         ("Toggle snapping", "N"), ("Zoom to fit", "⇧Z"), ("Add caption", "⌘T"),
         ("Edit, color or captions", "⌘1  ⌘2  ⌘3"), ("Library or inspector", "⌥⌘1  ⌥⌘2"),
