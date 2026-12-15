@@ -251,3 +251,12 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ExportTests, RangeTests
 - **Files** Sources/ClipShadows/HardwareExporter.swift, tests/RangeTests.swift
 - **Next** Decide whether paired social exports should always carry a silent stereo track for platforms that expect one.
+
+## 026 · Package the 1.0.0 release · 2026-12-15 · PASS
+
+- **Problem** The first public release needed a dated changelog section, first-launch guidance for an unnotarized download and a verified local package.
+- **Change** Turned Unreleased into 1.0.0 dated 2026-12-15 and added a First launch section to the README. Version 1.0.0 build 1 was already set in Info.plist. No source changed.
+- **Evidence** build-app.sh release built an arm64 app signed with an Apple Development identity, team MJ53Q33F9P, hardened runtime. Strict deep codesign verification passed before and after unzipping the ditto archive, plist reads 1.0.0 build 1 and SHA256SUMS verifies. spctl rejects it as expected without notarization.
+- **Checks** planner 11 tests passed (0.1s), focused 1 tests passed (3.7s), full 74 tests passed (34.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 74 tests passed (50.4s)
+- **Regression** DeliveryTests
+- **Next** Sign with Developer ID and notarize before publishing, then decide on a universal binary for Intel Macs.

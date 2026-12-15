@@ -24,6 +24,10 @@ open dist/ClipShadows.app
 
 The command builds an ad-hoc signed copy for local use. The repository distributes source code. A notarized installer is not available.
 
+### First launch
+
+Downloaded builds require macOS 15 or later on a Mac with Apple silicon. They are signed but not yet notarized by Apple, so macOS blocks the first launch. Unzip, move ClipShadows.app to Applications and open it. When macOS says it can't verify the app, click **Done**, then open **System Settings → Privacy & Security** and click **Open Anyway** next to ClipShadows. After that it opens normally. Check the download first with `shasum -a 256 ClipShadows-1.0.0.zip` against SHA256SUMS on the release page. Building from source skips this step.
+
 ## Try the editor
 
 1. Choose **Try a Sample** in an empty project. Press **Space** to play the 12-second sequence.
