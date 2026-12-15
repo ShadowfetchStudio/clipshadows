@@ -320,3 +320,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** InterfaceTests, WorkspaceTests
 - **Files** Sources/ClipShadows/AudioAnalysis.swift, Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorPlayback.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/ProjectLibrary.swift, Sources/ClipShadows/StudioSupport.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/ViewerPane.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/InterfaceTests.swift
 - **Next** Add an install script and measure launch, idle CPU and memory against the 1.0.0 build.
+
+## 033 · Open the Speech Recognition pane when permission is denied · 2026-12-15 · PASS
+
+- **Problem** When speech permission was denied, Transcribe showed a banner telling people to find the setting themselves, with no way to get there.
+- **Change** EditorError can carry a recovery action, tool failures pass it to the banner, and a denied speech permission offers Open Privacy Settings, which opens Privacy & Security > Speech Recognition. The message says what is needed and what to do next.
+- **Evidence** New InterfaceTests.deniedPermissionOffersTheSettingsPane runs a failing tool and checks the banner text, the openSpeechSettings recovery and its button title. Live permission denial was not exercised because it needs a person to answer the system prompt.
+- **Checks** planner 11 tests passed (0.1s), focused 25 tests passed (8.6s), full 97 tests passed (66.0s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** InterfaceTests
+- **Files** Sources/ClipShadows/EditorSmartTools.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/ProjectLibrary.swift, Sources/ClipShadows/SmartAutoTools.swift, tests/InterfaceTests.swift
+- **Next** Bump to 1.1.0 and update the README, changelog and project notes.

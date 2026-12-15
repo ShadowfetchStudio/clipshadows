@@ -64,6 +64,19 @@ struct InterfaceTests {
         #expect(editor.errorBanner == nil && editor.sheet == .export)
     }
 
+    @Test @MainActor func deniedPermissionOffersTheSettingsPane() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.beginTool("Transcribing…") {
+            throw EditorError("ClipShadows needs permission to recognize speech.", recovery: .openSpeechSettings)
+        }
+        await editor.toolTask?.value
+        #expect(editor.errorBanner == "ClipShadows needs permission to recognize speech.")
+        #expect(editor.errorRecovery == .openSpeechSettings)
+        #expect(ErrorRecovery.openSpeechSettings.title == "Open Privacy Settings")
+    }
+
     // MARK: Accessibility and rendering
 
     @MainActor private func host<V: View>(_ view: V, size: CGSize, dark: Bool = false) -> (NSWindow, NSView) {

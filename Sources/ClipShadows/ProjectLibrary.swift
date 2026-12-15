@@ -2,7 +2,12 @@ import Foundation
 
 struct EditorError: LocalizedError, Equatable {
     var errorDescription: String?
-    init(_ message: String) { errorDescription = message }
+    /// The next step the error banner offers, if any.
+    var recovery: ErrorRecovery?
+    init(_ message: String, recovery: ErrorRecovery? = nil) {
+        errorDescription = message
+        self.recovery = recovery
+    }
 }
 
 /// Media are immutable shared copies. Revisions and project duplicates are small JSON files.

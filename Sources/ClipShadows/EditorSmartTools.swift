@@ -68,7 +68,10 @@ extension EditorStore {
             defer { isProcessingTool = false; toolTask = nil; toolStatus = "" }
             do { try await operation() }
             catch is CancellationError { statusBanner = "Cancelled" }
-            catch { errorBanner = error.localizedDescription }
+            catch {
+                errorBanner = error.localizedDescription
+                errorRecovery = (error as? EditorError)?.recovery
+            }
         }
     }
 

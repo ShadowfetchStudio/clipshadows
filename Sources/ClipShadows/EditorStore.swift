@@ -457,14 +457,16 @@ extension ClipProject {
 }
 
 /// The next step offered beside a problem.
-enum ErrorRecovery: Equatable {
+enum ErrorRecovery: Equatable, Sendable {
     case exportAgain
     case openProjects
+    case openSpeechSettings
 
     var title: String {
         switch self {
         case .exportAgain: "Export Again…"
         case .openProjects: "Open Projects…"
+        case .openSpeechSettings: "Open Privacy Settings"
         }
     }
 }
@@ -475,6 +477,10 @@ extension EditorStore {
         switch recovery {
         case .exportAgain: if hasTimeline { sheet = .export }
         case .openProjects: sheet = .projects
+        case .openSpeechSettings:
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition") {
+                NSWorkspace.shared.open(url)
+            }
         }
     }
 }

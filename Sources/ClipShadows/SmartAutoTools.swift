@@ -47,7 +47,8 @@ enum SmartAutoTools {
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
         guard status == .authorized else {
-            throw EditorError("Allow Speech Recognition in System Settings › Privacy & Security to transcribe a clip.")
+            throw EditorError("ClipShadows needs permission to recognize speech on this Mac. Allow it in System Settings › Privacy & Security › Speech Recognition, then transcribe again.",
+                              recovery: .openSpeechSettings)
         }
         guard recognizer.isAvailable else { throw EditorError("Speech recognition is currently unavailable.") }
         var words: [SpokenWord] = []
