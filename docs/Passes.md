@@ -400,3 +400,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** DataProtectionTests, ExportTests, ImportTests, InterfaceTests, PlaybackDeliveryTests, ReliabilityTests
 - **Files** Sources/ClipShadows/EditorImport.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/InspectorPane.swift, Sources/ClipShadows/LibraryPane.swift, Sources/ClipShadows/TimelineTools.swift, Sources/ClipShadows/TimelineView.swift, Sources/ClipShadows/ViewerPane.swift, tests/DataProtectionTests.swift, tests/InterfaceTests.swift, tests/PlaybackDeliveryTests.swift, tests/ReliabilityTests.swift
 - **Next** Repeat the full-volume check on a Mac that permits temporary disk images.
+
+## 041 · Reuse unchanged timeline lanes and verify build metadata · 2026-12-15 · PASS
+
+- **Problem** Seeking forced layout for every visible clip. The changelog omitted the build identifier.
+- **Change** Give SwiftUI an equatable snapshot for track content, keep gestures live, and require a matching version and build in the release notes.
+- **Evidence** At 1000 visible edits the middle of 12 optimized seek and layout samples fell from 102.2 ms to 22.7 ms. A new test checks that seeking keeps the snapshot stable and edits, selections and captions update it.
+- **Checks** planner 12 tests passed (0.1s), focused 20 tests passed (6.8s), full 131 tests passed (4.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** InterfaceTests, PlaybackDeliveryTests, ReleaseTests, StudioTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/TimelineView.swift, tests/ReleaseTests.swift, tests/StudioTests.swift
+- **Next** Recheck controls on the optimized app, compare the matching frame captures and verify the release archive.

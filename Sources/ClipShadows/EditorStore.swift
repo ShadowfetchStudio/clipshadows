@@ -30,7 +30,7 @@ final class EditorStore: ObservableObject {
     @Published var showTimeline = true
     @Published var showInspector = true
     @Published var showIndex = false
-    /// Incremented by Find (⌘F) to focus the sidebar search field.
+    /// Consumed by the sidebar once Find (⌘F) has focused its search field.
     @Published var findRequest = false
     @Published var gradeMaster = false
     @Published var sheet: EditorSheet?

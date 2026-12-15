@@ -6,7 +6,6 @@ struct MultiTrackTimelineView: View {
     @State private var position = ScrollPosition(x: 0)
     @State private var pinchBase: Double?
     private let header: CGFloat = 116
-    private let laneOrder: [TrackKind] = [.videoOverlay, .videoMain, .audioVoice, .audioMusic]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -28,13 +27,9 @@ struct MultiTrackTimelineView: View {
                             VStack(spacing: 0) {
                                 TimelineRuler(viewport: viewport)
                                     .frame(width: width, height: 26)
-                                CaptionLane(viewport: viewport, height: unit * 0.78)
-                                    .frame(width: width, height: unit * 0.78)
-                                ForEach(laneOrder, id: \.self) { lane in
-                                    let height = laneHeight(lane, unit: unit)
-                                    ClipLane(lane: lane, viewport: viewport, height: height)
-                                        .frame(width: width, height: height)
-                                }
+                                TimelineLanes(store: store, state: TimelineLaneState(store),
+                                              viewport: viewport, unit: unit, width: width)
+                                    .equatable()
                             }
                             playhead(height: geo.size.height).offset(x: store.playhead * zoom - 5)
                         }
@@ -78,14 +73,6 @@ struct MultiTrackTimelineView: View {
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    private func laneHeight(_ lane: TrackKind, unit: CGFloat) -> CGFloat {
-        switch lane {
-        case .videoMain: return unit * 1.55
-        case .videoOverlay: return unit * 1.12
-        case .audioVoice, .audioMusic: return unit
-        }
-    }
-
     private func labels(unit: CGFloat) -> some View {
         VStack(spacing: 0) {
             Button {
@@ -98,8 +85,8 @@ struct MultiTrackTimelineView: View {
                     .padding(.leading, 12).contentShape(Rectangle())
             }.buttonStyle(.plain).help("Open the timeline index")
             laneTitle("Captions", code: "T1", color: Color(red: 0.49, green: 0.32, blue: 0.12), height: unit * 0.78)
-            ForEach(laneOrder, id: \.self) { lane in
-                laneTitle(lane.title, code: lane.code, color: lane.color, height: laneHeight(lane, unit: unit))
+            ForEach(TimelineLanes.order, id: \.self) { lane in
+                laneTitle(lane.title, code: lane.code, color: lane.color, height: TimelineLanes.laneHeight(lane, unit: unit))
             }
         }
     }
@@ -127,7 +114,7 @@ struct MultiTrackTimelineView: View {
     }
 }
 
-struct TimelineViewport {
+struct TimelineViewport: Equatable {
     let left: Double
     let width: Double
     let zoom: Double
@@ -223,18 +210,67 @@ private struct LaneFloor: View {
     }
 }
 
-private struct ClipLane: View {
-    @EnvironmentObject private var store: EditorStore
-    let lane: TrackKind
+/// Everything a lane displays, without the 30 Hz player clock. Arrays share
+/// their storage with the project until an edit changes them.
+struct TimelineLaneState: Equatable {
+    let clips: [TimelineClip]
+    let captions: [CaptionCue]
+    let media: [MediaAsset]
+    let fps: FrameRatePreset
+    let clipID: UUID?
+    let captionID: UUID?
+    let busy: Bool
+
+    @MainActor init(_ store: EditorStore) {
+        clips = store.project.clips
+        captions = store.project.captions
+        media = store.project.mediaPool
+        fps = store.project.fps
+        clipID = store.selectedClipId
+        captionID = store.selectedCaptionId
+        busy = store.busy
+    }
+}
+
+private struct TimelineLanes: View, Equatable {
+    static let order: [TrackKind] = [.videoOverlay, .videoMain, .audioVoice, .audioMusic]
+    let store: EditorStore
+    let state: TimelineLaneState
     let viewport: TimelineViewport
-    let height: CGFloat
+    let unit: CGFloat
+    let width: CGFloat
+    @AppStorage("timelineThumbnails") private var thumbnails = true
+    @AppStorage("timelineWaveforms") private var waveforms = true
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.store === rhs.store && lhs.state == rhs.state && lhs.viewport == rhs.viewport
+            && lhs.unit == rhs.unit && lhs.width == rhs.width
+    }
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            LaneFloor()
-            ForEach(store.project.clips.filter { $0.track == lane && viewport.visible($0.timelineStart, $0.timelineEnd) }) { clip in
-                ClipBlock(clip: clip, viewport: viewport, height: max(12, height - 6))
+        VStack(spacing: 0) {
+            CaptionLane(store: store, state: state, viewport: viewport, height: unit * 0.78)
+                .frame(width: width, height: unit * 0.78)
+            ForEach(Self.order, id: \.self) { lane in
+                let height = Self.laneHeight(lane, unit: unit)
+                ZStack(alignment: .leading) {
+                    LaneFloor()
+                    ForEach(state.clips.filter { $0.track == lane && viewport.visible($0.timelineStart, $0.timelineEnd) }) { clip in
+                        ClipBlock(store: store, clip: clip, viewport: viewport, height: max(12, height - 6),
+                                  thumbnails: thumbnails, waveforms: waveforms, selected: state.clipID == clip.id,
+                                  asset: store.media(for: clip.mediaId), busy: state.busy, fps: state.fps)
+                    }
+                }
+                .frame(width: width, height: height)
             }
+        }
+    }
+
+    static func laneHeight(_ lane: TrackKind, unit: CGFloat) -> CGFloat {
+        switch lane {
+        case .videoMain: return unit * 1.55
+        case .videoOverlay: return unit * 1.12
+        case .audioVoice, .audioMusic: return unit
         }
     }
 }
@@ -255,15 +291,18 @@ private struct SelectionOutline: View {
 }
 
 private struct ClipBlock: View {
-    @EnvironmentObject private var store: EditorStore
+    // Actions read the live playhead and snapping preferences at gesture time.
+    let store: EditorStore
     let clip: TimelineClip
     let viewport: TimelineViewport
     let height: CGFloat
-    @AppStorage("timelineThumbnails") private var thumbnails = true
-    @AppStorage("timelineWaveforms") private var waveforms = true
+    let thumbnails: Bool
+    let waveforms: Bool
+    let selected: Bool
+    let asset: MediaAsset?
+    let busy: Bool
+    let fps: FrameRatePreset
     @State private var draft: TimelineClip?
-    private var selected: Bool { store.selectedClipId == clip.id && store.selectedCaptionId == nil }
-    private var asset: MediaAsset? { store.media(for: clip.mediaId) }
 
     var body: some View {
         let current = draft ?? clip
@@ -294,7 +333,7 @@ private struct ClipBlock: View {
         .help("\(clip.name) · \(clip.timelineDuration.durationText)\nDrag to move. Select and drag an edge to trim.")
         .contextMenu { clipMenu }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(clip.accessibilityDescription(clock: store.clock))
+        .accessibilityLabel(clip.accessibilityDescription(clock: { TimecodeFormatter.format($0, fps: fps.rawValue) }))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { store.focus(clip, at: clip.timelineStart) }
     }
@@ -402,8 +441,8 @@ private struct ClipBlock: View {
                 Button("Detach Audio") { store.focus(clip); store.detachAudio() }.disabled(clip.muted)
             }
             Button(clip.muted ? "Unmute" : "Mute") { store.selectClip(clip.id); store.selectedClip?.muted.toggle() }
-            Button("Find Silence…") { store.selectClip(clip.id); store.sheet = .silence }.disabled(store.busy)
-            Button("Transcribe…") { store.selectClip(clip.id); store.sheet = .transcribe }.disabled(store.busy)
+            Button("Find Silence…") { store.selectClip(clip.id); store.sheet = .silence }.disabled(busy)
+            Button("Transcribe…") { store.selectClip(clip.id); store.sheet = .transcribe }.disabled(busy)
         }
         Divider()
         Button("Delete", role: .destructive) { store.selectClip(clip.id); store.deleteSelectedClip(ripple: false) }
@@ -446,7 +485,8 @@ private struct Waveform: View {
 }
 
 private struct CaptionLane: View {
-    @EnvironmentObject private var store: EditorStore
+    let store: EditorStore
+    let state: TimelineLaneState
     let viewport: TimelineViewport
     let height: CGFloat
     @State private var moving: (id: UUID, time: Double)?
@@ -454,8 +494,8 @@ private struct CaptionLane: View {
     var body: some View {
         ZStack(alignment: .leading) {
             LaneFloor()
-            ForEach(store.project.captions.filter { viewport.visible($0.startTime, $0.endTime) }) { cue in
-                let selected = store.selectedCaptionId == cue.id
+            ForEach(state.captions.filter { viewport.visible($0.startTime, $0.endTime) }) { cue in
+                let selected = state.captionID == cue.id
                 let start = moving?.id == cue.id ? moving?.time ?? cue.startTime : cue.startTime
                 let width = viewport.length(start, start + cue.duration)
                 Text(cue.text)

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.0 · Build 3 — 2026-12-15
+
+### A wider editing workspace
+
+- See five tracks across the entire window. Shot names, quieter track colors, high-contrast trim handles and a coral playhead make cuts easier to follow.
+- Hide or restore the timeline with **⌥⌘3**. Use **Timeline Appearance** to toggle thumbnails and waveforms independently.
+- Keep Export visible in the compact workspace. Use the native search field with **⌘F** and clear it with Escape. Selected looks and transcript lines now carry checkmarks.
+- Retry unavailable previews from the viewer. After a save failure, Retry Save and Save a Copy stay available in the status bar.
+
+### Editing and delivery
+
+- Seeking through dense timelines reuses unchanged tracks.
+- Autosave runs off the main thread. Switching projects and quitting wait for pending changes.
+- Reverse shuttle retains direction across preview rebuilds. Playback waits for a usable preview. Markers at frame zero are visible.
+- Export duration, audio and subtitle summaries use the movie’s frame-aligned range. SRT times follow the exported movie when changing frame rates.
+- Keep clips, still sources and captions inside project limits. Preserve files that only fit in the library when the timeline is full.
+- Check staging ownership before cleanup and protect unrelated files when installing an update.
+
+
 ## 1.1.0 — 2026-12-15
 
 ### New
