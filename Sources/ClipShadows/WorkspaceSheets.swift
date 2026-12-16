@@ -388,7 +388,9 @@ struct SilenceReviewSheet: View {
                     context.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(.green))
                 }
             }.frame(height: 24).background(.quaternary, in: RoundedRectangle(cornerRadius: 3))
-            Text("The \(review.ranges.count) green section(s) will stay. Later clips on \(review.clip.track.title) move earlier. Other tracks keep their positions.")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Silence preview, \(review.ranges.count) \(review.ranges.count == 1 ? "section" : "sections") kept, \(review.removed.durationText) removed")
+            Text("\(review.ranges.count == 1 ? "1 green section" : "The \(review.ranges.count) green sections") will stay. Later clips on \(review.clip.track.title) move earlier. Other tracks keep their positions.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
@@ -402,18 +404,19 @@ struct SilenceReviewSheet: View {
 private struct ShortcutSheet: View {
     @Environment(\.dismiss) private var dismiss
     let rows = [
+        ("Save or save a copy", "⌘S  ⇧⌘S"),
         ("Import media", "⌘I"), ("Play or pause", "Space"), ("Play backward, stop, forward", "J  K  L"),
-        ("Step one frame", "←  →"),
+        ("Step one frame", "←  →"), ("Go to start or end", "⌘←  ⌘→"),
         ("Split at playhead", "⌘B"), ("Trim start or end", "⌥[  ⌥]"), ("Duplicate clip", "⌘D"),
         ("Move clip earlier or later", "⌥⌘←  ⌥⌘→"),
-        ("Mark in or out", "I  O"), ("Clear export range", "⌥X"),
-        ("Delete and close the gap", "⌘Delete"), ("Add marker", "M"), ("Jump to marker", "⌥←  ⌥→"),
+        ("Mark in or out", "I  O"), ("Mark clip under playhead", "X"), ("Clear export range", "⌥X"),
+        ("Delete selection", "Delete"), ("Delete and close the gap", "⌘Delete"),
+        ("Add marker", "M"), ("Name marker at playhead", "⇧M"), ("Jump to marker", "⌥←  ⌥→"),
         ("Toggle snapping", "N"), ("Zoom in or out", "⌘=  ⌘−  or pinch"), ("Zoom to fit", "⇧Z"),
-        ("Name marker at playhead", "⇧M"), ("Find in timeline", "⇧⌘F"),
-        ("Find in the sidebar", "⌘F"), ("Add caption", "⌘T"),
+        ("Find in timeline", "⇧⌘F"), ("Find in the sidebar", "⌘F"), ("Add caption", "⌘T"),
         ("Edit, color or captions", "⌘1  ⌘2  ⌘3"), ("Library or inspector", "⌥⌘1  ⌥⌘2"),
-        ("Show or hide timeline", "⌥⌘3"), ("Mark clip under playhead", "X"),
-        ("Undo or redo", "⌘Z  ⇧⌘Z"), ("Export", "⌘E")
+        ("Show or hide timeline", "⌥⌘3"),
+        ("Undo or redo", "⌘Z  ⇧⌘Z"), ("Export or cancel export", "⌘E  ⌘.")
     ]
 
     var body: some View {

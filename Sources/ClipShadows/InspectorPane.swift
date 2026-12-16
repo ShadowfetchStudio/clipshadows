@@ -254,10 +254,14 @@ struct InspectorPane: View {
                             .overlay(RoundedRectangle(cornerRadius: 7).stroke(.quaternary))
                             .accessibilityLabel("Caption text")
                         HStack {
-                            Text("In")
+                            Text("In").accessibilityHidden(true)
                             TextField("Start", value: binding.startTime, format: .number.precision(.fractionLength(3)))
-                            Text("Out")
+                                .accessibilityLabel("Caption start time in seconds")
+                                .help("Start time in seconds")
+                            Text("Out").accessibilityHidden(true)
                             TextField("End", value: binding.endTime, format: .number.precision(.fractionLength(3)))
+                                .accessibilityLabel("Caption end time in seconds")
+                                .help("End time in seconds")
                         }.monospacedDigit().controlSize(.small)
                         if cue.linkedClipID != nil {
                             HStack {
@@ -387,7 +391,7 @@ struct Adjustment: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            Text(title).frame(width: 66, alignment: .leading)
+            Text(title).frame(width: 66, alignment: .leading).accessibilityHidden(true)
             Slider(value: Binding(get: { value }, set: { updated in
                 let rounded = (updated / step).rounded() * step
                 value = max(range.lowerBound, min(range.upperBound, rounded))
