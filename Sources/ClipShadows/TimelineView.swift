@@ -210,9 +210,10 @@ private struct LaneFloor: View {
     }
 }
 
-/// Everything a lane displays, without the 30 Hz player clock. Arrays share
-/// their storage with the project until an edit changes them.
+/// Everything a lane displays, without the 30 Hz player clock. Equality compares
+/// `projectRevision` in O(1) instead of diffing thousands of clips on every playhead tick.
 struct TimelineLaneState: Equatable {
+    let projectRevision: Int
     let clips: [TimelineClip]
     let captions: [CaptionCue]
     let media: [MediaAsset]
@@ -222,6 +223,7 @@ struct TimelineLaneState: Equatable {
     let busy: Bool
 
     @MainActor init(_ store: EditorStore) {
+        projectRevision = store.projectRevision
         clips = store.project.clips
         captions = store.project.captions
         media = store.project.mediaPool
@@ -230,10 +232,18 @@ struct TimelineLaneState: Equatable {
         captionID = store.selectedCaptionId
         busy = store.busy
     }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.projectRevision == rhs.projectRevision && lhs.clipID == rhs.clipID
+            && lhs.captionID == rhs.captionID && lhs.busy == rhs.busy
+    }
 }
 
 private struct TimelineLanes: View, Equatable {
     static let order: [TrackKind] = [.videoOverlay, .videoMain, .audioVoice, .audioMusic]
+    /// Above this many visible items in one lane, each clip is only a few points wide.
+    /// Render the lane in a single Canvas instead of thousands of SwiftUI views.
+    static let denseThreshold = 120
     let store: EditorStore
     let state: TimelineLaneState
     let viewport: TimelineViewport
@@ -255,14 +265,20 @@ private struct TimelineLanes: View, Equatable {
             ForEach(Self.order, id: \.self) { lane in
                 let height = Self.laneHeight(lane, unit: unit)
                 let starts = bounds[lane]
+                let visible = state.clips.filter { $0.track == lane && viewport.visible($0.timelineStart, $0.timelineEnd) }
                 ZStack(alignment: .leading) {
                     LaneFloor()
-                    ForEach(state.clips.filter { $0.track == lane && viewport.visible($0.timelineStart, $0.timelineEnd) }) { clip in
-                        ClipBlock(store: store, clip: clip, viewport: viewport, height: max(12, height - 6),
-                                  thumbnails: thumbnails, waveforms: waveforms, selected: state.clipID == clip.id,
-                                  asset: store.media(for: clip.mediaId), busy: state.busy, fps: state.fps,
-                                  canMoveEarlier: starts.map { clip.timelineStart > $0.lowerBound } ?? false,
-                                  canMoveLater: starts.map { clip.timelineStart < $0.upperBound } ?? false)
+                    if visible.count > Self.denseThreshold {
+                        DenseClipLane(store: store, lane: lane, clips: visible, viewport: viewport,
+                                      height: max(12, height - 6), selectedID: state.clipID)
+                    } else {
+                        ForEach(visible) { clip in
+                            ClipBlock(store: store, clip: clip, viewport: viewport, height: max(12, height - 6),
+                                      thumbnails: thumbnails, waveforms: waveforms, selected: state.clipID == clip.id,
+                                      asset: store.media(for: clip.mediaId), busy: state.busy, fps: state.fps,
+                                      canMoveEarlier: starts.map { clip.timelineStart > $0.lowerBound } ?? false,
+                                      canMoveLater: starts.map { clip.timelineStart < $0.upperBound } ?? false)
+                        }
                     }
                 }
                 .frame(width: width, height: height)
@@ -490,6 +506,57 @@ private struct Waveform: View {
     }
 }
 
+private struct DenseClipLane: View {
+    let store: EditorStore
+    let lane: TrackKind
+    let clips: [TimelineClip]
+    let viewport: TimelineViewport
+    let height: CGFloat
+    let selectedID: UUID?
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Canvas { context, size in
+            let fill = lane.color
+            let border = Color.primary.opacity(contrast == .increased ? 0.7 : 0.24)
+            var selectedRect: CGRect?
+            for clip in clips {
+                let x = viewport.x(clip.timelineStart) - viewport.left
+                let w = viewport.length(clip.timelineStart, clip.timelineEnd)
+                guard x + w >= 0, x <= size.width else { continue }
+                let rect = CGRect(x: x, y: 0, width: w, height: size.height)
+                if clip.id == selectedID {
+                    selectedRect = rect
+                }
+                context.fill(Path(rect), with: .color(fill))
+                if w >= 3 {
+                    context.fill(Path(CGRect(x: x, y: 0, width: 0.75, height: size.height)), with: .color(border))
+                }
+            }
+            if let rect = selectedRect {
+                let shape = Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 3)
+                context.stroke(shape, with: .color(.white), lineWidth: contrast == .increased ? 3 : 2)
+                context.stroke(shape, with: .color(.black), lineWidth: 0.75)
+            }
+        }
+        .frame(width: viewport.width, height: height)
+        .offset(x: viewport.left)
+        .contentShape(Rectangle())
+        .onTapGesture(coordinateSpace: .named("timeline")) { p in
+            let t = p.x / viewport.zoom
+            store.pause()
+            if let hit = clips.first(where: { t >= $0.timelineStart && t <= $0.timelineEnd }) {
+                store.focus(hit, at: min(hit.timelineEnd, max(hit.timelineStart, store.project.frame(t))))
+            } else {
+                store.selectClip(nil)
+                store.seek(to: store.project.frame(t))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(lane.title) track, \(clips.count) clips visible. Zoom in to edit individual clips.")
+    }
+}
+
 private struct CaptionLane: View {
     let store: EditorStore
     let state: TimelineLaneState
@@ -498,46 +565,77 @@ private struct CaptionLane: View {
     @State private var moving: (id: UUID, time: Double)?
 
     var body: some View {
+        let visible = state.captions.filter { viewport.visible($0.startTime, $0.endTime) }
         ZStack(alignment: .leading) {
             LaneFloor()
-            ForEach(state.captions.filter { viewport.visible($0.startTime, $0.endTime) }) { cue in
-                let selected = state.captionID == cue.id
-                let start = moving?.id == cue.id ? moving?.time ?? cue.startTime : cue.startTime
-                let width = viewport.length(start, start + cue.duration)
-                Text(cue.text)
-                    .lineLimit(1).font(.callout.weight(.medium))
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 6)
-                    .frame(width: width, height: max(12, height - 5), alignment: .leading)
-                    .background(Color(red: 0.91, green: 0.78, blue: 0.57))
-                    .clipShape(RoundedRectangle(cornerRadius: 5))
-                    .overlay(SelectionOutline(selected: selected))
-                    .offset(x: viewport.x(start))
-                    .onTapGesture { store.focus(cue) }
-                    .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("timeline"))
-                        .onChanged { value in
-                            let time = cue.startTime + value.translation.width / viewport.zoom
-                            let snap = store.snapping ? store.project.snap(time, threshold: 7 / viewport.zoom,
-                                                                             excluding: cue.id, playhead: store.playhead)
-                                                      : store.project.frame(time)
-                            moving = (cue.id, max(0, snap))
+            if visible.count > TimelineLanes.denseThreshold {
+                Canvas { context, size in
+                    let fill = Color(red: 0.91, green: 0.78, blue: 0.57)
+                    for cue in visible {
+                        let x = viewport.x(cue.startTime) - viewport.left
+                        let w = viewport.length(cue.startTime, cue.endTime)
+                        guard x + w >= 0, x <= size.width else { continue }
+                        let rect = CGRect(x: x, y: 0, width: w, height: size.height)
+                        context.fill(Path(rect), with: .color(fill))
+                        if cue.id == state.captionID {
+                            context.stroke(Path(rect.insetBy(dx: 0.5, dy: 0.5)), with: .color(.white), lineWidth: 2)
                         }
-                        .onEnded { _ in
-                            if let moving {
-                                var copy = cue
-                                copy.startTime = moving.time
-                                copy.endTime = moving.time + cue.duration
-                                copy.linkedClipID = nil
-                                store.selectCaption(cue.id)
-                                store.selectedCaption = copy
+                    }
+                }
+                .frame(width: viewport.width, height: max(12, height - 5))
+                .offset(x: viewport.left)
+                .contentShape(Rectangle())
+                .onTapGesture(coordinateSpace: .named("timeline")) { p in
+                    let t = p.x / viewport.zoom
+                    if let hit = visible.first(where: { t >= $0.startTime && t <= $0.endTime }) {
+                        store.focus(hit)
+                    } else {
+                        store.pause()
+                        store.seek(to: store.project.frame(t))
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Captions track, \(visible.count) captions visible. Zoom in to edit individual captions.")
+            } else {
+                ForEach(visible) { cue in
+                    let selected = state.captionID == cue.id
+                    let start = moving?.id == cue.id ? moving?.time ?? cue.startTime : cue.startTime
+                    let width = viewport.length(start, start + cue.duration)
+                    Text(cue.text)
+                        .lineLimit(1).font(.callout.weight(.medium))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 6)
+                        .frame(width: width, height: max(12, height - 5), alignment: .leading)
+                        .background(Color(red: 0.91, green: 0.78, blue: 0.57))
+                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                        .overlay(SelectionOutline(selected: selected))
+                        .offset(x: viewport.x(start))
+                        .onTapGesture { store.focus(cue) }
+                        .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("timeline"))
+                            .onChanged { value in
+                                let time = cue.startTime + value.translation.width / viewport.zoom
+                                let snap = store.snapping ? store.project.snap(time, threshold: 7 / viewport.zoom,
+                                                                                 excluding: cue.id, playhead: store.playhead)
+                                                          : store.project.frame(time)
+                                moving = (cue.id, max(0, snap))
                             }
-                            moving = nil
-                        })
-                    .help(cue.text)
-                    .contextMenu { Button("Delete Caption", role: .destructive) { store.deleteCaption(cue) } }
-                    .accessibilityLabel("Caption, \(store.clock(cue.startTime)), \(cue.duration.durationText), \(cue.text)")
-                    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-                    .accessibilityAction { store.focus(cue) }
+                            .onEnded { _ in
+                                if let moving {
+                                    var copy = cue
+                                    copy.startTime = moving.time
+                                    copy.endTime = moving.time + cue.duration
+                                    copy.linkedClipID = nil
+                                    store.selectCaption(cue.id)
+                                    store.selectedCaption = copy
+                                }
+                                moving = nil
+                            })
+                        .help(cue.text)
+                        .contextMenu { Button("Delete Caption", role: .destructive) { store.deleteCaption(cue) } }
+                        .accessibilityLabel("Caption, \(store.clock(cue.startTime)), \(cue.duration.durationText), \(cue.text)")
+                        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityAction { store.focus(cue) }
+                }
             }
         }
     }

@@ -6,9 +6,11 @@ import Foundation
 final class EditorStore: ObservableObject {
     @Published private(set) var project = ClipProject() {
         didSet {
+            projectRevision &+= 1
             if project.mediaPool != oldValue.mediaPool { refreshMediaIndex() }
         }
     }
+    private(set) var projectRevision = 0
     private var mediaIndex: [UUID: MediaAsset] = [:]
     @Published private(set) var revision: ProjectLibrary.Revision?
     @Published private(set) var hasUnsavedChanges = false
