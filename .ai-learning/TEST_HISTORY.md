@@ -32,3 +32,7 @@ Pass 048 passed 12 planner checks and the default debug and release runs with 14
 ## Unreleased · Passes 058–062
 
 New: RangeTests.markClipFollowsThePlayheadAcrossRetimedShots, MomentTests.wordsMatchInAnyOrder, InterfaceTests.momentSearchRemembersTheSelectedLastQuery. Each failed before its change (5, 7 and 5 expectations). Pass 058 failed ReleaseTests on the new Unreleased heading and pass 059 corrected the test. See [the pass log](../docs/Passes.md) for counts.
+
+## Crucible · Passes 063–068 · 2026-12-16
+
+Baseline at `2e3e5a3`: 156 tests in 32 suites passed (debug), 0 warnings. Each fix's new test failed or hung before its change: `ExportTests.stalledReaderEndsByWatchdogOrCancel` hung until the harness stopped it after 70 silent seconds, `RecoveryTests.launchRemovesSaveLeftoversFromACrash` removed nothing, and the opt-in `ReliabilityTests.fullDiskCopyLeavesNoPartialProject` found an unreadable project on a real 4 MB volume. Pass records 064–067: full suite 163, 166, 167 and 167 tests passed. Pass 068 with `--release`: full 168 passed in debug and 168 in the optimized build with warnings as errors. Thread Sanitizer and Address Sanitizer each passed 167 tests in 33 suites with no reports. Opt-in ReliabilityTests with `CLIPSHADOWS_DISK_TESTS=1`: 5 passed. Stress, deep-export, fuzz, crash and endurance probes are summarized in [the Crucible report](CRUCIBLE_2026-12-16.md).

@@ -41,3 +41,13 @@ Median peak autosave scheduling gap 49.6 → 3.6 ms. Within 1.2, seek and layout
 ## 1.4.0 · Passes 044–048
 
 See [the measurements](../docs/PrecisionReview.md). Median peak 20,000-cue probe gap 106.4 → 3.1 ms. Warm startup 484 → 493 ms. Do not use the overlapping export tests as an isolated codec throughput estimate.
+
+## Crucible · passes 063–068 · 2026-12-16
+
+Shared Mac with other agents; load beside each number. See [the Crucible report](CRUCIBLE_2026-12-16.md).
+
+- Launch, six alternating signed optimized launches each under perf.lock (load 4.2–6.5): first window median 486 → 489 ms, idle CPU 0.019 → 0.020 %, footprint 44.9 → 47.0 MiB with overlapping ranges. No measurable change.
+- Five workflows (`ExcerptTests.fiveJobs`, five alternating optimized runs, load 6.9–8.6): all within noise; exporting the range 788 → 808 ms new, 662 → 649 ms returning.
+- 5,000-clip timeline open in the optimized layout probe (load 21.9–23.8): 15.2–19.2 s → 5.2–6.3 s (pass 066). Seek with layout 311–328 → 246–299 ms median; still the slowest interaction at that scale.
+- 26,666 clips (11.1 h, debug): save 0.46–0.68 s for 16.9 MB, reopen 0.37 s, edit median 26–30 ms, X 9.5–11.2 ms, Find index 0.07–0.10 s, whole composition 4.6–4.8 s, peak footprint 771 MiB with relinking.
+- Endurance at nice 10: 1 h of 583 cycles, footprint median 29.8 MiB, slope −3.4 MiB/h, 0.56 % of a core (load median 15.5). Final code, 30 min through `scripts/soak.sh`: 293 cycles, footprint median 29 MiB, 0.38 % of a core (load median 4.7).

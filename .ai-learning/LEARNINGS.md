@@ -35,3 +35,16 @@ Check the previous save even when the primary has disappeared. When measuring in
 - Long chained `Set(...).sorted { ternary }` expressions in `Moments.swift` hit the type checker's time limit under Swift 6.4. Give closures explicit types.
 - A word-split matcher that called `allSatisfy(hit.searchKey.contains)` was about 40 percent slower in debug. Testing the longest word first in a plain loop returned to the previous 70–80 ms for 100 queries over 2000 rows.
 - `FilterField` already selects its text when focus is requested, so a sheet that starts with a query gets Spotlight-style replacement for free.
+
+## Crucible · 2026-12-16 · passes 063–068
+
+- Piped Swift Testing output is block-buffered at 16 KB, so a hung CI log stops long before the hang. Run `swift test` under a pseudo-terminal (`script -q -F`) and stop the whole process tree; a killed `swift test` otherwise orphans `swiftpm-testing-helper` in its own process group. `.timeLimit` reports a hang but cannot stop code blocked outside Swift concurrency.
+- `AVAssetWriter` stalls when one input runs far ahead of the other. Feed picture and sound by readiness, never all picture first (pass 063).
+- `AVAssetReaderOutput.copyNextSampleBuffer` has no timeout. When the pipeline stops delivering, a watchdog inside the same loop never runs and task cancellation is never checked. Call `cancelReading()` from another task: the blocked call returns and the custom compositor's `cancelAllPendingVideoCompositionRequests` runs (pass 064).
+- CMTime values are 64-bit. Timeline positions past 9.94 hours at timescale 60,000 exported correctly; an Int32 overflow was a wrong first guess.
+- `Data.write(options: .withoutOverwriting)` on a full volume throws Cocoa error 640 and leaves a 0-byte file at the destination. Write a hidden sibling and publish it with `renamex_np(RENAME_EXCL)` (pass 065).
+- `hdiutil attach` may be refused where `diskutil image attach --mountOptions nobrowse --mountPoint` works.
+- A sanitizer build needs `--sanitize=<kind>` on `swift test --skip-build` too, or the runtime reports “Interceptors are not working”.
+- SwiftUI builds `.contextMenu` content with each body evaluation. A per-clip query that scanned the timeline made opening large timelines quadratic (pass 066).
+- Writing hours of fixture video frame by frame takes minutes. Use a sparse source (one frame every ten minutes) for deep-time probes.
+- Random edits make a stress failure hard to reproduce. Save the project before the risky step (`CS_STRESS_KEEP`) and replay it (`StressTests/replayExport`).
