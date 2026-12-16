@@ -173,7 +173,8 @@ struct RangeTests {
         reader.add(output)
         #expect(reader.startReading())
         var stamps: [Double] = []
-        while let sample = output.copyNextSampleBuffer() {
+        let reads = SampleReads("range")
+        while let sample = await reads.next(output) {
             if sample.numSamples > 0 { stamps.append(sample.presentationTimeStamp.seconds) }
         }
         // The writer keeps source times behind an edit list, so compare against the first frame.

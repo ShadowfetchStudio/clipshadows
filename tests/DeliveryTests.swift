@@ -39,7 +39,8 @@ struct DeliveryTests {
         reader.add(frames)
         guard reader.startReading() else { throw reader.error ?? EditorError("Cannot read sample.") }
         var count = 0
-        while let frame = frames.copyNextSampleBuffer() {
+        let reads = SampleReads("delivery")
+        while let frame = await reads.next(frames) {
             try #require(frame.imageBuffer != nil)
             let t = frame.presentationTimeStamp.seconds
             #expect(abs(t - Double(count) / 24.0) < 0.0005)

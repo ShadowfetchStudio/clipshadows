@@ -196,7 +196,8 @@ struct StressTests {
         #expect(reader.startReading())
         var frames = 0
         var blue = 0
-        while let sample = output.copyNextSampleBuffer() {
+        let reads = SampleReads("stress")
+        while let sample = await reads.next(output) {
             frames += 1
             guard let pixels = CMSampleBufferGetImageBuffer(sample) else { continue }
             CVPixelBufferLockBaseAddress(pixels, .readOnly)

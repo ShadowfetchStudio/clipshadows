@@ -79,12 +79,13 @@ extension Fixture {
         // picture first stops it after about two seconds while it waits for sound.
         var finished = Array(repeating: false, count: inputs.count)
         var lastProgress = ContinuousClock.now
+        let reads = SampleReads("fixture")
         while finished.contains(false) {
             var progressed = false
             for (index, (output, input)) in inputs.enumerated() where !finished[index] {
                 while input.isReadyForMoreMediaData {
                     progressed = true
-                    guard var sample = output.copyNextSampleBuffer() else {
+                    guard var sample = await reads.next(output) else {
                         input.markAsFinished()
                         finished[index] = true
                         break
@@ -135,7 +136,8 @@ extension Fixture {
         guard reader.startReading() else { throw reader.error ?? EditorError("Failed to read.") }
         var result: [Int: [[UInt8]]] = [:]
         var count = 0
-        while let frame = output.copyNextSampleBuffer(), let pixelBuffer = frame.imageBuffer {
+        let reads = SampleReads("fixture-read")
+        while let frame = await reads.next(output), let pixelBuffer = frame.imageBuffer {
             let index = Int((frame.presentationTimeStamp.seconds * Double(project.fps.rawValue)).rounded())
             count += 1
             if sample.contains(index) {

@@ -22,8 +22,10 @@ struct AudioAnalysis {
 
     /// Decode in small buffers and retain at most 4,096 peaks, plus the active spans.
     /// The pause threshold is applied before padding so the displayed value is exact.
+    /// Cancelling, or two minutes without a buffer (`stallLimit`), stops the reader.
     static func scan(_ url: URL, start: Double, end: Double, threshold: Double = -36,
-                     minimumPause: Double = 0.55, pad: Double = 0.08, waveformOnly: Bool = false) async throws -> Self {
+                     minimumPause: Double = 0.55, pad: Double = 0.08, waveformOnly: Bool = false,
+                     stallLimit: Duration = .seconds(120)) async throws -> Self {
         let asset = AVURLAsset(url: url)
         guard end > start, let track = try await asset.loadTracks(withMediaType: .audio).first else {
             throw EditorError("Choose a clip with an audio track.")
@@ -67,24 +69,35 @@ struct AudioAnalysis {
             peak = 0
             count = 0
         }
-        while let sample = output.copyNextSampleBuffer() {
-            try Task.checkCancellation()
-            guard let block = sample.dataBuffer else { continue }
-            let size = CMBlockBufferGetDataLength(block)
-            var values = [Float](repeating: 0, count: size / MemoryLayout<Float>.size)
-            guard size > 0, size % MemoryLayout<Float>.size == 0 else { continue }
-            let status = values.withUnsafeMutableBytes {
-                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: size, destination: $0.baseAddress!)
+        // Reads run on their own queue (see SampleReads). Cancel and the watchdog release a blocked read.
+        let reads = SampleReads("audio")
+        let watch = ReaderWatch(reader: reader, limit: stallLimit)
+        defer { watch.stop() }
+        try await withTaskCancellationHandler {
+            while let sample = await reads.next(output) {
+                try Task.checkCancellation()
+                watch.progressed()
+                guard let block = sample.dataBuffer else { continue }
+                let size = CMBlockBufferGetDataLength(block)
+                var values = [Float](repeating: 0, count: size / MemoryLayout<Float>.size)
+                guard size > 0, size % MemoryLayout<Float>.size == 0 else { continue }
+                let status = values.withUnsafeMutableBytes {
+                    CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: size, destination: $0.baseAddress!)
+                }
+                guard status == kCMBlockBufferNoErr else { throw EditorError("Cannot decode the audio samples.") }
+                for value in values {
+                    peak = max(peak, abs(value))
+                    power += value * value
+                    count += 1
+                    processed += 1
+                    if count == window { finishWindow() }
+                }
             }
-            guard status == kCMBlockBufferNoErr else { throw EditorError("Cannot decode the audio samples.") }
-            for value in values {
-                peak = max(peak, abs(value))
-                power += value * value
-                count += 1
-                processed += 1
-                if count == window { finishWindow() }
-            }
+        } onCancel: {
+            watch.release()
         }
+        try Task.checkCancellation()
+        if watch.happened { throw EditorError("Reading this audio stopped responding.") }
         finishWindow()
         guard reader.status == .completed else { throw reader.error ?? EditorError("Audio analysis was interrupted.") }
         if ranges.isEmpty { return Self(peaks: peaks, ranges: [.init(start: start, end: end)]) }

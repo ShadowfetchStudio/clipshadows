@@ -40,7 +40,7 @@ Check the previous save even when the primary has disappeared. When measuring in
 
 - Piped Swift Testing output is block-buffered at 16 KB, so a hung CI log stops long before the hang. Run `swift test` under a pseudo-terminal (`script -q -F`) and stop the whole process tree; a killed `swift test` otherwise orphans `swiftpm-testing-helper` in its own process group. `.timeLimit` reports a hang but cannot stop code blocked outside Swift concurrency.
 - `AVAssetWriter` stalls when one input runs far ahead of the other. Feed picture and sound by readiness, never all picture first (pass 063).
-- `AVAssetReaderOutput.copyNextSampleBuffer` has no timeout. When the pipeline stops delivering, a watchdog inside the same loop never runs and task cancellation is never checked. Call `cancelReading()` from another task: the blocked call returns and the custom compositor's `cancelAllPendingVideoCompositionRequests` runs (pass 064).
+- `AVAssetReaderOutput.copyNextSampleBuffer` has no timeout. When the pipeline stops delivering, a watchdog inside the same loop never runs and task cancellation is never checked. Call `cancelReading()` from outside the loop: the blocked call returns and the custom compositor's `cancelAllPendingVideoCompositionRequests` runs (pass 064). Since pass 069 the caller is a dispatch timer, because a watchdog task can starve with the reader.
 - CMTime values are 64-bit. Timeline positions past 9.94 hours at timescale 60,000 exported correctly; an Int32 overflow was a wrong first guess.
 - `Data.write(options: .withoutOverwriting)` on a full volume throws Cocoa error 640 and leaves a 0-byte file at the destination. Write a hidden sibling and publish it with `renamex_np(RENAME_EXCL)` (pass 065).
 - `hdiutil attach` may be refused where `diskutil image attach --mountOptions nobrowse --mountPoint` works.
@@ -48,3 +48,12 @@ Check the previous save even when the primary has disappeared. When measuring in
 - SwiftUI builds `.contextMenu` content with each body evaluation. A per-clip query that scanned the timeline made opening large timelines quadratic (pass 066).
 - Writing hours of fixture video frame by frame takes minutes. Use a sparse source (one frame every ten minutes) for deep-time probes.
 - Random edits make a stress failure hard to reproduce. Save the project before the risky step (`CS_STRESS_KEEP`) and replay it (`StressTests/replayExport`).
+
+## Crucible · 2026-12-16 · pass 069
+
+- On macOS 27, AVFoundation's reader pipeline needs a free Swift cooperative thread to make progress. The pool has one thread per processor (three on the hosted runner). A synchronous `copyNextSampleBuffer` on a cooperative thread holds one, so as many parallel reads as threads stop every reader, every `Task`-based watchdog and Swift Testing's `.timeLimit`. Locally, a reader on a plain `Thread` made no progress for 13 s while all 12 cooperative threads were blocked, and finished as soon as they were released. Twelve concurrent audio scans hung; eleven finished in 0.07 s.
+- Never block a cooperative thread on AVFoundation. `SampleReads` performs each read on a serial dispatch queue and resumes a continuation. `ReaderWatch` cancels a stalled reader from a `DispatchSourceTimer`, which runs even when the pool is full.
+- `LIBDISPATCH_COOPERATIVE_POOL_STRICT=1` did not reproduce the hang. Parking cooperative threads in a semaphore wait did: `CooperativePool` in `tests/PoolTests.swift`, or `CS_POOL_THREADS=3` for a whole run, which reproduced the hosted stack exactly.
+- Judge a starvation test by whether the work finished while the parked threads were still parked, not by elapsed time. Passing work took up to 35 s with one free thread under the full parallel suite. Parking threads also slows the other suites running beside it.
+- An async helper that takes a non-Sendable AVFoundation output from a `@MainActor` test needs `nonisolated(nonsending)`, or the call is a “sending” error.
+- The original D-02 stack sample shows one cooperative thread blocked and the rest of the pool free. Pool exhaustion does not explain that stall.

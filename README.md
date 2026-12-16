@@ -119,7 +119,7 @@ python3 scripts/pass.py plan --file Sources/ClipShadows/RenderEngine.swift
 python3 scripts/pass.py check --release
 ```
 
-`pass.py` and continuous integration run `swift test` through `scripts/ci-test.sh`. Each suite has a time limit (`CS_TEST_MINUTES`, default 3). When a run exceeds `CS_TEST_TIMEOUT` seconds or prints nothing for `CS_STALL_SECONDS`, the script names the tests that never finished, samples the test process and stops it.
+`pass.py` and continuous integration run `swift test` through `scripts/ci-test.sh`. Each suite has a time limit (`CS_TEST_MINUTES`, default 3). When a run exceeds `CS_TEST_TIMEOUT` seconds or prints nothing for `CS_STALL_SECONDS`, the script names the tests that never finished, samples the test process and stops it. Set `CS_POOL_THREADS=3` to leave only three Swift cooperative threads for the whole run, as on a hosted runner; `PoolTests` checks that exports, waveforms and silence detection still finish.
 
 The optimized tests decode every frame of the practice movie. To keep the rendered MP4, a poster frame, SRT and WebVTT subtitles and the editable project package, choose an unused output folder.
 

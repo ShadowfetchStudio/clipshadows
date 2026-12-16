@@ -5,6 +5,7 @@ import Foundation
 struct Fixture {
     let root: URL
     init() throws {
+        _ = CooperativePool.processLimit
         let parent = ProcessInfo.processInfo.environment["CS_TEST_ROOT"].map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.temporaryDirectory
         root = parent.appending(path: "cs-test-\(UUID())", directoryHint: .isDirectory)
