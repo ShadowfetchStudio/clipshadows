@@ -113,6 +113,41 @@ struct ExportTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.root.path).sorted() == ["final.mp4", "red.png"])
     }
 
+    /// A reader that never delivers a frame blocked the export forever: Cancel did nothing and the
+    /// two-minute stall check never ran. Both now end the export promptly and leave nothing behind.
+    @Test(arguments: [false, true]) func stalledReaderEndsByWatchdogOrCancel(cancel: Bool) async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let cue = CaptionCue(id: UUID(), text: "HOLD", startTime: 0, endTime: 1, style: .cleanBox, yPosition: 0.5)
+        var project = ClipProject()
+        project.captions = [cue]
+        VideoCompositor.heldCaptions.withLock { _ = $0.insert(cue.id) }
+        defer { VideoCompositor.heldCaptions.withLock { _ = $0.remove(cue.id) } }
+        let url = fixture.root.appending(path: "held.mp4")
+        let source = project
+        let clock = ContinuousClock()
+        let began = clock.now
+        let operation = Task {
+            try await HardwareExporter.export(project: source, resolveURL: { _ in nil }, codec: .h264, canvas: .square1x1,
+                                              fps: .fps24, destinationURL: url,
+                                              stallLimit: cancel ? .seconds(600) : .seconds(2)) { _, _ in }
+        }
+        if cancel {
+            try await Task.sleep(for: .seconds(1))
+            operation.cancel()
+            await #expect(throws: CancellationError.self) { try await operation.value }
+        } else {
+            do {
+                try await operation.value
+                Issue.record("An export whose frames are all held cannot finish.")
+            } catch {
+                #expect((error as? EditorError)?.errorDescription?.contains("stopped responding") == true, "\(error)")
+            }
+        }
+        #expect(began.duration(to: clock.now) < .seconds(20))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.root.path).isEmpty)
+    }
+
     @Test func successfulExportReplacesOnlyWhenConfirmed() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

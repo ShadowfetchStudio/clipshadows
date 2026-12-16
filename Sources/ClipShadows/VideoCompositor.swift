@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreImage
 import Foundation
+import Synchronization
 
 enum VideoColor {
     static let space = CGColorSpace(name: CGColorSpace.itur_709)
@@ -119,11 +120,26 @@ final class VideoCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
 
     func renderContextChanged(_ newRenderContext: AVVideoCompositionRenderContext) {}
 
+    /// Tests register a caption here to reproduce a reader that never delivers a frame: requests
+    /// for frames showing it are held until the reader cancels them. Nothing else is affected.
+    static let heldCaptions = Mutex<Set<UUID>>([])
+    private var held: [AVAsynchronousVideoCompositionRequest] = []
+
     func cancelAllPendingVideoCompositionRequests() {
-        lock.withLock { generation &+= 1 }
+        let release = lock.withLock {
+            generation &+= 1
+            defer { held = [] }
+            return held
+        }
+        release.forEach { $0.finishCancelledRequest() }
     }
 
     func startRequest(_ request: AVAsynchronousVideoCompositionRequest) {
+        if let spec = request.videoCompositionInstruction as? FrameInstruction, !spec.captions.isEmpty,
+           Self.heldCaptions.withLock({ held in spec.captions.contains { held.contains($0.id) } }) {
+            lock.withLock { held.append(request) }
+            return
+        }
         let token = lock.withLock { generation }
         queue.async { [self] in
             autoreleasepool {

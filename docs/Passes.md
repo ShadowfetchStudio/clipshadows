@@ -628,3 +628,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CleanupTests, CompositionTests
 - **Files** scripts/ci-test.sh, scripts/pass.py, scripts/test_pass.py, tests/ArrangementTests.swift, tests/AudioTests.swift, tests/AutosaveTests.swift, tests/CleanupTests.swift, tests/CompositionTests.swift, tests/DataProtectionTests.swift, tests/DeliveryTests.swift, tests/EnduranceTests.swift, tests/ExcerptTests.swift, tests/ExportTests.swift, tests/HistoryTests.swift, tests/ImportTests.swift, tests/InterfaceTests.swift, tests/LibraryTests.swift, tests/LocationTests.swift, tests/MediaFixtures.swift, tests/MomentTests.swift, tests/MotionTests.swift, tests/PackageTests.swift, tests/PlaybackDeliveryTests.swift, tests/ProjectBoundsTests.swift, tests/RangeTests.swift, tests/RecoveryTests.swift, tests/ReleaseTests.swift, tests/ReliabilityTests.swift, tests/RenderTests.swift, tests/RevisionTests.swift, tests/ScaleTests.swift, tests/StudioTests.swift, tests/SubtitleTests.swift, tests/TimeLimits.swift, tests/TimelineTests.swift, tests/TranscriptTests.swift, tests/WorkspaceTests.swift
 - **Next** Rerun hosted CI. A stall now names the test and prints its stack.
+
+## 064 · Stalled exports end, and Cancel works while waiting · 2026-12-16 · PASS
+
+- **Problem** Once, a one-second export at the end of an 11-hour, 26,666-clip timeline waited forever inside copyNextSampleBuffer with every reader thread idle. Cancel only flagged the task, and the two-minute stall check sat in the same blocked loop, so nothing could end it short of quitting.
+- **Change** A watchdog task and the cancellation handler cancel the reader from outside, which releases the blocked call. The loop then reports the stall or the cancellation and the hidden partial movie is removed. Tests can hold compositor requests for a registered caption to reproduce a reader that never delivers.
+- **Evidence** stalledReaderEndsByWatchdogOrCancel hung with the original exporter until the harness stopped it after 70 silent seconds, with the same stack as the original stall. With the change both cases pass in 3.6 s and leave nothing behind. 54 export-related tests passed. The stall did not recur in a 20,000-clip rerun or nine deep-timeline probes up to 11.1 hours.
+- **Checks** planner 15 tests passed (6.8s), focused 29 tests passed (27.8s), full 163 tests passed (16.3s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** CleanupTests, ExportTests, RangeTests
+- **Files** Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/VideoCompositor.swift, tests/ExportTests.swift
+- **Next** Find what stops the reader. If the stress test stalls again, keep the project with CS_STRESS_KEEP and shrink it with replayExport.

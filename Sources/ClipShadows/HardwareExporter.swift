@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import Synchronization
 
 /// Validate and finish a sibling file before replacing an approved destination.
 /// A batch export never replaces an existing item.
@@ -85,12 +86,14 @@ enum HardwareExporter {
         range: Range<Double>? = nil,
         ledger: StagingLedger? = nil,
         includeSilentAudio: Bool? = nil,
+        stallLimit: Duration = .seconds(120),
         onProgress: @escaping @Sendable (Double, String) -> Void
     ) async throws {
         do {
             try await render(project: project, resolveURL: resolveURL, codec: codec, canvas: canvas, fps: fps,
                              destinationURL: destinationURL, replace: replace, burnCaptions: burnCaptions, range: range,
-                             ledger: ledger, includeSilentAudio: includeSilentAudio, onProgress: onProgress)
+                             ledger: ledger, includeSilentAudio: includeSilentAudio, stallLimit: stallLimit,
+                             onProgress: onProgress)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -101,7 +104,7 @@ enum HardwareExporter {
     private nonisolated static func render(
         project: ClipProject, resolveURL: @escaping @Sendable (UUID) -> URL?, codec: ExportCodecPreset,
         canvas: CanvasPreset, fps: FrameRatePreset, destinationURL: URL, replace: Bool, burnCaptions: Bool,
-        range: Range<Double>?, ledger: StagingLedger?, includeSilentAudio: Bool?,
+        range: Range<Double>?, ledger: StagingLedger?, includeSilentAudio: Bool?, stallLimit: Duration,
         onProgress: @escaping @Sendable (Double, String) -> Void
     ) async throws {
         try Task.checkCancellation()
@@ -248,50 +251,58 @@ enum HardwareExporter {
 
         // One cooperative task owns both streams. It never crosses a concurrency
         // boundary with an unprotected AVAssetReaderOutput or AVAssetWriterInput.
+        // copyNextSampleBuffer can block with no timeout. Cancel and the stall watchdog cancel
+        // the reader from outside, which releases it, and the loop then explains why it stopped.
         var finishedVideo = false
         var finishedAudio = audioInput == nil
         var frames = 0
         var lastProgress = 0.0
-        var lastActivity = ContinuousClock.now
-        while !finishedVideo || !finishedAudio {
-            try Task.checkCancellation()
-            guard writer.status == .writing, reader.status != .failed, reader.status != .cancelled else {
-                throw writer.error ?? reader.error ?? EditorError("Encoding stopped unexpectedly.")
-            }
-            var advanced = false
-            if !finishedVideo && videoInput.isReadyForMoreMediaData {
-                if let sample = videoOutput.copyNextSampleBuffer() {
-                    guard videoInput.append(sample) else { throw writer.error ?? EditorError("A video frame could not be written.") }
-                    frames += 1
-                    let p = min(0.98, 0.05 + 0.93 * (sample.presentationTimeStamp - start).seconds / totalDur)
-                    if p - lastProgress >= 0.005 {
-                        lastProgress = p
-                        onProgress(p, "Encoding \(canvas.shortLabel)")
+        let stall = ReaderStall(reader: reader, limit: stallLimit)
+        defer { stall.stop() }
+        let stalled = EditorError("The encoder stopped responding. Try another format.")
+        try await withTaskCancellationHandler {
+            while !finishedVideo || !finishedAudio {
+                try Task.checkCancellation()
+                if stall.happened { throw stalled }
+                guard writer.status == .writing, reader.status != .failed, reader.status != .cancelled else {
+                    throw writer.error ?? reader.error ?? EditorError("Encoding stopped unexpectedly.")
+                }
+                var advanced = false
+                if !finishedVideo && videoInput.isReadyForMoreMediaData {
+                    if let sample = videoOutput.copyNextSampleBuffer() {
+                        guard videoInput.append(sample) else { throw writer.error ?? EditorError("A video frame could not be written.") }
+                        frames += 1
+                        let p = min(0.98, 0.05 + 0.93 * (sample.presentationTimeStamp - start).seconds / totalDur)
+                        if p - lastProgress >= 0.005 {
+                            lastProgress = p
+                            onProgress(p, "Encoding \(canvas.shortLabel)")
+                        }
+                    } else {
+                        finishedVideo = true
+                        videoInput.markAsFinished()
                     }
+                    advanced = true
+                }
+                if !finishedAudio, let nextAudio, let audioInput, audioInput.isReadyForMoreMediaData {
+                    if let sample = try nextAudio() {
+                        guard audioInput.append(sample) else { throw writer.error ?? EditorError("An audio sample could not be written.") }
+                    } else {
+                        finishedAudio = true
+                        audioInput.markAsFinished()
+                    }
+                    advanced = true
+                }
+                if advanced {
+                    stall.progressed()
                 } else {
-                    finishedVideo = true
-                    videoInput.markAsFinished()
+                    try await Task.sleep(for: .milliseconds(2))
                 }
-                advanced = true
             }
-            if !finishedAudio, let nextAudio, let audioInput, audioInput.isReadyForMoreMediaData {
-                if let sample = try nextAudio() {
-                    guard audioInput.append(sample) else { throw writer.error ?? EditorError("An audio sample could not be written.") }
-                } else {
-                    finishedAudio = true
-                    audioInput.markAsFinished()
-                }
-                advanced = true
-            }
-            if advanced {
-                lastActivity = .now
-            } else {
-                guard lastActivity.duration(to: .now) < .seconds(120) else {
-                    throw EditorError("The encoder stopped responding. Try another format.")
-                }
-                try await Task.sleep(for: .milliseconds(2))
-            }
+        } onCancel: {
+            stall.release()
         }
+        try Task.checkCancellation()
+        if stall.happened { throw stalled }
         guard reader.status == .completed, frames > 0 else {
             throw reader.error ?? EditorError("The timeline did not produce a complete video.")
         }
@@ -463,4 +474,38 @@ enum ExportFailure {
         formatter.countStyle = .file
         throw EditorError("This movie needs about \(formatter.string(fromByteCount: bytes)), but “\(volumeName(for: folder))” has \(formatter.string(fromByteCount: free)) free. Free up space or choose another location.")
     }
+}
+
+/// Watches an export's reader. When no sample has moved for `limit`, or the export is cancelled,
+/// it cancels the reader, which makes a blocked `copyNextSampleBuffer` return.
+private final class ReaderStall: @unchecked Sendable {
+    // AVAssetReader is not Sendable. Only cancelReading() is called from another task.
+    private let reader: AVAssetReader
+    private let state: Mutex<(last: ContinuousClock.Instant, happened: Bool)>
+    private var watch: Task<Void, Never>?
+
+    init(reader: AVAssetReader, limit: Duration) {
+        self.reader = reader
+        state = Mutex((last: .now, happened: false))
+        let poll = min(.seconds(1), limit / 4)
+        watch = Task.detached { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: poll)
+                guard let self else { return }
+                let stalled = self.state.withLock { state in
+                    if !state.happened, state.last.duration(to: .now) >= limit { state.happened = true }
+                    return state.happened
+                }
+                if stalled {
+                    self.reader.cancelReading()
+                    return
+                }
+            }
+        }
+    }
+
+    var happened: Bool { state.withLock { $0.happened } }
+    func progressed() { state.withLock { $0.last = .now } }
+    func release() { reader.cancelReading() }
+    func stop() { watch?.cancel() }
 }
