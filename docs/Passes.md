@@ -668,3 +668,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** InterfaceTests
 - **Files** Sources/ClipShadows/InspectorPane.swift
 - **Next** A person checks the caption inspector and the VoiceOver reading order.
+
+## 068 · Probe long timelines, crashes, relinking and endurance up to eight hours · 2026-12-16 · PASS
+
+- **Problem** Nothing exercised timelines beyond about a thousand clips, a kill during save, export or project copy, a relink of thousands of shots, or an endurance run longer than an hour. The soak's time limit was fixed at 70 minutes and its sampling lived outside the repository.
+- **Change** Opt-in StressTests (with the probes from 7c25b54) relink every shot of a long timeline after moving its source, keep the edited project with CS_STRESS_KEEP and replay its export with replayExport, write sparse long fixtures, and kill a child while it copies projects. EnduranceTests takes CS_SOAK_SECONDS up to 28,800 with a time limit that follows it. scripts/soak.sh runs the soak at nice 10, samples memory, footprint, CPU time and load, and prints the footprint slope.
+- **Evidence** 26,666 clips over 11.1 h: offline export refused in 0.037 s, one relink of 20,000 shots in 0.050 s, relinked export and reopen passed, peak footprint 771 MiB. 5,000-clip run passed in 8.5 s. Six copy-mode kills left 0 unreadable projects. Endurance at nice 10: 30 min of 288 cycles and 1 h of 583 cycles passed, footprint median 29.5 and 29.8 MiB, slope -3.1 and -3.4 MiB/h, 0.68 and 0.56 percent of one core, under shared load with median 21 and 15.
+- **Checks** planner 15 tests passed (6.4s), focused 13 tests passed (7.2s), full 168 tests passed (11.2s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 168 tests passed (57.8s)
+- **Regression** EnduranceTests, ReleaseTests, StressTests
+- **Files** scripts/soak.sh, tests/EnduranceTests.swift, tests/StressTests.swift
+- **Next** Run scripts/soak.sh 28800 on an idle Mac, and repeat the 20,000-clip stress run until the export stall recurs with CS_STRESS_KEEP set.

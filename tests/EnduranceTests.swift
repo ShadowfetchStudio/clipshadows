@@ -4,14 +4,17 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+/// The requested soak, up to eight hours. The time limit follows it with ten minutes to spare.
+private let soakSeconds = min(28_800, max(1, Int(ProcessInfo.processInfo.environment["CS_SOAK_SECONDS"] ?? "") ?? 1))
+
 /// One long-lived editor. Generated media only. Run with --filter EnduranceTests.
-@Suite(.timeLimit(.minutes(70))) // the soak runs for up to an hour
+@Suite(.timeLimit(.minutes(soakSeconds / 60 + 10)))
 @MainActor
 struct EnduranceTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["CS_SOAK_SECONDS"] != nil))
     func sustainedEditing() async throws {
         let env = ProcessInfo.processInfo.environment
-        let seconds = min(3600, max(1, Int(env["CS_SOAK_SECONDS"] ?? "") ?? 1))
+        let seconds = soakSeconds
         let burst = env["CS_STRESS_BURST"] == "1"
         let output = URL(fileURLWithPath: try #require(env["CS_SOAK_LOG"]))
         let file = try FileHandle(forWritingTo: output)

@@ -119,6 +119,8 @@ python3 scripts/pass.py plan --file Sources/ClipShadows/RenderEngine.swift
 python3 scripts/pass.py check --release
 ```
 
+`pass.py` and continuous integration run `swift test` through `scripts/ci-test.sh`. Each suite has a time limit (`CS_TEST_MINUTES`, default 3). When a run exceeds `CS_TEST_TIMEOUT` seconds or prints nothing for `CS_STALL_SECONDS`, the script names the tests that never finished, samples the test process and stops it.
+
 The optimized tests decode every frame of the practice movie. To keep the rendered MP4, a poster frame, SRT and WebVTT subtitles and the editable project package, choose an unused output folder.
 
 ```sh
@@ -127,7 +129,7 @@ CLIPSHADOWS_PROOF_DIR="$PWD/dist/Sample" swift test -c release --filter Delivery
 
 ### Optional checks
 
-Run these separately with generated media and fresh directories. The endurance test runs for up to an hour and requires a new empty log file.
+Run these separately with generated media and fresh directories. The endurance test requires a new empty log file. `scripts/soak.sh SECONDS` runs it for up to eight hours in an optimized build, samples memory and CPU, and prints the footprint slope.
 
 ```sh
 proof=$(mktemp -d)
@@ -136,9 +138,12 @@ CS_LAYOUT_PROBE=1 swift test -c release --filter editingWhileFitted
 touch "$proof/cycles.csv"
 CS_SOAK_SECONDS=3600 CS_SOAK_LOG="$proof/cycles.csv" swift test -c release --filter EnduranceTests
 bash scripts/test-install.sh
+CS_STRESS=1 CS_STRESS_CLIPS=20000 swift test --filter StressTests
 ```
 
-The opt-in `CLIPSHADOWS_DISK_TESTS=1 swift test --filter fullDiskIsExplainedAndLeavesNothing` check requires permission to mount a temporary 4 MB disk image. Keep it off if the host cannot mount images.
+The stress suite is off by default. With `CS_STRESS_CLIPS=20000` it builds an 11-hour project of 26,666 clips and checks saving, rapid edits with Undo and Redo, X, Find, an export decoded near the end, and missing and relinked media. [StressTests](tests/StressTests.swift) describes its other probes.
+
+The opt-in `CLIPSHADOWS_DISK_TESTS=1 swift test --filter ReliabilityTests` checks mount a temporary 4 MB disk image with `hdiutil` or, where that is refused, `diskutil image`. Keep them off if the host cannot mount images.
 
 ## License
 

@@ -6,6 +6,12 @@
 - **Find in Timeline** matches every word you type in any order, so “river fox” finds “The fox crossed the river”. Each word must appear in the same marker, clip name or caption. Case and accents are still ignored, and results stay in timeline order. Long captions emphasize each matching word.
 - Reopening **Find in Timeline** (⇧⌘F) shows your last query for the project with its text selected, as in Spotlight. Press Return to repeat it or start typing to replace it. Queries are kept until you quit and are not saved in the project.
 - Continuous integration runs the debug tests and the release check with warnings as errors on every push and pull request.
+- An export can no longer wait forever. If the movie stops receiving frames for two minutes, it stops and explains, and **Cancel** now ends an export even while it waits for a frame. Previously both could be stuck until you quit. No partial movie is left behind.
+- **Save a Copy**, **New Project** and package import write a project completely or not at all. A full disk used to leave an empty project listed as “Unreadable project”.
+- After a crash during a save, the next launch removes the hidden temporary copy once it is an hour old. Previously it stayed in the library for good.
+- Opening a very large timeline is about three times faster. In the optimized layout probe, 5,000 clips took 5–6 seconds instead of 15–19.
+- In the inspector, the Transition, Keyframe and Framing controls line up with the sliders above and below them, and the caption Style menu uses the same label column.
+- A hung test now fails within minutes and names itself, locally and in continuous integration. A camera test fixture that could stall on long footage was fixed. `scripts/soak.sh` runs the endurance test for up to eight hours.
 
 ## 1.6.0 · Build 7 — 2026-12-15
 

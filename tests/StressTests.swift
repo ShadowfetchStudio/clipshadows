@@ -172,9 +172,18 @@ struct StressTests {
         // Ripple deletes shorten the picture track, so end at its last shot.
         let lastShot = try #require(marking.clips.filter { $0.track == .videoMain }.max { $0.timelineEnd < $1.timelineEnd })
         let end = (lastShot.timelineEnd * 30).rounded(.down) / 30
+        // CS_STRESS_KEEP names a folder that receives the edited project and range for StressTests/replayExport.
+        if let keep = ProcessInfo.processInfo.environment["CS_STRESS_KEEP"] {
+            let folder = URL(fileURLWithPath: keep, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try JSONEncoder().encode(marking).write(to: folder.appending(path: "project.json"))
+            try Data("\(end - 2) \(end - 1)".utf8).write(to: folder.appending(path: "range.txt"))
+        }
         let exporting = clock.now
+        let stallLimit = Duration.seconds(Int(ProcessInfo.processInfo.environment["CS_STRESS_STALL"] ?? "") ?? 120)
         try await HardwareExporter.export(project: marking, resolveURL: resolver, codec: .h264, canvas: marking.canvas,
-                                          fps: marking.fps, destinationURL: movie, range: (end - 2)..<(end - 1)) { _, _ in }
+                                          fps: marking.fps, destinationURL: movie, range: (end - 2)..<(end - 1),
+                                          stallLimit: stallLimit) { _, _ in }
         print("Stress tail export: \(exporting.duration(to: clock.now))")
         let asset = AVURLAsset(url: movie)
         #expect(abs(try await asset.load(.duration).seconds - 1) < 0.005)
@@ -202,6 +211,40 @@ struct StressTests {
         let audio = try await asset.loadTracks(withMediaType: .audio)
         #expect(audio.count == 1)
         print("Stress decoded tail: \(frames) frames, \(blue) blue at the center, \(audio.count) sound track; footprint \(Self.footprintMiB) MiB")
+
+        // Missing media at scale: every shot shares one source. Move it away, then relink once.
+        let source = try #require(editor.resolveMediaURL(for: video.id))
+        let moved = fixture.root.appending(path: "Moved Sky.mov")
+        try FileManager.default.moveItem(at: source, to: moved)
+        let offline = fixture.root.appending(path: "Offline.mp4")
+        let refusing = clock.now
+        do {
+            try await HardwareExporter.export(project: editor.project, resolveURL: editor.resolver(for: editor.project),
+                                              codec: .h264, canvas: marking.canvas, fps: marking.fps, destinationURL: offline,
+                                              range: (end - 2)..<(end - 1)) { _, _ in }
+            Issue.record("An export with its only video source missing must fail.")
+        } catch {
+            #expect("\(error)".contains("offline"), "\(error)")
+        }
+        #expect(!FileManager.default.fileExists(atPath: offline.path))
+        print("Stress offline export refused: \(refusing.duration(to: clock.now))")
+        let relinking = clock.now
+        let missing = try #require(editor.media(for: video.id))
+        await editor.relink(missing, to: moved)
+        #expect(editor.errorBanner == nil)
+        let restored = try #require(editor.resolveMediaURL(for: video.id))
+        #expect(FileManager.default.isReadableFile(atPath: restored.path))
+        #expect(editor.project.clips.filter { $0.mediaId == video.id }.count == edited.clips.filter { $0.mediaId == video.id }.count)
+        print("Stress relink of \(editor.project.clips.filter { $0.mediaId == video.id }.count) shots: \(relinking.duration(to: clock.now))")
+        try await HardwareExporter.export(project: editor.project, resolveURL: editor.resolver(for: editor.project),
+                                          codec: .h264, canvas: marking.canvas, fps: marking.fps, destinationURL: offline,
+                                          range: (end - 2)..<(end - 1)) { _, _ in }
+        #expect(abs(try await AVURLAsset(url: offline).load(.duration).seconds - 1) < 0.005)
+        #expect(editor.flush())
+        let reopened = EditorStore(root: fixture.root, previewEnabled: false)
+        #expect(reopened.errorBanner == nil)
+        #expect(reopened.media(for: video.id)?.relativePath == editor.media(for: video.id)?.relativePath)
+        print("Stress relinked export and reopen passed; footprint \(Self.footprintMiB) MiB")
     }
     /// Exports one second from a generated timeline, sized by CS_DEEP_SHOTS shots of CS_DEEP_SECONDS
     /// each, with optional music (CS_DEEP_MUSIC=1) and captions (CS_DEEP_CAPTIONS=1), starting at
@@ -224,12 +267,12 @@ struct StressTests {
                          timelineStart: Double($0 * seconds), sourceStart: 0, sourceEnd: Double(seconds))
         }
         var total = Double(shots * seconds)
-        // CS_DEEP_LONG uses one long one-frame-per-second source of `shots` seconds instead:
+        // CS_DEEP_LONG uses one long source of `shots` seconds with a frame every ten minutes instead:
         // "timeline" places all of it from zero, "source" places only its last 10 s at zero,
         // and "still" spans the same length with a still, so nothing reads deep source time.
         if let long = env["CS_DEEP_LONG"], !long.isEmpty {
             let url = fixture.root.appending(path: "Long.mov")
-            try await MovieFrames.write(to: url, size: CGSize(width: 160, height: 90), fps: 1, count: shots) { _ in CIImage(color: .blue) }
+            if long != "still" { try await Self.sparseMovie(url, seconds: shots, every: 600) }
             let source = MediaAsset(id: UUID(), name: "Long", relativePath: "Long.mov", kind: .video, duration: Double(shots),
                                     width: 160, height: 90, fps: 1, hasAudio: false, addedAt: .now)
             let still = try fixture.still("Light", color: .blue)
@@ -272,18 +315,28 @@ struct StressTests {
         let clock = ContinuousClock()
         let began = clock.now
         // Race the export against a deadline without awaiting a task that may never return.
+        // CS_DEEP_STALL sets the exporter's stall limit in seconds. CS_DEEP_CANCEL cancels after that many seconds.
+        let stallLimit = Duration.seconds(Int(env["CS_DEEP_STALL"] ?? "") ?? 120)
+        let cancelAfter = Int(env["CS_DEEP_CANCEL"] ?? "")
         let outcome: String = await withCheckedContinuation { continuation in
             let settled = Mutex(false)
             @Sendable func settle(_ value: String) {
                 if settled.withLock({ done in defer { done = true }; return !done }) { continuation.resume(returning: value) }
             }
-            Task.detached {
+            let export = Task.detached {
                 do {
                     try await HardwareExporter.export(project: project, resolveURL: resolver, codec: .h264, canvas: project.canvas,
-                                                      fps: project.fps, destinationURL: movie, range: start..<(start + 1)) { _, _ in }
+                                                      fps: project.fps, destinationURL: movie, range: start..<(start + 1),
+                                                      stallLimit: stallLimit) { _, _ in }
                     settle("finished")
                 } catch {
                     settle("failed: \(error)")
+                }
+            }
+            if let cancelAfter {
+                Task.detached {
+                    try? await Task.sleep(for: .seconds(cancelAfter))
+                    export.cancel()
                 }
             }
             Task.detached {
@@ -293,6 +346,77 @@ struct StressTests {
         }
         print("Deep probe \(env["CS_DEEP_LONG"] ?? "shots"): \(shots) shots x \(seconds) s (\(total / 3600) h), music \(env["CS_DEEP_MUSIC"] ?? "0"), captions \(env["CS_DEEP_CAPTIONS"] ?? "0"), range at \(start) s: \(outcome) after \(began.duration(to: clock.now))")
         #expect(outcome == "finished")
+    }
+
+    /// Re-exports a project saved by CS_STRESS_KEEP (CS_REPLAY=<folder>) with regenerated media. CS_REPLAY_DROP
+    /// takes a comma list to shrink it: captions, music, far (clips more than a minute from the range).
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CS_REPLAY"] != nil))
+    func replayExport() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let folder = URL(fileURLWithPath: try #require(env["CS_REPLAY"]), isDirectory: true)
+        var p = try JSONDecoder().decode(ClipProject.self, from: Data(contentsOf: folder.appending(path: "project.json")))
+        let bounds = try String(contentsOf: folder.appending(path: "range.txt"), encoding: .utf8).split(separator: " ").compactMap { Double($0) }
+        let range = bounds[0]..<bounds[1]
+        let drop = Set((env["CS_REPLAY_DROP"] ?? "").split(separator: ",").map(String.init))
+        if drop.contains("captions") { p.captions = [] }
+        if drop.contains("music") { p.clips.removeAll { !$0.track.isVideo } }
+        if drop.contains("far") {
+            p.clips.removeAll { $0.timelineEnd < range.lowerBound - 60 || $0.timelineStart > range.upperBound + 60 }
+            p.captions.removeAll { $0.endTime < range.lowerBound - 60 || $0.startTime > range.upperBound + 60 }
+        }
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let video = try await fixture.video("Sky", color: .blue, frames: 60)
+        let tone = try fixture.tone("Score", duration: 6)
+        var files: [UUID: URL] = [:]
+        for asset in p.mediaPool {
+            files[asset.id] = fixture.root.appending(path: (asset.kind == .video ? video : tone).relativePath)
+        }
+        let resolver: @Sendable (UUID) -> URL? = { [files] in files[$0] }
+        let movie = fixture.root.appending(path: "Replay.mp4")
+        let project = p
+        let limit = Duration.seconds(Int(env["CS_DEEP_STALL"] ?? "") ?? 20)
+        let clock = ContinuousClock()
+        let began = clock.now
+        var outcome = "finished"
+        do {
+            try await HardwareExporter.export(project: project, resolveURL: resolver, codec: .h264, canvas: project.canvas,
+                                              fps: project.fps, destinationURL: movie, range: range, stallLimit: limit) { _, _ in }
+        } catch {
+            outcome = "failed: \(error)"
+        }
+        print("Replay \(p.clips.count) clips, \(p.captions.count) captions, \(p.totalDuration / 3600) h, range \(range), drop \(drop.sorted()): \(outcome) after \(began.duration(to: clock.now))")
+        #expect(outcome == "finished")
+    }
+
+    /// A blue movie `seconds` long with one frame every `every` seconds, so hours of source take
+    /// a few dozen frames to write.
+    private static func sparseMovie(_ url: URL, seconds: Int, every: Int) async throws {
+        let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.jpeg, AVVideoWidthKey: 160, AVVideoHeightKey: 90
+        ])
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: 160, kCVPixelBufferHeightKey as String: 90
+        ])
+        writer.add(input)
+        #expect(writer.startWriting())
+        writer.startSession(atSourceTime: .zero)
+        let pool = try #require(adaptor.pixelBufferPool)
+        for n in stride(from: 0, to: seconds, by: every) {
+            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
+            var buffer: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
+            let pixels = try #require(buffer)
+            ColorPipeline.sharedCIContext.render(CIImage(color: .blue), to: pixels,
+                                                 bounds: CGRect(x: 0, y: 0, width: 160, height: 90), colorSpace: VideoColor.space)
+            #expect(adaptor.append(pixels, withPresentationTime: CMTime(value: Int64(n), timescale: 1)))
+        }
+        input.markAsFinished()
+        writer.endSession(atSourceTime: CMTime(value: Int64(seconds), timescale: 1))
+        await writer.finishWriting()
+        #expect(writer.status == .completed)
     }
 
     /// Seeded semantic fuzzing of a saved project. Each round changes, removes or duplicates one
@@ -414,7 +538,7 @@ extension StressTests {
         var p = ClipProject()
         p.canvas = .hd1080p16x9
         p.mediaPool = [video, tone]
-        for _ in 0..<(env["CS_CRASH_MODE"] == "save" ? 3000 : 60) {
+        for _ in 0..<(env["CS_CRASH_MODE"] == "export" ? 60 : 3000) {
             p.append(video)
             p.append(tone, on: .audioMusic)
         }
@@ -434,6 +558,16 @@ extension StressTests {
                 if progress > 0.2 { print("CRASH READY \(progress)") }
             }
             print("CRASH MISSED: export finished")
+        } else if env["CS_CRASH_MODE"] == "copy" {
+            // Save a Copy, package import and new projects all publish through create.
+            let library = try #require(editor.library)
+            for i in 1...100_000 {
+                var copy = editor.project
+                copy.id = UUID()
+                copy.name = "Copy \(i)"
+                _ = try library.create(copy)
+                if i == 5 { print("CRASH READY") }
+            }
         } else {
             for i in 1...100_000 {
                 editor.edit("Rename") { $0.name = "Save \(i)" }
@@ -458,7 +592,16 @@ extension StressTests {
         let projects = root.appending(path: "ClipData/Projects")
         let names = try fm.contentsOfDirectory(atPath: projects.path).sorted()
         print("Crash recovery project files: \(names); opened \(editor.project.name)")
-        #expect(names.allSatisfy { $0.hasSuffix(".json") || $0.hasSuffix(".json.previous") })
+        if env["CS_CRASH_MODE"] == "copy" {
+            // A copy interrupted before it was published may leave a hidden temporary file, never a partial project.
+            let entries = try #require(editor.library).list()
+            let unreadable = entries.filter { !$0.isReadable }
+            print("Crash recovery copies: \(entries.count) projects, \(unreadable.count) unreadable")
+            #expect(unreadable.isEmpty)
+            #expect(names.allSatisfy { $0.hasSuffix(".json") || $0.hasSuffix(".json.previous") || $0.contains(".json.sb-") })
+        } else {
+            #expect(names.allSatisfy { $0.hasSuffix(".json") || $0.hasSuffix(".json.previous") })
+        }
         if env["CS_CRASH_MODE"] == "export" {
             let out = root.appending(path: "Out")
             let contents = try fm.contentsOfDirectory(atPath: out.path)
