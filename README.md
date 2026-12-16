@@ -10,9 +10,32 @@ A native video editor for macOS 15 and later. Cut a sequence, mix voice and musi
 
 *The 1.2 editor with a four-second range selected. This content-area capture uses a frame from the sample composition in place of the hardware video layer. [Compare the compact workspace in both appearances](docs/StudioReview.md).*
 
-The source tree contains **1.6.0 build 7**. See the [startup and accessibility review](.ai-learning/1.6-ProductExcellence.md) for measurements and distribution limits.
+The source tree contains **1.7.0 build 8**. See the [Crucible release review](.ai-learning/CRUCIBLE_2026-12-16.md) for its reliability, performance and release-build checks, and the [startup and accessibility review](.ai-learning/1.6-ProductExcellence.md) for earlier measurements.
 
-[Previous download · ClipShadows 1.3.0 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.3.0) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
+[Download · ClipShadows 1.7.0 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.7.0) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
+
+## What’s new in 1.7.0
+
+This is the first published build since 1.3.0. It includes the 1.4.0, 1.5.0 and 1.6.0 builds, which were never published.
+
+- **X** marks the shot under the playhead. **Find in Timeline** (⇧⌘F) matches words in any order, reopens with your last query, marks a result’s range with ⌘R and opens export review with ⌘E.
+- **⌘O** finds a project by name. When a project file is missing or damaged, **Recover Copy** opens a valid previous save. Competing saves no longer overwrite each other, and new projects and copies are written completely or not at all.
+- Export shows timecodes, frame count and estimated space before you save, and can export a range while unrelated footage is offline. **Cancel** ends an export even while it waits for a frame, and an export that receives no frames for two minutes stops and explains.
+- Waveforms, **Find Silence** and exports keep working when many run at once. Very large timelines open about three times faster.
+
+The [release notes](CHANGELOG.md) list every change.
+
+## Download and install
+
+The download requires macOS 15 or later on a Mac with Apple silicon.
+
+1. From the [1.7.0 release](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.7.0), save `ClipShadows-1.7.0.zip` and `SHA256SUMS` in the same folder.
+2. In Terminal, run `shasum -a 256 -c SHA256SUMS` in that folder. It should print `ClipShadows-1.7.0.zip: OK`.
+3. Double-click the ZIP and move **ClipShadows** to your Applications folder.
+
+The app is signed for development (Apple Development, team MJ53Q33F9P) and is **not notarized** by Apple, so Gatekeeper may block it on other Macs. To open it anyway, Control-click the app and choose **Open**. If macOS still refuses, as macOS 15 and later usually do, try to open it once, then go to **System Settings → Privacy & Security**, click **Open Anyway** beside the message about ClipShadows and confirm. Only do this for a ZIP whose checksum matched. You can also build the app from source, as described below.
+
+On first launch the window offers **Import Media…** and **Try a Sample**. Drop files anywhere in the window to import them. Speech recognition is requested only when you first choose **Transcribe Clip**.
 
 ## Build and run
 
@@ -36,12 +59,6 @@ INSTALL_DIR=~/Desktop/Test ./scripts/install.sh   # install somewhere else
 ```
 
 The installer looks for the configured team’s Apple Development identity. It falls back to ad hoc signing if the identity is unavailable. Set `CODESIGN_IDENTITY` to choose your own signing identity. It assembles the new copy under a hidden name in the same folder and swaps it in, keeping the previous copy until the swap succeeds, so a Dock icon keeps working after updates. It refuses to replace a copy that is running unless you pass `--force`. It never touches your projects or settings. The old application is removed after signature verification. Set `KEEP_ROLLBACK=1` to retain it temporarily for a manual launch check. To install an existing build of the same revision, set `INSTALL_BUNDLE` to the full path of a trusted, signed app. Verify its origin and digest first. Local signature validity alone cannot identify the publisher.
-
-### First launch
-
-The download requires macOS 15 or later on Apple silicon. Save the ZIP and SHA256SUMS from the same release in a folder and run `shasum -a 256 -c SHA256SUMS` there before extracting. The app is signed for development. Gatekeeper may prevent it from launching on another Mac. Building from the reviewed source is also supported.
-
-On first launch the window offers **Import Media…** and **Try a Sample**. Drop files anywhere in the window to import them. Speech recognition is requested only when you first choose **Transcribe Clip**.
 
 ## Try the editor
 

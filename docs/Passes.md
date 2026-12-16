@@ -688,3 +688,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** AudioTests, ExportTests, PoolTests, RangeTests
 - **Files** Sources/ClipShadows/AudioAnalysis.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/SampleReads.swift, tests/DeliveryTests.swift, tests/Fixtures.swift, tests/MediaFixtures.swift, tests/PoolTests.swift, tests/RangeTests.swift, tests/StressTests.swift
 - **Next** Push and read the next hosted CI log. If it passes, consider capping concurrent waveform scans for timelines with hundreds of sources.
+
+## 070 · Prepare ClipShadows 1.7.0 build 8 · 2026-12-16 · PASS
+
+- **Problem** The last GitHub release is 1.3.0 build 4. Builds 1.4.0 to 1.6.0 and the Unreleased notes since 1.6.0 were never published, and the README still pointed to the 1.3.0 download.
+- **Change** Info.plist names 1.7.0 build 8. The Unreleased notes become the 1.7.0 section, which states that it includes the unpublished 1.4.0 to 1.6.0 builds, and an empty Unreleased heading stays. The README gives the 1.7.0 download, checksum and Gatekeeper steps for this development-signed, unnotarized build, summarizes what changed since 1.3.0 and links the Crucible review.
+- **Evidence** ReleaseTests checks the plist version and build against the first versioned changelog heading and the README. Before recording, scripts/ci-test.sh passed 172 tests in 34 suites in debug, and again with CS_POOL_THREADS=3.
+- **Checks** planner 15 tests passed (6.4s), focused 21 tests passed (8.2s), full 172 tests passed (8.2s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 172 tests passed (44.8s)
+- **Regression** DeliveryTests, ReleaseTests
+- **Files** Resources/Info.plist
+- **Next** Push, confirm that the hosted CI run finishes, then sign with Developer ID and notarize.

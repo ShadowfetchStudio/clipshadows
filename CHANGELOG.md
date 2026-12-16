@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.7.0 · Build 8 — 2026-12-16
+
+The first published build since 1.3.0. It also includes 1.4.0, 1.5.0 and 1.6.0 below, which were built and tested locally but never published.
+
 - **X** marks the shot under the playhead and highlights it, as in Final Cut Pro. Previously it marked the selected clip, which after opening a project was the first shot. At a cut it marks the incoming shot. When the playhead is over no clip, such as at the very end, X still marks the selected clip.
 - **Find in Timeline** matches every word you type in any order, so “river fox” finds “The fox crossed the river”. Each word must appear in the same marker, clip name or caption. Case and accents are still ignored, and results stay in timeline order. Long captions emphasize each matching word.
 - Reopening **Find in Timeline** (⇧⌘F) shows your last query for the project with its text selected, as in Spotlight. Press Return to repeat it or start typing to replace it. Queries are kept until you quit and are not saved in the project.
@@ -13,6 +17,7 @@
 - Opening a very large timeline is about three times faster. In the optimized layout probe, 5,000 clips took 5–6 seconds instead of 15–19.
 - In the inspector, the Transition, Keyframe and Framing controls line up with the sliders above and below them, and the caption Style menu uses the same label column.
 - A hung test now fails within minutes and names itself, locally and in continuous integration. A camera test fixture that could stall on long footage was fixed. `scripts/soak.sh` runs the endurance test for up to eight hours.
+- The project format, the macOS 15 requirement and the permissions are unchanged. This Apple silicon build is signed for development (Apple Development, team MJ53Q33F9P) and is not notarized.
 
 ## 1.6.0 · Build 7 — 2026-12-15
 
