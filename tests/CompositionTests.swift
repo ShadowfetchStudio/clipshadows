@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
-@Suite(.serialized)
+@Suite(.serialized, .hangGuard)
 struct CompositionTests {
     let center = CGPoint(x: 160, y: 90)
 
@@ -80,6 +80,20 @@ struct CompositionTests {
         let colors = try #require(frames[0])
         #expect(colors[0][0] > 220)
         #expect(colors[1][0] < 10)
+    }
+
+    /// The camera fixture used to append every picture sample before any sound. AVAssetWriter
+    /// interleaves its inputs, so past about two seconds of picture it stopped accepting more and
+    /// the fixture waited forever. Long footage must now finish with both tracks complete.
+    @Test func cameraFixtureInterleavesLongFootage() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let url = try await fixture.camera("long", frames: 150, soundSeconds: 5) { $0 % 2 == 0 ? .red : .blue }
+        let asset = AVURLAsset(url: url)
+        let video = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        let audio = try #require(try await asset.loadTracks(withMediaType: .audio).first)
+        #expect(abs(try await video.load(.timeRange).duration.seconds - 5) < 0.001)
+        #expect(abs(try await audio.load(.timeRange).duration.seconds - 5) < 0.03)
     }
 
     /// Camera files often carry sound that outlasts the picture. The picture must stay at

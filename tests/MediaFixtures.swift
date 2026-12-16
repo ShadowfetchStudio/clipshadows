@@ -75,15 +75,33 @@ extension Fixture {
         for reader in readers { #expect(reader.startReading()) }
         #expect(writer.startWriting())
         writer.startSession(atSourceTime: .zero)
-        for (output, input) in inputs {
-            while var sample = output.copyNextSampleBuffer() {
-                if input.mediaType == .video, pictureStart > 0 {
-                    sample = try delayed(sample, by: CMTime(seconds: pictureStart, preferredTimescale: 600))
+        // Feed both tracks as each becomes ready. The writer interleaves them, so filling the
+        // picture first stops it after about two seconds while it waits for sound.
+        var finished = Array(repeating: false, count: inputs.count)
+        var lastProgress = ContinuousClock.now
+        while finished.contains(false) {
+            var progressed = false
+            for (index, (output, input)) in inputs.enumerated() where !finished[index] {
+                while input.isReadyForMoreMediaData {
+                    progressed = true
+                    guard var sample = output.copyNextSampleBuffer() else {
+                        input.markAsFinished()
+                        finished[index] = true
+                        break
+                    }
+                    if input.mediaType == .video, pictureStart > 0 {
+                        sample = try delayed(sample, by: CMTime(seconds: pictureStart, preferredTimescale: 600))
+                    }
+                    #expect(input.append(sample))
                 }
-                while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
-                #expect(input.append(sample))
             }
-            input.markAsFinished()
+            if progressed { lastProgress = .now; continue }
+            guard writer.status == .writing else { throw writer.error ?? EditorError("Fixture writer stopped.") }
+            if ContinuousClock.now - lastProgress > .seconds(30) {
+                writer.cancelWriting()
+                throw EditorError("Fixture writer made no progress for 30 seconds.")
+            }
+            try await Task.sleep(for: .milliseconds(2))
         }
         await writer.finishWriting()
         if let error = writer.error { throw error }
