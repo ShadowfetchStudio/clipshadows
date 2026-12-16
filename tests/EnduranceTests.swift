@@ -5,6 +5,7 @@ import Testing
 @testable import ClipShadows
 
 /// One long-lived editor. Generated media only. Run with --filter EnduranceTests.
+@Suite(.timeLimit(.minutes(70))) // the soak runs for up to an hour
 @MainActor
 struct EnduranceTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["CS_SOAK_SECONDS"] != nil))

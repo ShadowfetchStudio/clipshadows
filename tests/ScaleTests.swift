@@ -4,6 +4,7 @@ import Synchronization
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct ScaleTests {
     /// Time is reported for local comparisons. Only deterministic work counts and media
     /// correctness are assertions, so slower test machines have no arbitrary time limit.

@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct TimelineTests {
     @Test func splitPreservesRetimeAndOutsideFades() throws {
         var project = Fixture.project()

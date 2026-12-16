@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
-@Suite(.serialized) @MainActor
+@Suite(.serialized, .hangGuard) @MainActor
 struct PlaybackDeliveryTests {
     @Test func emptyLaunchNeedsNoPlayerClock() throws {
         let fixture = try Fixture()

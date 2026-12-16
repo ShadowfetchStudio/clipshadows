@@ -3,6 +3,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct WorkspaceTests {
     @Test func visibleGeometryIsBoundedForLongTimelines() {
         for zoom in [0.01, 1, 50, 500] {

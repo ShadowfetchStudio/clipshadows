@@ -3,6 +3,7 @@ import Testing
 @testable import ClipShadows
 
 @MainActor
+@Suite(.hangGuard)
 struct HistoryTests {
     @Test func reversibleEditsAndCoalescedSliders() throws {
         let fixture = try Fixture()

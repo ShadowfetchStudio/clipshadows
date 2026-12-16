@@ -4,7 +4,7 @@ import Testing
 @testable import ClipShadows
 
 /// Exports explain what went wrong in plain words and never leave a partial file behind.
-@Suite(.serialized)
+@Suite(.serialized, .hangGuard)
 struct ReliabilityTests {
     private func project(_ fixture: Fixture, seconds: Double = 2) throws -> ClipProject {
         var still = try fixture.still("red", color: .red)

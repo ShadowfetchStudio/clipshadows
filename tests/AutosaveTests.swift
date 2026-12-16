@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
-@Suite(.serialized)
+@Suite(.serialized, .hangGuard)
 @MainActor
 struct AutosaveTests {
     /// Report the worst main actor scheduling gap without asserting a machine-specific time.

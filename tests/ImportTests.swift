@@ -4,6 +4,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct ImportTests {
     @Test @MainActor func batchPreservesOrderAndUndo() async throws {
         let fixture = try Fixture()

@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
-@Suite(.serialized)
+@Suite(.serialized, .hangGuard)
 struct RangeTests {
     @Test @MainActor func pointsStayInBoundsAndResetForANewProject() throws {
         let fixture = try Fixture()

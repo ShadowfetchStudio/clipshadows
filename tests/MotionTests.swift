@@ -3,6 +3,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct MotionTests {
     @Test func twoKeyframesAndSplitAreContinuous() {
         var p = Fixture.project(count: 1)

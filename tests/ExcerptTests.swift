@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 @testable import ClipShadows
 
-@Suite(.serialized)
+@Suite(.serialized, .hangGuard)
 struct ExcerptTests: Sendable {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["CS_PARALLEL"] == "1"))
     func concurrentDelivery() async throws {

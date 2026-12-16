@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct DataProtectionTests {
     private func record(_ item: URL, in ledger: StagingLedger, pid: Int32 = getpid(),
                         started: Int64 = StagingLedger.currentStart - 1) throws -> URL {

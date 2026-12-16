@@ -3,7 +3,7 @@ import SwiftUI
 import Testing
 @testable import ClipShadows
 
-@Suite(.serialized)
+@Suite(.serialized, .hangGuard)
 struct StudioTests {
     @Test @MainActor func laneContentIgnoresPlaybackButTracksEdits() throws {
         let fixture = try Fixture()

@@ -4,6 +4,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct DeliveryTests {
     /// The full sample is intentionally part of release verification. A debug run
     /// checks a short excerpt unless a developer requests the delivered files.

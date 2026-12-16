@@ -3,6 +3,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct ProjectBoundsTests {
     private let limit = ClipProject.maximumDuration
 

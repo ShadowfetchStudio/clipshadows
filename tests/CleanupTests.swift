@@ -3,7 +3,7 @@ import Testing
 @testable import ClipShadows
 
 /// Staging left by a crash or force quit is removed at the next launch, and only staging the app owns.
-@Suite(.serialized)
+@Suite(.serialized, .hangGuard)
 struct CleanupTests {
     private func deadProcess() throws -> (pid: Int32, started: Int64) {
         let process = Process()

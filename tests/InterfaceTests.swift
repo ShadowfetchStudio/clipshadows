@@ -5,7 +5,7 @@ import Testing
 @testable import ClipShadows
 
 /// Editing controls, feedback and accessibility of the main window.
-@Suite(.serialized)
+@Suite(.serialized, .hangGuard)
 struct InterfaceTests {
     @Test func shuttleSpeedsDoubleAndReverse() {
         var rate = 0.0

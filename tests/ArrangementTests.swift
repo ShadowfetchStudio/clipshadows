@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct ArrangementTests {
     @Test func photosCanBeExtendedButMoviesStayWithinSourceHandles() throws {
         let fixture = try Fixture()

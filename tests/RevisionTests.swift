@@ -3,6 +3,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct RevisionTests {
     @Test func writerContentionLeavesBothFilesUntouched() throws {
         let fixture = try Fixture()

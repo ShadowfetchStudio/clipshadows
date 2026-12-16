@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct LibraryTests {
     @Test func oldProjectsAndMultipleVersions() throws {
         let fixture = try Fixture()

@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct TranscriptTests {
     static func largeProject() -> ClipProject {
         var project = ClipProject()

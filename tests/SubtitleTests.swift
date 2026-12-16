@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct SubtitleTests {
     @Test func importsUTF8BOMMultilineAndUnorderedCues() throws {
         let input = "\u{feff}1\r\n00:01:00,250 --> 00:01:01,880\r\n最後の行\r\n\r\n2\r\n00:00:00,000 --> 00:00:03,005\r\nOlá!\r\nTwo lines\r\n"

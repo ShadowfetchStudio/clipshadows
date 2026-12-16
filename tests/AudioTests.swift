@@ -3,6 +3,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct AudioTests {
     @Test func waveformAndSilenceRespectSourceTime() async throws {
         let fixture = try Fixture()

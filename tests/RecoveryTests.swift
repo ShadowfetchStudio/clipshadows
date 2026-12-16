@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct RecoveryTests {
     @Test @MainActor func missingPrimaryCanBeFoundAndRecoveredWithoutChangingTheOriginal() throws {
         let f = try Fixture()

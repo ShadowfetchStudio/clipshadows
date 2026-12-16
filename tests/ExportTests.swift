@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
-@Suite(.serialized)
+@Suite(.serialized, .hangGuard)
 struct ExportTests {
     @Test(arguments: [ExportCodecPreset.h264, .hevc, .proRes422HQ])
     func outputHasExpectedTracks(_ codec: ExportCodecPreset) async throws {

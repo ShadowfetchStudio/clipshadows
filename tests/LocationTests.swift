@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import ClipShadows
 
+@Suite(.hangGuard)
 struct LocationTests {
     @Test func portableDefaults() {
         let base = URL(filePath: "/example", directoryHint: .isDirectory)

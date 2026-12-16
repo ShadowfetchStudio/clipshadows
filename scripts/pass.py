@@ -73,16 +73,44 @@ def priorities(sections, files):
     return sorted(scores, key=lambda s: (-scores[s], s))[:3]
 
 
-def run(command):
+def descendants(pid):
+    """Every process below pid. SwiftPM starts its test helper in a new process group."""
+    table = subprocess.run(["ps", "-axo", "pid=,ppid="], stdout=subprocess.PIPE, text=True).stdout
+    children = {}
+    for line in table.splitlines():
+        child, parent = map(int, line.split())
+        children.setdefault(parent, []).append(child)
+    found, queue = [], [pid]
+    while queue:
+        for child in children.get(queue.pop(), []):
+            found.append(child)
+            queue.append(child)
+    return found
+
+
+def run(command, timeout=None):
     print("$", " ".join(command), flush=True)
     before = time.monotonic()
-    proc = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    output = proc.stdout
-    if proc.returncode:
+    limit = timeout or float(os.environ.get("CS_CHECK_TIMEOUT", "2400"))
+    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        output, _ = proc.communicate(timeout=limit)
+        status = proc.returncode
+    except subprocess.TimeoutExpired:
+        # A hung test must fail the check, and must not leave its helper running.
+        for pid in [*reversed(descendants(proc.pid)), proc.pid]:
+            try:
+                os.kill(pid, 9)
+            except ProcessLookupError:
+                pass
+        output, _ = proc.communicate()
+        output += f"\nStopped after {limit:.0f} seconds without finishing."
+        status = 124
+    if status:
         print(output, file=sys.stderr)
     else:
         print("\n".join(output.rstrip().splitlines()[-3:]))
-    return proc.returncode, output, time.monotonic() - before
+    return status, output, time.monotonic() - before
 
 
 def main():
@@ -137,15 +165,17 @@ def main():
         if not known_suite(suite):
             parser.error("Unknown suite " + suite)
 
+    # Tests run through ci-test.sh, which flushes every line and names any test that stalls.
+    swift_test = ["scripts/ci-test.sh"]
     checks = [("planner", [sys.executable, "-B", "scripts/test_pass.py"])]
     suites = list(dict.fromkeys(args.suite + priority))
     if suites:
-        checks.append(("focused", ["swift", "test", "--filter", "|".join(suites)]))
-    checks += [("full", ["swift", "test"]),
+        checks.append(("focused", [*swift_test, "--filter", "|".join(suites)]))
+    checks += [("full", swift_test),
                ("resources", ["plutil", "-lint", "Resources/Info.plist", "Resources/ClipShadows.entitlements"]),
                ("diff", ["git", "diff", "--check"]), ("index", ["git", "diff", "--cached", "--check"])]
     if args.release:
-        checks.append(("release", ["swift", "test", "-c", "release", "-Xswiftc", "-warnings-as-errors"]))
+        checks.append(("release", [*swift_test, "-c", "release", "-Xswiftc", "-warnings-as-errors"]))
     report = []
     failures = []
     for label, cmd in checks:

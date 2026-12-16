@@ -33,8 +33,18 @@ jobs:
           mkdir -p "$RUNNER_TEMP/clipshadows-tests"
           echo "CS_TEST_ROOT=$RUNNER_TEMP/clipshadows-tests" >> "$GITHUB_ENV"
 
+      # ci-test.sh prints every line as it happens. If no line appears for five minutes it
+      # lists the tests that never finished, samples the test process and stops it, so a hang
+      # names itself instead of running into the job limit. Each test also has a 3-minute
+      # time limit (tests/TimeLimits.swift).
       - name: Debug tests
-        run: swift test
+        timeout-minutes: 18
+        env:
+          CS_TEST_TIMEOUT: "960"
+        run: scripts/ci-test.sh
 
       - name: Planner, resources, diff and release tests with warnings as errors
+        timeout-minutes: 24
+        env:
+          CS_TEST_TIMEOUT: "840"
         run: python3 -B scripts/pass.py check --release
