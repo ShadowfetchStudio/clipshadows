@@ -2,6 +2,7 @@ import CoreImage
 import AVFoundation
 import Foundation
 import ImageIO
+import Synchronization
 
 struct AudioSpan: Equatable, Sendable {
     var start: Double
@@ -38,7 +39,8 @@ struct AudioAnalysis {
         ])
         guard reader.canAdd(output) else { throw EditorError("Cannot read this audio format.") }
         reader.add(output)
-        guard reader.startReading() else { throw reader.error ?? EditorError("Cannot read audio.") }
+        let reads = SampleReads("audio")
+        guard await reads.start(reader) else { throw reader.error ?? EditorError("Cannot read audio.") }
         defer { if reader.status == .reading { reader.cancelReading() } }
 
         let sampleRate = 16_000.0
@@ -70,7 +72,6 @@ struct AudioAnalysis {
             count = 0
         }
         // Reads run on their own queue (see SampleReads). Cancel and the watchdog release a blocked read.
-        let reads = SampleReads("audio")
         let watch = ReaderWatch(reader: reader, limit: stallLimit)
         defer { watch.stop() }
         try await withTaskCancellationHandler {
@@ -117,12 +118,71 @@ struct AudioAnalysis {
 
 actor MediaPreviews {
     static let shared = MediaPreviews()
+    static let maxConcurrentScans = 4
+    private struct InFlightScan {
+        let id: UUID
+        let task: Task<[Float], Error>
+        var waiters: Int
+    }
     private let images = NSCache<NSString, CGImage>()
     private var waveforms: [URL: [Float]] = [:]
-    private var scans: [URL: Task<[Float], Error>] = [:]
+    private var waveformOrder: [URL] = []
+    private var scans: [URL: InFlightScan] = [:]
+    private var activeScans = 0
+    private var scanWaiters: [CheckedContinuation<Void, Never>] = []
+    private(set) var peakConcurrentScans = 0
 
     init() {
         images.totalCostLimit = 32 * 1024 * 1024
+    }
+
+    func resetMetrics() {
+        peakConcurrentScans = activeScans
+    }
+
+    private func acquireScanSlot() async {
+        if activeScans < Self.maxConcurrentScans {
+            activeScans += 1
+            peakConcurrentScans = max(peakConcurrentScans, activeScans)
+            return
+        }
+        await withCheckedContinuation { continuation in
+            scanWaiters.append(continuation)
+        }
+    }
+
+    private func releaseScanSlot() {
+        if !scanWaiters.isEmpty {
+            let next = scanWaiters.removeFirst()
+            next.resume()
+        } else {
+            activeScans = max(0, activeScans - 1)
+        }
+    }
+
+    private func finishScan(url: URL, id: UUID, peaks: [Float]?) {
+        if scans[url]?.id == id { scans[url] = nil }
+        if let peaks {
+            if waveforms[url] == nil {
+                waveformOrder.append(url)
+                while waveformOrder.count > 128 {
+                    let evicted = waveformOrder.removeFirst()
+                    waveforms.removeValue(forKey: evicted)
+                }
+            }
+            waveforms[url] = peaks
+        }
+    }
+
+    private func leaveScan(url: URL, id: UUID) {
+        guard var entry = scans[url], entry.id == id else { return }
+        entry.waiters -= 1
+        if entry.waiters <= 0 {
+            scans[url] = nil
+            entry.task.cancel()
+        } else {
+            scans[url] = entry
+        }
     }
 
     func thumbnail(for media: MediaAsset, url: URL, at time: Double = 0, look: ColorLookPreset?) async throws -> CGImage {
@@ -165,15 +225,47 @@ actor MediaPreviews {
 
     func waveform(for media: MediaAsset, url: URL) async throws -> [Float] {
         if let peaks = waveforms[url] { return peaks }
-        if let pending = scans[url] { return try await pending.value }
-        let pending = Task(priority: .utility) {
-            try await AudioAnalysis.scan(url, start: 0, end: media.duration, waveformOnly: true).peaks
+        let entry: InFlightScan
+        if var existing = scans[url] {
+            existing.waiters += 1
+            scans[url] = existing
+            entry = existing
+        } else {
+            let id = UUID()
+            let duration = media.duration
+            let task = Task(priority: .utility) { [weak self] () async throws -> [Float] in
+                guard let self else { throw CancellationError() }
+                await self.acquireScanSlot()
+                let peaks: [Float]
+                do {
+                    try Task.checkCancellation()
+                    peaks = try await AudioAnalysis.scan(url, start: 0, end: duration, waveformOnly: true).peaks
+                } catch {
+                    await self.releaseScanSlot()
+                    await self.finishScan(url: url, id: id, peaks: nil)
+                    throw error
+                }
+                await self.releaseScanSlot()
+                await self.finishScan(url: url, id: id, peaks: peaks)
+                return peaks
+            }
+            let created = InFlightScan(id: id, task: task, waiters: 1)
+            scans[url] = created
+            entry = created
         }
-        scans[url] = pending
-        defer { scans[url] = nil }
-        let peaks = try await pending.value
-        if waveforms.count >= 128, let first = waveforms.keys.first { waveforms.removeValue(forKey: first) }
-        waveforms[url] = peaks
-        return peaks
+        let left = Mutex(false)
+        let id = entry.id
+        let leave: @Sendable () -> Void = { [weak self] in
+            guard left.withLock({ was in defer { was = true }; return !was }) else { return }
+            Task { await self?.leaveScan(url: url, id: id) }
+        }
+        return try await withTaskCancellationHandler {
+            let peaks = try await entry.task.value
+            leave()
+            try Task.checkCancellation()
+            return peaks
+        } onCancel: {
+            leave()
+        }
     }
 }

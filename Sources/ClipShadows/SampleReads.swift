@@ -16,6 +16,14 @@ final class SampleReads: @unchecked Sendable {
         queue = DispatchQueue(label: "studio.clipshadows.reads.\(label)", qos: .userInitiated)
     }
 
+    /// Starts `reader` on the read queue so blocking AVFoundation setup stays off the cooperative pool.
+    nonisolated(nonsending) func start(_ reader: AVAssetReader) async -> Bool {
+        let reader = Unchecked(reader)
+        return await withCheckedContinuation { continuation in
+            queue.async { continuation.resume(returning: reader.value.startReading()) }
+        }
+    }
+
     /// The next sample, or nil at the end or once the reader stops. Calls for one reader must not
     /// overlap; each read finishes before the caller can ask for the next. The caller keeps its own
     /// isolation, so an output owned by the main actor can be read from there.
@@ -31,6 +39,7 @@ final class SampleReads: @unchecked Sendable {
 /// makes a blocked `copyNextSampleBuffer` return. The check runs on a dispatch timer, so it fires
 /// even when every cooperative thread is busy.
 final class ReaderWatch: @unchecked Sendable {
+    private static let watchQueue = DispatchQueue(label: "studio.clipshadows.reader-watch", qos: .utility)
     // AVAssetReader is not Sendable. Only cancelReading() is called from the timer or a canceller.
     private let reader: AVAssetReader
     private let state: Mutex<(last: ContinuousClock.Instant, happened: Bool)>
@@ -39,7 +48,7 @@ final class ReaderWatch: @unchecked Sendable {
     init(reader: AVAssetReader, limit: Duration) {
         self.reader = reader
         state = Mutex((last: .now, happened: false))
-        timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "studio.clipshadows.reader-watch", qos: .utility))
+        timer = DispatchSource.makeTimerSource(queue: Self.watchQueue)
         let poll = min(.seconds(1), limit / 4)
         let interval = DispatchTimeInterval.nanoseconds(Int(poll / .nanoseconds(1)))
         timer.schedule(deadline: .now() + interval, repeating: interval, leeway: .milliseconds(50))

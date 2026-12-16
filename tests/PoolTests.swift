@@ -123,6 +123,17 @@ struct PoolTests {
         #expect(try await movie.loadTracks(withMediaType: .audio).count == 1)
         #expect(abs(try await movie.load(.duration).seconds - source.totalDuration) < 0.05)
     }
+
+    @Test func backgroundMovieRecoversIfTempFileIsRemoved() async throws {
+        let first = try await BackgroundMovie.shared.url()
+        #expect(FileManager.default.fileExists(atPath: first.path))
+        try FileManager.default.removeItem(at: first)
+        async let a = BackgroundMovie.shared.url()
+        async let b = BackgroundMovie.shared.url()
+        let (urlA, urlB) = try await (a, b)
+        #expect(FileManager.default.fileExists(atPath: urlA.path))
+        #expect(urlA == urlB)
+    }
 }
 
 /// Parks Swift cooperative threads in a blocking wait, so a test on a 12-core Mac sees as few free

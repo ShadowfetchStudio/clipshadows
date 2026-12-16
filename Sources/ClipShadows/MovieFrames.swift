@@ -53,13 +53,18 @@ enum MovieFrames {
 
 actor BackgroundMovie {
     static let shared = BackgroundMovie()
-    private var writing: Task<URL, Error>?
+    private var writing: (id: UUID, task: Task<URL, Error>)?
 
     func url() async throws -> URL {
-        if let writing {
-            let existing = try await writing.value
+        if let current = writing {
+            let existing = try await current.task.value
             if FileManager.default.fileExists(atPath: existing.path) { return existing }
+            if writing?.id == current.id { writing = nil }
         }
+        if let current = writing {
+            return try await current.task.value
+        }
+        let id = UUID()
         let task = Task {
             let url = FileManager.default.temporaryDirectory.appending(path: "clipshadows-\(UUID()).mov")
             try await MovieFrames.write(to: url, size: CGSize(width: 64, height: 64), fps: 2, count: 2, codec: .jpeg) { _ in
@@ -67,8 +72,11 @@ actor BackgroundMovie {
             }
             return url
         }
-        writing = task
+        writing = (id, task)
         do { return try await task.value }
-        catch { writing = nil; throw error }
+        catch {
+            if writing?.id == id { writing = nil }
+            throw error
+        }
     }
 }

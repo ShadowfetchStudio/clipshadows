@@ -246,7 +246,7 @@ enum HardwareExporter {
             if reader.status == .reading { reader.cancelReading() }
             if writer.status == .writing { writer.cancelWriting() }
         }
-        guard reader.startReading() else { throw reader.error ?? EditorError("Cannot read this timeline.") }
+        guard await reads.start(reader) else { throw reader.error ?? EditorError("Cannot read this timeline.") }
         guard writer.startWriting() else { throw writer.error ?? EditorError("Cannot start the encoder.") }
         writer.startSession(atSourceTime: start)
 

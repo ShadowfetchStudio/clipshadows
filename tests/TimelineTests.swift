@@ -103,4 +103,24 @@ struct TimelineTests {
         #expect(TimecodeFormatter.parse("00:01:00:12", fps: 24) == 60.5)
         #expect(TimecodeFormatter.parse("1:60:00", fps: 30) == nil)
     }
+
+    @Test func shiftFollowingKeepsLinkedCaptionsValid() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let library = try ProjectLibrary(root: fixture.root)
+        var project = Fixture.project(count: 2)
+        // A caption linked to clip 1 whose span falls before the negative shift must never
+        // produce an inverted (endTime <= startTime) cue that fails project validation.
+        let clip1 = project.clips[1]
+        project.captions = [
+            CaptionCue(id: UUID(), text: "Early", startTime: 0.5, endTime: 2.0, linkedClipID: clip1.id),
+            CaptionCue(id: UUID(), text: "Partial", startTime: 4.0, endTime: 6.5, linkedClipID: clip1.id),
+            CaptionCue(id: UUID(), text: "Normal", startTime: 6.0, endTime: 7.5, linkedClipID: clip1.id)
+        ]
+        project.removeClip(project.clips[0].id, ripple: true)
+        try library.validate(project)
+        #expect(project.captions.map(\.text) == ["Partial", "Normal"])
+        #expect(project.captions[0].startTime == 0)
+        #expect(abs(project.captions[0].endTime - 1.5) < 0.0001)
+    }
 }

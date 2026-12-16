@@ -124,10 +124,17 @@ extension ClipProject {
             clips[i].timelineStart = max(0, clips[i].timelineStart + delta)
             moved.insert(clips[i].id)
         }
+        var dropped = false
         for i in captions.indices {
             guard let id = captions[i].linkedClipID, moved.contains(id) else { continue }
-            captions[i].startTime = max(0, captions[i].startTime + delta)
-            captions[i].endTime += delta
+            let start = max(0, captions[i].startTime + delta)
+            let end = min(Self.maximumDuration, captions[i].endTime + delta)
+            captions[i].startTime = start
+            captions[i].endTime = end
+            if end <= start + 0.00001 { dropped = true }
+        }
+        if dropped {
+            captions.removeAll { $0.endTime <= $0.startTime + 0.00001 }
         }
         captions.sort { $0.startTime < $1.startTime }
     }

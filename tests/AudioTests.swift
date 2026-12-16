@@ -56,4 +56,35 @@ struct AudioTests {
         let image = try await MediaPreviews.shared.thumbnail(for: source, url: fixture.root.appending(path: source.relativePath))
         #expect(image.width <= 320 && image.height <= 320)
     }
+
+    @Test func waveformScansAreBoundedAndSurviveWaiterCancellation() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let previews = MediaPreviews()
+        let sounds = try (0..<12).map { try fixture.tone("bounded-\($0)", duration: 1.5) }
+        try await withThrowingTaskGroup(of: [Float].self) { group in
+            for sound in sounds {
+                let url = fixture.root.appending(path: sound.relativePath)
+                group.addTask { try await previews.waveform(for: sound, url: url) }
+            }
+            var count = 0
+            for try await peaks in group {
+                #expect((peaks.max() ?? 0) > 0.4)
+                count += 1
+            }
+            #expect(count == sounds.count)
+        }
+        let peak = await previews.peakConcurrentScans
+        #expect(peak >= 1 && peak <= MediaPreviews.maxConcurrentScans)
+
+        // Two callers request the same uncached file; cancelling the first must not break the second.
+        let shared = try fixture.tone("shared-cancel", duration: 2)
+        let sharedURL = fixture.root.appending(path: shared.relativePath)
+        let first = Task { try await previews.waveform(for: shared, url: sharedURL) }
+        let second = Task { try await previews.waveform(for: shared, url: sharedURL) }
+        first.cancel()
+        let result = try await second.value
+        #expect((result.max() ?? 0) > 0.4)
+        _ = try? await first.value
+    }
 }
