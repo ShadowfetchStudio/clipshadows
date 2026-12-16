@@ -1,5 +1,9 @@
 # Session handoff
 
+## 1.7.1 build 9 · 2026-12-16
+
+Merged `crucible/2026-12-16-r2` fast-forward into `main` and bumped version to `1.7.1` build `9` across `Resources/Info.plist`, `CHANGELOG.md`, and `README.md`. Packaged `ClipShadows-1.7.1.zip` (via `ditto -c -k --keepParent --norsrc --noextattr`) and `SHA256SUMS`, updated `/Applications/ClipShadows.app`, tagged `v1.7.1`, pushed `main` and `v1.7.1`, and published the GitHub release. Build remains Apple Development signed (team MJ53Q33F9P) and not notarized.
+
 ## Crucible Round 2 · 2026-12-16
 
 Branch `crucible/2026-12-16-r2` from `main` at `0ce93ff` (1.7.0 build 8). Read [CRUCIBLE_2026-12-16_R2.md](CRUCIBLE_2026-12-16_R2.md) (Round 1 report `CRUCIBLE_2026-12-16.md` preserved untouched). Release Quality Standard **81 → 87 / 100**, readiness **Conditional**. Fixed: bounded waveform scan concurrency (cap 4) with cancellation-safe waiter deduplication and FIFO cache eviction (`AudioAnalysis.swift`), linked-caption validation integrity on negative `shiftFollowing` (`TimelineEditing.swift`), `BackgroundMovie` deleted-temp recovery (`MovieFrames.swift`), `AVAssetReader.startReading()` moved off the cooperative pool (`SampleReads.swift`) + shared `ReaderWatch` queue, D-06 dense-timeline optimization via O(1) `projectRevision` and single-`Canvas` `DenseClipLane` (5,000-clip open `3.50 s → 0.52 s`, seek median `171.4 ms → 22.5 ms`), and inspector/silence-review/shortcut accessibility polish. Verified 175 tests across debug, `CS_POOL_THREADS=3`, release `-warnings-as-errors`, TSan, ASan, 15 planner tests, 2,001-clip stress, 100-round fuzz, clean arm64 release bundle + 0-AppleDouble ZIP + isolated clean-home launch + `scripts/test-install.sh`. D-02 recurred once in stress testing and was caught cleanly by the 120s watchdog. Nothing was pushed, tagged, or installed outside scratch. Next: push to confirm hosted CI, Developer ID sign & notarize, and run human VoiceOver/endurance checks.

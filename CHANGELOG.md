@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 1.7.1 · Build 9 — 2026-12-16
+
+Reliability, large-timeline performance, and accessibility improvements from Project Crucible Round 2.
+
+- **5,000-clip timeline performance**: Dense zoomed-out video, audio, and caption lanes (>120 visible items in the viewport) now render in a single `Canvas` with tap-to-focus, selection outlines, and summary VoiceOver labels, and timeline lane state diffing is O(1) via a monotonic project revision. In the release layout probe, opening 5,000 clips improved from 3.50 s to 0.52 s (layout 14.5× faster) and seeking improved from 171.4 ms to 22.5 ms median (7.6× faster).
+- **Bounded, cancellation-safe waveform scans**: Timeline waveform scanning is now capped at 4 concurrent scans with waiter-count deduplication (cancelling one caller no longer breaks other waiters) and deterministic FIFO cache eviction.
+- **Linked-caption validation integrity**: Shifting linked captions backward during edits now clamps both `startTime` and `endTime` to valid bounds and removes collapsed cues, preventing invalid captions from blocking project saves.
+- **Reader & background movie hardening**: `AVAssetReader.startReading()` now runs off Swift’s cooperative thread pool, `ReaderWatch` shares a single utility dispatch queue, and `BackgroundMovie` safely recovers if its temporary file is removed externally.
+- **Accessibility & UI polish**: Fixed VoiceOver double-announcements on inspector adjustment sliders, added explicit accessibility labels and tooltips to caption In/Out time fields and the Silence Review waveform preview, fixed singular/plural grammar in Silence Review, and completed the keyboard shortcut reference (`⌘S`, `⇧⌘S`, `⌘←`/`⌘→`, `Delete`, `⌘.`).
+- The project format, the macOS 15 requirement and the permissions are unchanged. This Apple silicon build is signed for development (Apple Development, team MJ53Q33F9P) and is not notarized.
+
 ## 1.7.0 · Build 8 — 2026-12-16
 
 The first published build since 1.3.0. It also includes 1.4.0, 1.5.0 and 1.6.0 below, which were built and tested locally but never published.

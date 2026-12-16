@@ -10,18 +10,15 @@ A native video editor for macOS 15 and later. Cut a sequence, mix voice and musi
 
 *The 1.2 editor with a four-second range selected. This content-area capture uses a frame from the sample composition in place of the hardware video layer. [Compare the compact workspace in both appearances](docs/StudioReview.md).*
 
-The source tree contains **1.7.0 build 8**. See the [Crucible release review](.ai-learning/CRUCIBLE_2026-12-16.md) for its reliability, performance and release-build checks, and the [startup and accessibility review](.ai-learning/1.6-ProductExcellence.md) for earlier measurements.
+The source tree contains **1.7.1 build 9**. See the [Crucible Round 2 release review](.ai-learning/CRUCIBLE_2026-12-16_R2.md) (and [Round 1](.ai-learning/CRUCIBLE_2026-12-16.md)) for reliability, performance and release-build checks, and the [startup and accessibility review](.ai-learning/1.6-ProductExcellence.md) for earlier measurements.
 
-[Download · ClipShadows 1.7.0 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.7.0) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
+[Download · ClipShadows 1.7.1 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.7.1) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
 
-## What’s new in 1.7.0
+## What’s new in 1.7.1
 
-This is the first published build since 1.3.0. It includes the 1.4.0, 1.5.0 and 1.6.0 builds, which were never published.
-
-- **X** marks the shot under the playhead. **Find in Timeline** (⇧⌘F) matches words in any order, reopens with your last query, marks a result’s range with ⌘R and opens export review with ⌘E.
-- **⌘O** finds a project by name. When a project file is missing or damaged, **Recover Copy** opens a valid previous save. Competing saves no longer overwrite each other, and new projects and copies are written completely or not at all.
-- Export shows timecodes, frame count and estimated space before you save, and can export a range while unrelated footage is offline. **Cancel** ends an export even while it waits for a frame, and an export that receives no frames for two minutes stops and explains.
-- Waveforms, **Find Silence** and exports keep working when many run at once. Very large timelines open about three times faster.
+- **Much faster dense timelines**: Zoomed-out lanes with over 120 visible clips or captions now render in a single `Canvas` with O(1) lane-state diffing — opening 5,000 clips drops from 3.50 s to 0.52 s and seeking drops from 171.4 ms to 22.5 ms median.
+- **Safer edits and background I/O**: Linked-caption shifts stay valid after ripple deletes, waveform scans are capped at 4 concurrent readers with cancellation-safe deduplication, `AVAssetReader.startReading()` runs off the cooperative pool, and `BackgroundMovie` recovers if its temp file is removed.
+- **Accessibility and shortcut polish**: Eliminated VoiceOver double-announcements on inspector sliders, added accessibility labels to caption time fields and Silence Review, fixed Silence Review grammar, and completed the shortcut sheet.
 
 The [release notes](CHANGELOG.md) list every change.
 
@@ -29,8 +26,8 @@ The [release notes](CHANGELOG.md) list every change.
 
 The download requires macOS 15 or later on a Mac with Apple silicon.
 
-1. From the [1.7.0 release](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.7.0), save `ClipShadows-1.7.0.zip` and `SHA256SUMS` in the same folder.
-2. In Terminal, run `shasum -a 256 -c SHA256SUMS` in that folder. It should print `ClipShadows-1.7.0.zip: OK`.
+1. From the [1.7.1 release](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.7.1), save `ClipShadows-1.7.1.zip` and `SHA256SUMS` in the same folder.
+2. In Terminal, run `shasum -a 256 -c SHA256SUMS` in that folder. It should print `ClipShadows-1.7.1.zip: OK`.
 3. Double-click the ZIP and move **ClipShadows** to your Applications folder.
 
 The app is signed for development (Apple Development, team MJ53Q33F9P) and is **not notarized** by Apple, so Gatekeeper may block it on other Macs. To open it anyway, Control-click the app and choose **Open**. If macOS still refuses, as macOS 15 and later usually do, try to open it once, then go to **System Settings → Privacy & Security**, click **Open Anyway** beside the message about ClipShadows and confirm. Only do this for a ZIP whose checksum matched. You can also build the app from source, as described below.
