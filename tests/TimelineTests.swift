@@ -4,6 +4,32 @@ import Testing
 
 @Suite(.hangGuard)
 struct TimelineTests {
+    /// Each clip's context menu enables Move Earlier and Move Later. Asking `neighbor(of:)` for
+    /// every clip scanned the whole timeline per clip, so opening 5,000 clips took 18 seconds of
+    /// layout. Track start bounds answer the same question for every clip in one pass.
+    @Test func startBoundsAgreeWithNeighbors() {
+        var rng = SplitMix(seed: 7)
+        for round in 0..<40 {
+            var project = Fixture.project(count: 0)
+            for track in TrackKind.allCases {
+                var time = 0.0
+                for _ in 0..<Int(rng.next() % 6) {
+                    time += Double(rng.next() % 4)
+                    project.clips.append(TimelineClip(id: UUID(), mediaId: UUID(), name: "c", track: track,
+                                                      timelineStart: time, sourceStart: 0, sourceEnd: 1))
+                    time += 1
+                }
+            }
+            project.clips.shuffle(using: &rng)
+            let bounds = ClipProject.startBounds(of: project.clips)
+            for clip in project.clips {
+                let range = try! #require(bounds[clip.track])
+                #expect((project.neighbor(of: clip, forward: false) != nil) == (clip.timelineStart > range.lowerBound), "round \(round)")
+                #expect((project.neighbor(of: clip, forward: true) != nil) == (clip.timelineStart < range.upperBound), "round \(round)")
+            }
+        }
+    }
+
     @Test func splitPreservesRetimeAndOutsideFades() throws {
         var project = Fixture.project()
         project.clips[0].speed = 2

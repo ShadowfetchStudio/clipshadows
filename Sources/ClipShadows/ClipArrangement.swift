@@ -11,6 +11,18 @@ extension ClipProject {
         return candidates.filter { $0.timelineStart < clip.timelineStart }.max { $0.timelineStart < $1.timelineStart }
     }
 
+    /// The earliest and latest start on each track. A clip can move earlier when it starts after
+    /// the earliest and later when it starts before the latest, as `neighbor(of:)` would find,
+    /// without scanning the timeline once per clip.
+    static func startBounds(of clips: [TimelineClip]) -> [TrackKind: ClosedRange<Double>] {
+        var bounds: [TrackKind: ClosedRange<Double>] = [:]
+        for clip in clips {
+            let start = clip.timelineStart
+            bounds[clip.track] = bounds[clip.track].map { min($0.lowerBound, start)...max($0.upperBound, start) } ?? start...start
+        }
+        return bounds
+    }
+
     /// Exchange adjacent shots while preserving their combined span, including the gap.
     mutating func swapPositions(_ first: TimelineClip, _ second: TimelineClip) {
         let (left, right) = first.timelineStart < second.timelineStart ? (first, second) : (second, first)

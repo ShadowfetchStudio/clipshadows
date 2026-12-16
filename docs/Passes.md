@@ -648,3 +648,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CleanupTests, LibraryTests, RecoveryTests, ReliabilityTests
 - **Files** Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/ProjectLibrary.swift, tests/LibraryTests.swift, tests/RecoveryTests.swift, tests/ReliabilityTests.swift
 - **Next** Repeat the copy-mode kill trials until one lands inside a write.
+
+## 066 · Open large timelines without a quadratic menu check · 2026-12-16 · PASS
+
+- **Problem** Every clip's context menu asked neighbor(of:) whether Move Earlier and Move Later apply, scanning the whole timeline per clip. Opening 5,000 clips spent 15-19 s in layout in the optimized build, a quarter of it in that check.
+- **Change** The lanes compute each track's earliest and latest start once and pass the two flags to each clip. neighbor(of:) still runs when the command is chosen.
+- **Evidence** Alternating optimized layout probes at 5,000 clips: first layout 18.67, 19.21, 15.24 s before and 5.60, 6.30, 5.24 s after. Seek plus layout median 311-328 ms before, 246-299 ms after (within noise). startBoundsAgreeWithNeighbors checks the flags against neighbor(of:) on random tracks.
+- **Checks** planner 15 tests passed (6.3s), focused 36 tests passed (13.3s), full 167 tests passed (8.2s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** ArrangementTests, InterfaceTests, TimelineTests
+- **Files** Sources/ClipShadows/ClipArrangement.swift, Sources/ClipShadows/TimelineView.swift, tests/TimelineTests.swift
+- **Next** Seeks still cost about 300 ms at 5,000 clips in SwiftUI updates across sub-pixel clip views. Draw dense lanes without a view per clip.

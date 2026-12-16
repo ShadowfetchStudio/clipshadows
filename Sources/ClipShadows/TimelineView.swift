@@ -248,17 +248,21 @@ private struct TimelineLanes: View, Equatable {
     }
 
     var body: some View {
+        let bounds = ClipProject.startBounds(of: state.clips)
         VStack(spacing: 0) {
             CaptionLane(store: store, state: state, viewport: viewport, height: unit * 0.78)
                 .frame(width: width, height: unit * 0.78)
             ForEach(Self.order, id: \.self) { lane in
                 let height = Self.laneHeight(lane, unit: unit)
+                let starts = bounds[lane]
                 ZStack(alignment: .leading) {
                     LaneFloor()
                     ForEach(state.clips.filter { $0.track == lane && viewport.visible($0.timelineStart, $0.timelineEnd) }) { clip in
                         ClipBlock(store: store, clip: clip, viewport: viewport, height: max(12, height - 6),
                                   thumbnails: thumbnails, waveforms: waveforms, selected: state.clipID == clip.id,
-                                  asset: store.media(for: clip.mediaId), busy: state.busy, fps: state.fps)
+                                  asset: store.media(for: clip.mediaId), busy: state.busy, fps: state.fps,
+                                  canMoveEarlier: starts.map { clip.timelineStart > $0.lowerBound } ?? false,
+                                  canMoveLater: starts.map { clip.timelineStart < $0.upperBound } ?? false)
                     }
                 }
                 .frame(width: width, height: height)
@@ -302,6 +306,8 @@ private struct ClipBlock: View {
     let asset: MediaAsset?
     let busy: Bool
     let fps: FrameRatePreset
+    let canMoveEarlier: Bool
+    let canMoveLater: Bool
     @State private var draft: TimelineClip?
 
     var body: some View {
@@ -432,9 +438,9 @@ private struct ClipBlock: View {
     @ViewBuilder private var clipMenu: some View {
         Button("Show in Inspector") { store.focus(clip); store.showInspector = true }
         Button("Move Earlier") { store.focus(clip); store.reorderSelected(forward: false) }
-            .disabled(store.project.neighbor(of: clip, forward: false) == nil)
+            .disabled(!canMoveEarlier)
         Button("Move Later") { store.focus(clip); store.reorderSelected(forward: true) }
-            .disabled(store.project.neighbor(of: clip, forward: true) == nil)
+            .disabled(!canMoveLater)
         Button("Duplicate") { store.selectClip(clip.id); store.duplicateSelectedClip() }
         if let asset, asset.hasAudio {
             if clip.track.isVideo {
