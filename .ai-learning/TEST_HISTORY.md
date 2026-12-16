@@ -1,5 +1,9 @@
 # Test history
 
+**ClipShadows 1.7.1 build 10 · source candidate · December 16, 2026.** [Round 3 evidence](CRUCIBLE_2026-12-16_R3.md). Public distribution remains blocked. No change to existing release downloads.
+
+Run `swift scripts/promote.swift --test` to repeat publication checks. The 1,000-swap trial and rejection cases passed.
+
 Full per-pass check results are in [docs/Passes.md](../docs/Passes.md) under **Checks**.
 
 | Date | Pass | Debug | Release | Notes |

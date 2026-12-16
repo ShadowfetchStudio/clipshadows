@@ -1,5 +1,9 @@
 # Session handoff
 
+**ClipShadows 1.7.1 build 10 · source candidate · December 16, 2026.** [Round 3 evidence](CRUCIBLE_2026-12-16_R3.md). Public distribution remains blocked. No change to existing release downloads.
+
+Build scripts now stage the complete Mac app before replacing the previous output in one filesystem operation. A mismatched bundle identifier stops replacement.
+
 ## 1.7.1 build 9 · 2026-12-16
 
 Merged `crucible/2026-12-16-r2` fast-forward into `main` and bumped version to `1.7.1` build `9` across `Resources/Info.plist`, `CHANGELOG.md`, and `README.md`. Packaged `ClipShadows-1.7.1.zip` (via `ditto -c -k --keepParent --norsrc --noextattr`) and `SHA256SUMS`, updated `/Applications/ClipShadows.app`, tagged `v1.7.1`, pushed `main` and `v1.7.1`, and published the GitHub release. Build remains Apple Development signed (team MJ53Q33F9P) and not notarized.

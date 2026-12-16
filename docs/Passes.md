@@ -698,3 +698,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** DeliveryTests, ReleaseTests
 - **Files** Resources/Info.plist
 - **Next** Push, confirm that the hosted CI run finishes, then sign with Developer ID and notarize.
+
+## 071 · Replace staged app without a missing output interval · 2026-12-16 · PASS
+
+- **Problem** Interrupted two-step moves could leave the build output absent.
+- **Change** Use exclusive rename or atomic swap after checking bundle identity.
+- **Evidence** Missing helper failed the focused test. A synthetic interruption left the old path absent between moves.
+- **Checks** planner 15 tests passed (6.3s), focused 22 tests passed (12.2s), full 176 tests passed (10.2s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 176 tests passed (52.7s)
+- **Regression** ReleaseTests
+- **Files** Resources/Info.plist, scripts/build-app.sh, scripts/promote.swift, tests/ReleaseTests.swift
+- **Next** Test distribution with Developer ID and notarization.

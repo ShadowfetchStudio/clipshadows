@@ -4,13 +4,15 @@
 
 # ClipShadows
 
+**Source candidate · 1.7.1 build 10** · [Crucible review](.ai-learning/CRUCIBLE_2026-12-16_R3.md). Existing downloads are unchanged.
+
 A native video editor for macOS 15 and later. Cut a sequence, mix voice and music, animate a picture-in-picture shot and edit captions in one Mac window. The app uses SwiftUI, AppKit, AVFoundation, Core Image and Speech. Projects stay on your Mac.
 
 ![ClipShadows editing the Blue Valley shot from Alpine Light in dark mode](docs/screenshots/editor.png)
 
 *The 1.2 editor with a four-second range selected. This content-area capture uses a frame from the sample composition in place of the hardware video layer. [Compare the compact workspace in both appearances](docs/StudioReview.md).*
 
-The source tree contains **1.7.1 build 9**. See the [Crucible Round 2 release review](.ai-learning/CRUCIBLE_2026-12-16_R2.md) (and [Round 1](.ai-learning/CRUCIBLE_2026-12-16.md)) for reliability, performance and release-build checks, and the [startup and accessibility review](.ai-learning/1.6-ProductExcellence.md) for earlier measurements.
+The source tree contains **1.7.1 build 10**. See the [Crucible Round 2 release review](.ai-learning/CRUCIBLE_2026-12-16_R2.md) (and [Round 1](.ai-learning/CRUCIBLE_2026-12-16.md)) for reliability, performance and release-build checks, and the [startup and accessibility review](.ai-learning/1.6-ProductExcellence.md) for earlier measurements.
 
 [Download · ClipShadows 1.7.1 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.7.1) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
 

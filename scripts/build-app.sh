@@ -14,14 +14,7 @@ output_dir="${CLIPSHADOWS_DIST:-$PWD/dist}"
 mkdir -p "$output_dir"
 stage="$(mktemp -d "$output_dir/.build-app.XXXXXXXX")"
 app="$stage/ClipShadows.app"
-previous="$stage/previous.app"
-cleanup() {
-    if [[ -d "$previous" && ! -e "$output_dir/ClipShadows.app" ]]; then
-        mv "$previous" "$output_dir/ClipShadows.app" || return 1
-    fi
-    rm -rf "$stage"
-}
-trap cleanup EXIT
+trap 'rm -rf "$stage"' EXIT
 
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 755 "$bin_dir/ClipShadows" "$app/Contents/MacOS/ClipShadows"
@@ -41,6 +34,5 @@ fi
 codesign --force --options runtime --sign "$identity" --entitlements Resources/ClipShadows.entitlements "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 
-if [[ -e "$output_dir/ClipShadows.app" ]]; then mv "$output_dir/ClipShadows.app" "$previous"; fi
-mv "$app" "$output_dir/ClipShadows.app"
+swift scripts/promote.swift "$app" "$output_dir/ClipShadows.app"
 echo "Built $output_dir/ClipShadows.app"

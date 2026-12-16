@@ -29,4 +29,14 @@ struct ReleaseTests {
         #expect(permissions["com.apple.security.get-task-allow"] == nil)
         #expect(permissions["com.apple.security.cs.disable-library-validation"] == nil)
     }
+
+    @Test func stagedBundlePublication() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/swift")
+        process.arguments = [root.appending(path: "scripts/promote.swift").path, "--test"]
+        try process.run()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
+    }
 }
