@@ -92,9 +92,11 @@ struct InspectorPane: View {
                     Adjustment("Speed", value: binding.speed, range: 0.25...4, reset: 1, format: .number("%.2f×"), step: 0.05)
                 }
                 if clip.track.isVideo {
-                    Picker("Transition", selection: binding.transitionIn) {
-                        ForEach(ClipTransition.allCases) { transition in
-                            Text(transition == .fadeToBlack ? "Fade In" : transition.rawValue).tag(transition)
+                    InspectorRow("Transition") {
+                        Picker("Transition", selection: binding.transitionIn) {
+                            ForEach(ClipTransition.allCases) { transition in
+                                Text(transition == .fadeToBlack ? "Fade In" : transition.rawValue).tag(transition)
+                            }
                         }
                     }
                     if clip.transitionIn != .cut {
@@ -114,24 +116,28 @@ struct InspectorPane: View {
                         store.seek(to: enabled ? max(clip.timelineStart, clip.timelineEnd - store.project.frameDuration) : clip.timelineStart)
                     })).help("Interpolate the transform between the first and last frames")
                     if clip.endTransform != nil {
-                        Picker("Keyframe", selection: $editingEnd) {
-                            Text("Start").tag(false)
-                            Text("End").tag(true)
-                        }.pickerStyle(.segmented)
+                        InspectorRow("Keyframe") {
+                            Picker("Keyframe", selection: $editingEnd) {
+                                Text("Start").tag(false)
+                                Text("End").tag(true)
+                            }.pickerStyle(.segmented).fixedSize()
+                        }
                         .onChange(of: editingEnd) { _, end in
                             store.pause()
                             store.seek(to: end ? max(clip.timelineStart, clip.timelineEnd - store.project.frameDuration) : clip.timelineStart)
                         }
                     }
-                    Picker("Framing", selection: Binding(get: { binding.wrappedValue.transform.fillMode }, set: { value in
-                        var copy = binding.wrappedValue
-                        copy.transform.fillMode = value
-                        copy.endTransform?.fillMode = value
-                        binding.wrappedValue = copy
-                    })) {
-                        Text("Fill").tag(FillMode.aspectFill)
-                        Text("Fit").tag(FillMode.aspectFit)
-                    }.pickerStyle(.segmented)
+                    InspectorRow("Framing") {
+                        Picker("Framing", selection: Binding(get: { binding.wrappedValue.transform.fillMode }, set: { value in
+                            var copy = binding.wrappedValue
+                            copy.transform.fillMode = value
+                            copy.endTransform?.fillMode = value
+                            binding.wrappedValue = copy
+                        })) {
+                            Text("Fill").tag(FillMode.aspectFill)
+                            Text("Fit").tag(FillMode.aspectFit)
+                        }.pickerStyle(.segmented).fixedSize()
+                    }
                     Adjustment("Scale", value: motion.scale, range: 0.1...3, reset: 1, format: .percent)
                     Adjustment("Position X", value: motion.panX, range: -1...1, reset: 0, format: .signedPercent)
                     Adjustment("Position Y", value: motion.panY, range: -1...1, reset: 0, format: .signedPercent)
@@ -263,8 +269,10 @@ struct InspectorPane: View {
                     }.padding(14)
                     Divider()
                     InspectorSection("Appearance", symbol: "textformat") {
-                        Picker("Style", selection: binding.style) {
-                            ForEach(CaptionStyle.allCases) { style in Text(style.title).tag(style) }
+                        InspectorRow("Style") {
+                            Picker("Style", selection: binding.style) {
+                                ForEach(CaptionStyle.allCases) { style in Text(style.title).tag(style) }
+                            }
                         }
                         Toggle("Uppercase", isOn: binding.isUppercased)
                         Adjustment("Size", value: binding.fontSize, range: 24...96, reset: 54, format: .number("%.0f pt"), step: 1)
@@ -283,6 +291,25 @@ struct InspectorPane: View {
     }
 }
 
+/// A titled menu or segmented control in the same label column as the slider rows.
+/// The picker keeps its own title for VoiceOver.
+struct InspectorRow<Control: View>: View {
+    let title: String
+    @ViewBuilder let control: Control
+
+    init(_ title: String, @ViewBuilder control: () -> Control) {
+        self.title = title; self.control = control()
+    }
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Text(title).frame(width: 66, alignment: .leading).accessibilityHidden(true)
+            control.labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(.callout)
+    }
+}
+
 struct InspectorSection<Content: View>: View {
     let title: String
     let symbol: String
@@ -295,7 +322,8 @@ struct InspectorSection<Content: View>: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
+        // Leading alignment keeps toggles and menus on the same edge as the slider rows.
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Button { expanded.toggle() } label: {
                     HStack(spacing: 8) {

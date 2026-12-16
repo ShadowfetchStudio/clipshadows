@@ -658,3 +658,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ArrangementTests, InterfaceTests, TimelineTests
 - **Files** Sources/ClipShadows/ClipArrangement.swift, Sources/ClipShadows/TimelineView.swift, tests/TimelineTests.swift
 - **Next** Seeks still cost about 300 ms at 5,000 clips in SwiftUI updates across sub-pixel clip views. Draw dense lanes without a view per clip.
+
+## 067 · Inspector controls line up with their rows · 2026-12-16 · PASS
+
+- **Problem** At the minimum window width the Transition menu and the Keyframe and Framing segmented controls sat centered in the inspector, away from the label column the sliders use. The caption Style menu used the same layout.
+- **Change** Menus and segmented controls share the 66-point label column of the slider rows, and inspector sections align leading. Each picker keeps its own title for VoiceOver.
+- **Evidence** Offscreen renders at 1040 x 620 and the standard size, light and dark, show Transition, Keyframe and Framing aligned with Duration, Length and Scale. The caption inspector is not in the render set. InterfaceTests passed (13 tests).
+- **Checks** planner 15 tests passed (6.6s), focused 36 tests passed (15.3s), full 167 tests passed (10.2s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** InterfaceTests
+- **Files** Sources/ClipShadows/InspectorPane.swift
+- **Next** A person checks the caption inspector and the VoiceOver reading order.
