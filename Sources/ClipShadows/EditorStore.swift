@@ -101,9 +101,13 @@ final class EditorStore: ObservableObject {
             errorBanner = "Couldn’t open the library. \(error.localizedDescription)"
             return
         }
-        if let ledger = library?.staging {
+        if let library {
             let media = mediaDir
-            launchCleanup = Task.detached(priority: .utility) { ledger.sweep(media: media) }
+            launchCleanup = Task.detached(priority: .utility) {
+                var sweep = library.staging.sweep(media: media)
+                sweep.removed += library.removeInterruptedSaves()
+                return sweep
+            }
         }
         undoManager.groupsByEvent = false
         undoManager.levelsOfUndo = 100

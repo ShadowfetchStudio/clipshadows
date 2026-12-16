@@ -132,7 +132,22 @@ struct ProjectLibrary: Sendable {
         try validate(project)
         let bytes = try Self.encoded(project)
         let url = projectURL(project.id)
-        try bytes.write(to: url, options: .withoutOverwriting)
+        // Publish only a complete file, and never over an existing one. A full disk used to leave
+        // an empty project behind. A crash while writing leaves a hidden `<file>.sb-…` copy that
+        // launch removes later, not a partial project.
+        let staging = url.appendingPathExtension("sb-create-\(UUID().uuidString)")
+        do {
+            try bytes.write(to: staging, options: .withoutOverwriting)
+            guard renamex_np(staging.path, url.path, UInt32(RENAME_EXCL)) == 0 else {
+                let code = errno
+                if code == EEXIST { throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: url.path]) }
+                throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: url.path,
+                                                               NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)])
+            }
+        } catch {
+            try? fm.removeItem(at: staging)
+            throw error
+        }
         return Revision(project: project, url: url, bytes: bytes)
     }
 
@@ -165,6 +180,32 @@ struct ProjectLibrary: Sendable {
             try bytes.write(to: revision.url, options: .atomic)
         }
         return Revision(project: project, url: revision.url, bytes: bytes)
+    }
+
+    /// An atomic save writes a hidden temporary copy beside the file and renames it into place.
+    /// A crash between the two leaves `<file>.sb-…` behind. Remove those once they are `age`
+    /// old, so a save still running in another editor is never touched. Only temporary copies
+    /// of project files and the launch pointer qualify.
+    func removeInterruptedSaves(now: Date = .now, age: TimeInterval = 3_600) -> [URL] {
+        func isProjectFile(_ name: String) -> Bool {
+            let primary = name.hasSuffix(".previous") ? String(name.dropLast(9)) : name
+            return primary.hasSuffix(".json") && UUID(uuidString: String(primary.dropLast(5))) != nil
+        }
+        let legacy = ["project.json", "project.json.previous", "current.txt"]
+        var removed: [URL] = []
+        for (folder, owned) in [(projects, isProjectFile), (directory, { legacy.contains($0) })] {
+            for name in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? [] {
+                guard let marker = name.range(of: ".sb-"), owned(String(name[..<marker.lowerBound])) else { continue }
+                let url = folder.appending(path: name, directoryHint: .notDirectory)
+                guard let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey,
+                                                                   .contentModificationDateKey]),
+                      info.isRegularFile == true, info.isSymbolicLink != true,
+                      let modified = info.contentModificationDate, now.timeIntervalSince(modified) >= age,
+                      (try? fm.removeItem(at: url)) != nil else { continue }
+                removed.append(url)
+            }
+        }
+        return removed
     }
 
     func recoveryProject(for url: URL) throws -> ClipProject {

@@ -638,3 +638,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CleanupTests, ExportTests, RangeTests
 - **Files** Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/VideoCompositor.swift, tests/ExportTests.swift
 - **Next** Find what stops the reader. If the stress test stalls again, keep the project with CS_STRESS_KEEP and shrink it with replayExport.
+
+## 065 · Crashes and full disks leave no partial or stray project files · 2026-12-16 · PASS
+
+- **Problem** Killing the app during a save left the hidden temporary copy beside the project for good (6 of 24 SIGKILL trials). Creating a project (New, Save a Copy, package import) wrote in place, so a full disk left a 0-byte file listed as Unreadable project, and a crash during the write could leave a truncated one.
+- **Change** Create writes a hidden sibling and publishes it with an exclusive rename, removing it on failure. Launch cleanup removes temporary copies of project files and the launch pointer once they are an hour old, and leaves recent ones, links and other names alone.
+- **Evidence** launchRemovesSaveLeftoversFromACrash failed before (nothing removed). fullDiskCopyLeavesNoPartialProject on a real 4 MB volume failed before with an unreadable project and passes after. Leftovers from the real crash trials, aged past an hour, were removed and every project reopened. Six kills during repeated copies all reopened valid projects.
+- **Checks** planner 15 tests passed (6.4s), focused 18 tests passed (22.5s), full 166 tests passed (13.2s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** CleanupTests, LibraryTests, RecoveryTests, ReliabilityTests
+- **Files** Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/ProjectLibrary.swift, tests/LibraryTests.swift, tests/RecoveryTests.swift, tests/ReliabilityTests.swift
+- **Next** Repeat the copy-mode kill trials until one lands inside a write.
