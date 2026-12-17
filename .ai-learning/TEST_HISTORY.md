@@ -1,5 +1,7 @@
 # Test history
 
+**Round 5 · 1.7.1 build 10** · [Review](CRUCIBLE_2026-12-16_R5.md). Repeated project tests checked reopen, relink, export refusal and decoded tail frames across 13,333 clips.
+
 The release regression exercises five additional invalid staging cases. See [round 4](CRUCIBLE_2026-12-16_R4.md) for the staging checks and open risks.
 
 **ClipShadows 1.7.1 build 10 · source candidate · December 16, 2026.** [Round 4 evidence](CRUCIBLE_2026-12-16_R4.md). Public distribution remains blocked. No change to existing release downloads.

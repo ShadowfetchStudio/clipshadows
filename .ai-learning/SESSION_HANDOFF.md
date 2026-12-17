@@ -1,5 +1,7 @@
 # Session handoff
 
+**Round 5 · 1.7.1 build 10** · [Review](CRUCIBLE_2026-12-16_R5.md). Repeated project tests checked reopen, relink, export refusal and decoded tail frames across 13,333 clips.
+
 [Continuous review](LEARNING_LOOP.md) · Run `python3 -B .ai-learning/loop.py` for the current priorities, evidence and next experiments.
 
 The release regression exercises five additional invalid staging cases. See [round 4](CRUCIBLE_2026-12-16_R4.md) for the staging checks and open risks.

@@ -4,7 +4,7 @@
 
 # ClipShadows
 
-**Source candidate · 1.7.1 build 10** · [Crucible review](.ai-learning/CRUCIBLE_2026-12-16_R4.md). Existing downloads are unchanged.
+**Source candidate · 1.7.1 build 10** · [Crucible review](.ai-learning/CRUCIBLE_2026-12-16_R5.md). Existing downloads are unchanged.
 
 A native video editor for macOS 15 and later. Cut a sequence, mix voice and music, animate a picture-in-picture shot and edit captions in one Mac window. The app uses SwiftUI, AppKit, AVFoundation, Core Image and Speech. Projects stay on your Mac.
 
@@ -167,4 +167,4 @@ ClipShadows is free and open source, released under the [MIT License](LICENSE).
 
 ## Continuous quality review
 
-[Testing history and next experiments](.ai-learning/LEARNING_LOOP.md) · [Round 4 findings](.ai-learning/CRUCIBLE_2026-12-16_R4.md). Run `python3 -B .ai-learning/loop.py` to review open risks before contributing.
+[Testing history and next experiments](.ai-learning/LEARNING_LOOP.md) · [Round 5 findings](.ai-learning/CRUCIBLE_2026-12-16_R5.md). Run `python3 -B .ai-learning/loop.py` to review open risks before contributing.

@@ -1,5 +1,7 @@
 # Known issues
 
+**Round 5 · 1.7.1 build 10** · [Review](CRUCIBLE_2026-12-16_R5.md). Interrupted finalization and ambiguous duplicate filenames remain untested here.
+
 Updated by Crucible Round 2 on 2026-12-16 ([Round 2 report](CRUCIBLE_2026-12-16_R2.md), [Round 1 report](CRUCIBLE_2026-12-16.md)). See the [precision review](../docs/PrecisionReview.md) for tested boundaries.
 
 1. **One writer per project.** Cooperating local saves lock before checking the current revision. Other tools can ignore that lock. There is no edit merging. Explicit Save, switch and quit can still wait for slow storage.

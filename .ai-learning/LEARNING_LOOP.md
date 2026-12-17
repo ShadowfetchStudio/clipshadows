@@ -13,7 +13,7 @@ Run `python3 -B .ai-learning/loop.py` from the project root to see the next expe
 
 ## How results change the next run
 
-A blocker remains first until a matched pass addresses it. A numerical change in the wrong direction prompts a repeat under matched conditions. It does not prove a regression by itself. A changed metric, unit, direction or fixture suppresses the delta. Use a new fixture label for a different workload, test duration, sample size, host class or profile. Do not remove or rename a case to clear its history. Keep skipped cases pending. Only humans assign product and release scores.
+Each blocked fixture stays visible until a measured pass matches its metric, unit, direction and fixture. A pass on a second fixture cannot clear the first. Use the listed round and note to recover the original conditions. A numerical change in the wrong direction prompts a repeat under matched conditions. It does not prove a regression by itself. A changed metric, unit, direction or fixture suppresses the delta. Use a new fixture label for a different workload, test duration, sample size, host class or profile. Do not remove or rename a case to clear its history. Keep skipped cases pending. Only humans assign product and release scores.
 
 ## Five experiments from round 4
 
@@ -26,3 +26,15 @@ A blocker remains first until a matched pass addresses it. A numerical change in
 | Certification | Export a selected range with variable-frame-rate media on the minimum supported OS. | Decode first and last frames and compare audio boundaries after copying the movie. |
 
 [Round 4 evidence](CRUCIBLE_2026-12-16_R4.md) · [Append-only observations](experiments.jsonl) · [Open work](IMPROVEMENT_BACKLOG.md)
+
+## Five experiments from round 5
+
+[Evidence and remaining risks](CRUCIBLE_2026-12-16_R5.md). Run the ranked plan first to see any earlier blockers.
+
+| Pass | Next experiment | Decision check |
+| --- | --- | --- |
+| Destruction | Cancel an export while the last frame is being written to an existing destination. | Hash the original movie before and after cancellation and inspect temporary output. |
+| Reconstruction | Try relinking a project to two sources with the same basename but different frame rates. | Require an explicit choice on ambiguity and check undo restores every source reference. |
+| Acceleration | Separate project parsing from waveform and thumbnail regeneration during cold and cached reopen. | Keep decoded tail color and audio assertions and reject higher peak memory for a marginal speedup. |
+| Refinement | Hide the timeline with a selected marker and navigate back by keyboard after a search. | Check the playhead, selection and spoken marker name before and after reopening. |
+| Certification | Export a variable-rate source around a one-frame trim on the oldest supported system. | Compare the first and last decoded frame and audio duration against a reference. |

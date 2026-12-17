@@ -1,5 +1,7 @@
 # Improvement backlog
 
+**Round 5 · 1.7.1 build 10** · [Review](CRUCIBLE_2026-12-16_R5.md). [Five follow-up experiments](LEARNING_LOOP.md) include a decision check for each pass. Interrupted finalization and ambiguous duplicate filenames remain untested here.
+
 [Continuous review](LEARNING_LOOP.md) · Run `python3 -B .ai-learning/loop.py` for the current priorities, evidence and next experiments.
 
 Ordered by value. Verify each against the code before starting.

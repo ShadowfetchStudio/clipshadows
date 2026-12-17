@@ -1,5 +1,7 @@
 # Learnings
 
+**Round 5 · 1.7.1 build 10** · [Review](CRUCIBLE_2026-12-16_R5.md). Repeated project tests checked reopen, relink, export refusal and decoded tail frames across 13,333 clips.
+
 [Continuous review](LEARNING_LOOP.md) · Run `python3 -B .ai-learning/loop.py` for the current priorities, evidence and next experiments.
 
 - `AVAssetTrack.timeRange` of a picture track can be shorter than the asset duration that becomes `MediaAsset.duration`. Never scale the intersection to the full clip length. Place it at its offset and hold the nearest frame (pass 024).

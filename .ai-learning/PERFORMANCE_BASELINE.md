@@ -1,5 +1,7 @@
 # Performance baseline
 
+**Round 5 · 1.7.1 build 10** · [Review](CRUCIBLE_2026-12-16_R5.md). See the minute samples, app process scans and action timings under Acceleration and Refinement.
+
 ## Cycle 2 (1.0.0 at 5fa43c6 → 1.1.0), 2026-12-15
 
 Measured on the same arm64 Mac (macOS 27.2, Swift 6.4) with `scratchpad/clip2/perf/measure.swift`: each Release binary runs inside a copy of the app with the test bundle ID `com.shadowfetch.clipshadows.perftest` and an empty temporary `CLIPSHADOWS_ROOT`. First window = process spawn to the first on-screen layer-0 window of that pid wider than 400 pt (`CGWindowListCopyWindowInfo` polled every 2 ms). Idle CPU = CPU time from 5 to 15 s after the window appeared. Memory = `ri_phys_footprint` at 15 s. Other agents were building on this Mac, so runs alternate old and new builds.
