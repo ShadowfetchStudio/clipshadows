@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+The release regression exercises five additional invalid staging cases. Incomplete staged apps are rejected before replacement. [Verification](.ai-learning/CRUCIBLE_2026-12-16_R4.md).
+
 ## 1.7.1 · Build 10 — 2026-12-16 (source candidate)
 
-Build scripts now stage the complete Mac app before replacing the previous output in one filesystem operation. A mismatched bundle identifier stops replacement. See the [Crucible review](.ai-learning/CRUCIBLE_2026-12-16_R3.md).
+Build scripts now stage the complete Mac app before replacing the previous output in one filesystem operation. A mismatched bundle identifier stops replacement. See the [Crucible review](.ai-learning/CRUCIBLE_2026-12-16_R4.md).
 
 ## 1.7.1 · Build 9 — 2026-12-16
 

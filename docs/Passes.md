@@ -708,3 +708,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ReleaseTests
 - **Files** Resources/Info.plist, scripts/build-app.sh, scripts/promote.swift, tests/ReleaseTests.swift
 - **Next** Test distribution with Developer ID and notarization.
+
+## 072 · Preserve the prior app when the staged executable is invalid · 2026-12-17 · PASS
+
+- **Problem** A matching property list alone was accepted for replacement.
+- **Change** Validate the executable before replacing the bundle.
+- **Evidence** The original helper swapped a metadata-only stage into place. Invalid stages now leave the existing fixture intact.
+- **Checks** planner 15 tests passed (6.3s), focused 2 tests passed (13.2s), full 176 tests passed (30.4s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s)
+- **Regression** ReleaseTests
+- **Files** scripts/promote.swift
+- **Next** Exercise a downloaded app upgrade in a clean account.
