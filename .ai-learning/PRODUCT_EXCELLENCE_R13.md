@@ -18,6 +18,12 @@ Use the same starting state and success condition across revisions. Record compl
 
 Rendering separately took 358.1 → 378.9 ms for a new edit and 256.4 → 253.6 ms on return. New-edit rendering was 5.8% slower in this sample. Repeat with an idle machine before attributing the change to this build. None of the five jobs measures finding a previous export.
 
+### Timing repeat
+
+After recording and streaming finished, I ran the same optimized workflow 12 times per revision, alternating which revision went first. All 24 trials passed. Median new-edit render time changed from 550.6 to 466.9 ms, with build 18 faster in 7 pairs. Returning render time changed from 284.4 to 310.2 ms, with build 18 faster in 5 pairs. The direction changed from the first sample. Neither a repeatable regression nor a speedup is established.
+
+New-edit range selection and export setup took 2.45 → 2.40 ms at the median, but peaked at 351.2 → 873.3 ms. Both maxima occurred in pair 11. The benchmark calls HardwareExporter directly after setup. It excludes saving the Finder shortcut and opening Finder. Run a separate trace for selection, export settings and persistence before assigning a cause. The Mac was still uploading another build.
+
 ## Evidence and points
 
 Feature count earns 0 points. Give each score a reason and a reproducible reference.

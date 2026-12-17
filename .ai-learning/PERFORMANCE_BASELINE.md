@@ -1,5 +1,9 @@
 # Performance baseline
 
+[Round 13 · 24 repeated trials](PRODUCT_EXCELLENCE_R13.md) · After recording and streaming finished, I ran the same optimized workflow 12 times per revision, alternating which revision went first. All 24 trials passed. Median new-edit render time changed from 550.6 to 466.9 ms, with build 18 faster in 7 pairs. Returning render time changed from 284.4 to 310.2 ms, with build 18 faster in 5 pairs. The direction changed from the first sample. Neither a repeatable regression nor a speedup is established.
+
+New-edit range selection and export setup took 2.45 → 2.40 ms at the median, but peaked at 351.2 → 873.3 ms. Both maxima occurred in pair 11. The benchmark calls HardwareExporter directly after setup. It excludes saving the Finder shortcut and opening Finder. Run a separate trace for selection, export settings and persistence before assigning a cause. The Mac was still uploading another build.
+
 **Round 12 · 1.7.1 build 17** · [Review](CRUCIBLE_2026-12-17_R12.md). Across three runs each, app-side work for each core job took under 1 ms except import (7.9 to 34.0 ms) and first Find (up to 20.0 ms). A 2-second ProRes range rendered in 224 to 902 ms under shared load. A returning export now takes 7 steps instead of 9.
 
 **Round 11 · 1.7.1 build 16** · [Review](CRUCIBLE_2026-12-17_R11.md). Pass 82 took 11.2 seconds for the focused command, 34.5 seconds for debug and 106.1 seconds for release including compilation.
