@@ -1,5 +1,7 @@
 # Test history
 
+**Round 11 · 1.7.1 build 16** · [Review](CRUCIBLE_2026-12-17_R11.md). The first validation caught a second stale build number in the README. After correction, 15 planner checks, 29 focused tests and 187 debug and release tests each passed. The release suite treated warnings as errors.
+
 **Round 10 · 1.7.1 build 15** · [Review](CRUCIBLE_2026-12-17_R10.md). The planner passed 15 tests, the focused suites passed 28 and debug and release passed 186 each. Pass 79 failed because the release notes still named build 14. Resource and diff checks passed.
 
 **Round 9 · 1.7.1 build 14** · [Review](CRUCIBLE_2026-12-17_R9.md). The planner passed 15 tests, the focused suites passed 26 and debug and release passed 181 each. Resource and diff checks passed.

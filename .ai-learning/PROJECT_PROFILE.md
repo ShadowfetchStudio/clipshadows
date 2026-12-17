@@ -1,5 +1,7 @@
 # Project profile
 
+**Round 11 · 1.7.1 build 16** · [Review](CRUCIBLE_2026-12-17_R11.md). When a volume cannot swap files atomically, ClipShadows asks for a new export name and leaves the existing export intact.
+
 **Round 10 · 1.7.1 build 15** · [Review](CRUCIBLE_2026-12-17_R10.md). On APFS, ClipShadows publishes an export in one atomic step and confirms that the file it replaced was the earlier export. If another file took that name during saving, it goes back and the export stops.
 
 **Round 9 · 1.7.1 build 14** · [Review](CRUCIBLE_2026-12-17_R9.md). ClipShadows verifies the destination folder before publishing a movie or subtitles. If the path now points to another folder, the export stops and tells you how to retry.

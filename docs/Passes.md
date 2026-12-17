@@ -798,3 +798,23 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ExportTests, ReleaseTests
 - **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
 - **Next** Close the same window on exFAT and HFS+ volumes, which cannot swap names atomically.
+
+## 081 · Keep earlier exports on volumes without atomic swap · 2026-12-17 · FAIL
+
+- **Problem** Unverified replacement was allowed without swap support
+- **Change** Require a new file name on these volumes
+- **Evidence** Two assertions failed under forced unsupported swap
+- **Checks** planner 15 tests passed (6.3s), focused 29 tests failed (13.2s)
+- **Regression** ExportTests, ReleaseTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
+- **Next** Test a physical drive during export and failed rollback
+
+## 082 · Verify build 16 and preserve exports on unsupported volumes · 2026-12-17 · PASS
+
+- **Problem** The version in the release guide still named build 15
+- **Change** Synchronize the guide and rerun replacement coverage
+- **Evidence** ReleaseTests caught the stale build and the simulated volume regression now passes
+- **Checks** planner 15 tests passed (6.3s), focused 29 tests passed (11.2s), full 187 tests passed (34.5s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 187 tests passed (106.1s)
+- **Regression** ExportTests, ReleaseTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
+- **Next** Test a physical drive during export and failed rollback

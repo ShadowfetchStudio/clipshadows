@@ -29,6 +29,20 @@ struct ExportTests {
         #expect(try Data(contentsOf: target) == text)
     }
 
+    @Test func unsupportedSwapCannotReplaceAnotherSave() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let file = fixture.root.appending(path: "cut.srt")
+        let prior = Data("previous".utf8)
+        try prior.write(to: file)
+        var destination = try ExportDestination(url: file, replace: true)
+        destination.disableSwap = true
+        let text = Data("new captions".utf8)
+        try text.write(to: destination.staging)
+        #expect(throws: EditorError.self) { try destination.commitSubtitles(expected: text) }
+        #expect(try Data(contentsOf: file) == prior)
+    }
+
     @Test func destinationRenamedAfterFinalCheckIsNotReplaced() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

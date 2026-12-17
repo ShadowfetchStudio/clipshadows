@@ -1,0 +1,39 @@
+# ClipShadows · ShadowCode Product Excellence Score
+
+**Hypothesis** — Can an editor capture and retrieve a moment without losing focus?
+
+Baseline `1967c95` to 1.7.1 build 16. [Measurements and limitations](CRUCIBLE_2026-12-17_R11.md).
+
+## Five workflows
+
+Use the same starting state and success condition across revisions. Record completion, actions, context switches, elapsed time, mistakes and recovery in each cell or linked run log.
+
+| Task | New before | New after | Returning before | Returning after |
+| --- | --- | --- | --- | --- |
+| Start an edit | pending | pending | pending | pending |
+| Mark and name a frame | pending | pending | pending | pending |
+| Find that frame during review | pending | pending | pending | pending |
+| Refine and undo a cut | pending | pending | pending | pending |
+| Export the chosen range | pending | pending | pending | pending |
+
+## Evidence and points
+
+Feature count earns 0 points. Give each score a reason and a reproducible reference.
+
+| Category | Cap | Before | Before evidence | After | After evidence |
+| --- | ---: | ---: | --- | ---: | --- |
+| Workflow efficiency | 25 | pending | | pending | |
+| Usability | 20 | pending | | pending | |
+| Reliability | 15 | 13 | Round 10 baseline | 14 | When a volume cannot swap files atomically, ClipShadows asks for a new export name and leaves the existing export intact. |
+| Performance | 15 | 4 | Prior launch samples | 4 | No matched improvement established |
+| Visual craftsmanship | 10 | pending | | pending | |
+| Distinctive value | 10 | pending | | pending | |
+| Accessibility | 5 | 1 | Named controls | 1 | Repeated AX checks, full keyboard and speech pending |
+
+## Review record
+
+[Final Cut Pro](https://support.apple.com/en-gb/guide/final-cut-pro/ver1632ec4a/mac) exposes sharing progress while editing continues. The existing Checking movie step now verifies a decodable end before Movie saved appears. A timed comparison remains pending.
+
+- Engineering evidence comes from [Round 11](CRUCIBLE_2026-12-17_R11.md). The unsupported volume was simulated. Physical disconnect during encoding and failure of the APFS rollback itself still need coverage.
+- Design sample covers one repeated interaction. Search media already had focus before Command-F, so the shortcut remains inconclusive.
+- Clean-account and returning-user timing for all five jobs, appearance review and comparative evidence remain pending. The product score stays partial.

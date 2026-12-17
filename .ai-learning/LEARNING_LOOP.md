@@ -1,5 +1,7 @@
 # ClipShadows continuous review
 
+**Round 11 · 1.7.1 build 16** · [Review](CRUCIBLE_2026-12-17_R11.md). Interrupt rollback on a disposable volume and verify staged content survives cleanup. Both the earlier file and the new export must remain recoverable.
+
 **Round 10 · 1.7.1 build 15** · [Review](CRUCIBLE_2026-12-17_R10.md). Repeat the rename race on exFAT and HFS+ volumes, which cannot swap names atomically. Keep the newer file and the staged export, and never let cleanup remove a displaced file.
 
 **Round 9 · 1.7.1 build 14** · [Review](CRUCIBLE_2026-12-17_R9.md). Repeat on a disposable external volume while rendering is in progress. Verify no file is published into a replacement path and the prior export survives.

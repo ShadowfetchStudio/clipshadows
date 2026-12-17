@@ -9,6 +9,7 @@ struct ExportDestination {
     let existing: URLResourceValues?
     private let folder: FolderIdentity
     /// Test seam. Runs after the last check and immediately before publication.
+    var disableSwap = false
     var beforePublication: (@Sendable () throws -> Void)?
 
     private struct FolderIdentity: Equatable {
@@ -128,12 +129,8 @@ struct ExportDestination {
             guard Self.same(try Self.metadata(at: final), existing) else {
                 throw EditorError("The destination changed during export. Choose another file.")
             }
-            guard renaming.volumeSupportsSwapRenaming == true else {
-                // FAT, exFAT, HFS+ and some network volumes cannot swap two names atomically.
-                // The checks above still run, but a change in the next instant goes unseen.
-                try beforePublication?()
-                _ = try fm.replaceItemAt(final, withItemAt: staging)
-                return
+            guard !disableSwap, renaming.volumeSupportsSwapRenaming == true else {
+                throw EditorError("This volume cannot safely replace an existing export. Choose a new file name.")
             }
             try adoptAttributes()
             try beforePublication?()
