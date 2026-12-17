@@ -1,5 +1,7 @@
 # ClipShadows continuous review
 
+**Round 8 · 1.7.1 build 13** · [Review](CRUCIBLE_2026-12-17_R8.md). Repeat the combined screenshot and export workload under a sanitizer. Preserve a symbolicated trace on any failure and verify original output after interruption.
+
 **Round 7 · 1.7.1 build 12** · [Review](CRUCIBLE_2026-12-17_R7.md). Disconnect a disposable volume after the last sample but before publication. Reject an unverifiable result and preserve the previous file and recovery options.
 
 **Round 6 · 1.7.1 build 11** · [Review](CRUCIBLE_2026-12-17_R6.md). Interrupt a generated movie after writing its header and before the final sample. Require a decodable final frame and unchanged destination bytes on rejection.

@@ -1,5 +1,7 @@
 # Known issues
 
+**Round 8 · 1.7.1 build 13** · [Review](CRUCIBLE_2026-12-17_R8.md). The initial signal 11 has no confirmed cause. Disconnected drives, relinking and the interval between verification and replacement still require testing.
+
 **Round 7 · 1.7.1 build 12** · [Review](CRUCIBLE_2026-12-17_R7.md). One end-frame check cannot detect every corrupt sample. A disconnected volume during replacement and ambiguous relinks need further trials.
 
 **Round 6 · 1.7.1 build 11** · [Review](CRUCIBLE_2026-12-17_R6.md). A nonempty but truncated movie could still pass the file check. Power loss during replacement and ambiguous relinks remain unverified.

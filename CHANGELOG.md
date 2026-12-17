@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.7.1 · Build 13 — 2026-12-17 (source candidate)
+
+Both SRT and WebVTT exports compare the bytes on disk with the serialized captions before replacing a file. [Round 8 results and open checks](.ai-learning/CRUCIBLE_2026-12-17_R8.md).
+
 Repeated project tests checked reopen, relink, export refusal and decoded tail frames across 13,333 clips. [Round 5 results and open checks](.ai-learning/CRUCIBLE_2026-12-16_R5.md).
 
 Added a [continuous review](.ai-learning/LEARNING_LOOP.md) with measured baselines, five prioritized experiments and automated checks for missing evidence and stale updates.

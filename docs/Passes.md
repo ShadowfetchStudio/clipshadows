@@ -748,3 +748,23 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CleanupTests, ExportTests, RangeTests
 - **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
 - **Next** Exercise a removable drive disconnection during final validation.
+
+## 076 · Verify subtitle contents before replacement · 2026-12-17 · FAIL
+
+- **Problem** A swapped SRT or VTT passed the nonempty staging check and replaced the original.
+- **Change** Compare staged bytes to serialized cues, then recheck file identity before committing.
+- **Evidence** The original test failed four checks. Cover identical-size substitutions and correct retries for both formats.
+- **Checks** planner 15 tests passed (6.3s), focused 25 tests passed (20.3s), full failed (9.1s)
+- **Regression** CleanupTests, ExportTests, RangeTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
+- **Next** Disconnect an external test volume during validation and verify relink and cleanup.
+
+## 077 · Separate screenshot rendering from subtitle validation · 2026-12-17 · PASS
+
+- **Problem** A swapped SRT or VTT passed the nonempty staging check and replaced the original.
+- **Change** Compare staged bytes to serialized cues, then recheck file identity before committing.
+- **Evidence** The first full run exited with signal 11 during interface testing. Standalone rendering passed in 22.197 seconds. Cover identical-size substitutions and correct retries for both formats.
+- **Checks** planner 15 tests passed (6.4s), focused 25 tests passed (8.1s), full 180 tests passed (9.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 180 tests passed (56.0s)
+- **Regression** CleanupTests, ExportTests, RangeTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
+- **Next** Disconnect an external test volume during validation and verify relink and cleanup.

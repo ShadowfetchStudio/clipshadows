@@ -240,4 +240,23 @@ struct ExportTests {
         #expect(throws: (any Error).self) { try HardwareExporter.exportSubtitles([cue], to: url) }
         #expect(try Data(contentsOf: url) == newer)
     }
+
+    @Test func rejectsUnverifiedSubtitleReplacement() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        for ext in ["srt", "vtt"] {
+            let url = fixture.root.appending(path: "keep.\(ext)")
+            let original = Data("prior".utf8)
+            try original.write(to: url)
+            let export = try ExportDestination(url: url, replace: true)
+            try Data("wrong".utf8).write(to: export.staging)
+            #expect(throws: EditorError.self) { try export.commit() }
+            let expected = Data("right".utf8)
+            #expect(throws: EditorError.self) { try export.commitSubtitles(expected: expected) }
+            #expect(try Data(contentsOf: url) == original)
+            try expected.write(to: export.staging)
+            try export.commitSubtitles(expected: expected)
+            #expect(try Data(contentsOf: url) == expected)
+        }
+    }
 }

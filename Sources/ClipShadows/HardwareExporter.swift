@@ -65,6 +65,21 @@ struct ExportDestination {
         try commit(verified: snapshot)
     }
 
+    func commitSubtitles(expected: Data) throws {
+        try Task.checkCancellation()
+        let snapshot = try Self.metadata(at: staging)
+        guard ["srt", "vtt"].contains(final.pathExtension.lowercased()),
+              !expected.isEmpty, snapshot.fileSize == expected.count else {
+            throw EditorError("Check the subtitle file and its extension before saving.")
+        }
+        let handle = try FileHandle(forReadingFrom: staging)
+        defer { try? handle.close() }
+        guard try handle.read(upToCount: expected.count + 1) == expected else {
+            throw EditorError("The subtitle file changed during export. Export again.")
+        }
+        try commit(verified: snapshot)
+    }
+
     func commit(verified: URLResourceValues? = nil) throws {
         try Task.checkCancellation()
         let fm = FileManager.default
@@ -78,10 +93,10 @@ struct ExportDestination {
             guard staged.fileSize == verified.fileSize,
                   staged.contentModificationDate == verified.contentModificationDate,
                   staged.fileResourceIdentifier?.isEqual(verified.fileResourceIdentifier) == true else {
-                throw EditorError("The movie changed during validation. Export again.")
+                throw EditorError("The export changed during validation. Export again.")
             }
-        } else if !["srt", "vtt"].contains(final.pathExtension.lowercased()) {
-            throw EditorError("Check the rendered movie before saving it.")
+        } else {
+            throw EditorError("Check the export before saving it.")
         }
         if let existing {
             let now = try Self.metadata(at: final)
@@ -375,8 +390,9 @@ enum HardwareExporter {
         let cleanup = StagingLedger.cleanupAction(for: destination.staging, ledger: ledger)
         defer { cleanup() }
         let text = try SubtitleFile.serialize(captions, as: format)
-        try Data(text.utf8).write(to: destination.staging, options: .withoutOverwriting)
-        try destination.commit()
+        let data = Data(text.utf8)
+        try data.write(to: destination.staging, options: .withoutOverwriting)
+        try destination.commitSubtitles(expected: data)
     }
 }
 
