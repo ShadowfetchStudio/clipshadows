@@ -1,5 +1,7 @@
 # Known issues
 
+**Round 7 · 1.7.1 build 12** · [Review](CRUCIBLE_2026-12-17_R7.md). One end-frame check cannot detect every corrupt sample. A disconnected volume during replacement and ambiguous relinks need further trials.
+
 **Round 6 · 1.7.1 build 11** · [Review](CRUCIBLE_2026-12-17_R6.md). A nonempty but truncated movie could still pass the file check. Power loss during replacement and ambiguous relinks remain unverified.
 
 **Round 5 · 1.7.1 build 10** · [Review](CRUCIBLE_2026-12-16_R5.md). Interrupted finalization and ambiguous duplicate filenames remain untested here.

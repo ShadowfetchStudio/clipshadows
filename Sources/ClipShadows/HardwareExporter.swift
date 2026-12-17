@@ -34,7 +34,38 @@ struct ExportDestination {
         staging = url.deletingLastPathComponent().appendingPathComponent(".clipshadows-\(UUID())\(ext)")
     }
 
-    func commit() throws {
+    func commitMovie(expectedSize: CGSize, duration: Double, frameRate: Int, requiresAudio: Bool) async throws {
+        try Task.checkCancellation()
+        let snapshot = try Self.metadata(at: staging)
+        let asset = AVURLAsset(url: staging)
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let renderedLength = try await asset.load(.duration)
+        guard let track = tracks.first, try await track.load(.naturalSize) == expectedSize,
+              abs(renderedLength.seconds - duration) <= 1.0 / Double(frameRate) + 0.01 else {
+            throw EditorError("The rendered movie has an unexpected size or duration.")
+        }
+        if requiresAudio, try await asset.loadTracks(withMediaType: .audio).isEmpty {
+            throw EditorError("The movie is missing its audio mix.")
+        }
+        let range = try await track.load(.timeRange)
+        guard abs(range.duration.seconds - duration) <= 1.0 / Double(frameRate) + 0.01 else {
+            throw EditorError("The video track ended at an unexpected time.")
+        }
+        let tolerance = CMTime(value: 1, timescale: CMTimeScale(frameRate))
+        let last = CMTimeMaximum(range.start, range.end - CMTimeMultiplyByFloat64(tolerance, multiplier: 0.5))
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.requestedTimeToleranceBefore = tolerance
+        generator.requestedTimeToleranceAfter = .zero
+        do {
+            _ = try await generator.image(at: last)
+        } catch {
+            try Task.checkCancellation()
+            throw EditorError("The last video frame could not be read. Your previous export is unchanged.")
+        }
+        try commit(verified: snapshot)
+    }
+
+    func commit(verified: URLResourceValues? = nil) throws {
         try Task.checkCancellation()
         let fm = FileManager.default
         // Recheck the temporary output after validation, immediately before publication.
@@ -42,6 +73,15 @@ struct ExportDestination {
         let staged = try Self.metadata(at: staging)
         guard let size = staged.fileSize, size > 0 else {
             throw EditorError("The export is empty. Try exporting again.")
+        }
+        if let verified {
+            guard staged.fileSize == verified.fileSize,
+                  staged.contentModificationDate == verified.contentModificationDate,
+                  staged.fileResourceIdentifier?.isEqual(verified.fileResourceIdentifier) == true else {
+                throw EditorError("The movie changed during validation. Export again.")
+            }
+        } else if !["srt", "vtt"].contains(final.pathExtension.lowercased()) {
+            throw EditorError("Check the rendered movie before saving it.")
         }
         if let existing {
             let now = try Self.metadata(at: final)
@@ -324,17 +364,8 @@ enum HardwareExporter {
 
         onProgress(0.995, "Checking movie…")
         try Task.checkCancellation()
-        let result = AVURLAsset(url: destination.staging)
-        let tracks = try await result.loadTracks(withMediaType: .video)
-        let renderedLength = try await result.load(.duration)
-        guard let track = tracks.first, try await track.load(.naturalSize) == canvas.size,
-              abs(renderedLength.seconds - totalDur) <= 1.0 / Double(fps.rawValue) + 0.01 else {
-            throw EditorError("The rendered movie has an unexpected size or duration.")
-        }
-        if audioInput != nil, try await result.loadTracks(withMediaType: .audio).isEmpty {
-            throw EditorError("The movie is missing its audio mix.")
-        }
-        try destination.commit()
+        try await destination.commitMovie(expectedSize: canvas.size, duration: totalDur,
+                                          frameRate: fps.rawValue, requiresAudio: audioInput != nil)
         onProgress(1.0, "Movie saved")
     }
 

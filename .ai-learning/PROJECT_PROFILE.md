@@ -1,5 +1,7 @@
 # Project profile
 
+**Round 7 · 1.7.1 build 12** · [Review](CRUCIBLE_2026-12-17_R7.md). Build 12 validates the video track length, decodes a frame at the end and rechecks file identity before replacement.
+
 **Round 6 · 1.7.1 build 11** · [Review](CRUCIBLE_2026-12-17_R6.md). Cancellation tests now cover five points from startup through finalization. The exporter rejects incomplete staging files before replacement.
 
 **Round 5 · 1.7.1 build 10** · [Review](CRUCIBLE_2026-12-16_R5.md). Repeated project tests checked reopen, relink, export refusal and decoded tail frames across 13,333 clips.

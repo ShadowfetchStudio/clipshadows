@@ -1,5 +1,7 @@
 # Improvement backlog
 
+**Round 7 · 1.7.1 build 12** · [Review](CRUCIBLE_2026-12-17_R7.md). Disconnect a disposable volume after the last sample but before publication. Reject an unverifiable result and preserve the previous file and recovery options.
+
 **Round 6 · 1.7.1 build 11** · [Review](CRUCIBLE_2026-12-17_R6.md). Interrupt a generated movie after writing its header and before the final sample. Require a decodable final frame and unchanged destination bytes on rejection.
 
 **Round 5 · 1.7.1 build 10** · [Review](CRUCIBLE_2026-12-16_R5.md). [Five follow-up experiments](LEARNING_LOOP.md) include a decision check for each pass. Interrupted finalization and ambiguous duplicate filenames remain untested here.

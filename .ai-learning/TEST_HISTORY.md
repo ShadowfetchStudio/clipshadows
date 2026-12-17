@@ -1,5 +1,7 @@
 # Test history
 
+**Round 7 · 1.7.1 build 12** · [Review](CRUCIBLE_2026-12-17_R7.md). The planner passed 15 tests. Both full and release configurations passed 179 tests each. Resources, Git diff and staged changes passed the local checks.
+
 **Round 6 · 1.7.1 build 11** · [Review](CRUCIBLE_2026-12-17_R6.md). Pass 74 passed 15 planner tests, 24 focused tests, 177 full tests and 177 release tests. The sets overlap. Resource, diff and index checks passed.
 
 **Round 5 · 1.7.1 build 10** · [Review](CRUCIBLE_2026-12-16_R5.md). Repeated project tests checked reopen, relink, export refusal and decoded tail frames across 13,333 clips.

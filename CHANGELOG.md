@@ -8,6 +8,12 @@ Added a [continuous review](.ai-learning/LEARNING_LOOP.md) with measured baselin
 
 The release regression exercises five additional invalid staging cases. Incomplete staged apps are rejected before replacement. [Verification](.ai-learning/CRUCIBLE_2026-12-16_R4.md).
 
+## 1.7.1 · Build 12 — 2026-12-17 (source candidate)
+
+Build 12 validates the video track length, decodes a frame at the end and rechecks file identity before replacement. [Round 7 results and open checks](.ai-learning/CRUCIBLE_2026-12-17_R7.md).
+
+Export checks that the final frame decodes and rejects changes to the staged movie before replacement.
+
 ## 1.7.1 · Build 11 — 2026-12-17 (source candidate)
 
 Cancellation tests now cover five points from startup through finalization. The exporter rejects incomplete staging files before replacement. [Round 6 results and open checks](.ai-learning/CRUCIBLE_2026-12-17_R6.md).

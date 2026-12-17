@@ -194,6 +194,34 @@ struct ExportTests {
         #expect(try Data(contentsOf: movie) == before)
     }
 
+    @Test func headerOnlyMovieCannotReplacePriorExport() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let url = fixture.root.appending(path: "retained.mp4")
+        let prior = Data("retained".utf8)
+        try prior.write(to: url)
+        let export = try ExportDestination(url: url, replace: true)
+        try Data([0, 0, 0, 12, 102, 116, 121, 112, 105, 115, 111, 109]).write(to: export.staging)
+        #expect(throws: EditorError.self) { try export.commit() }
+        await #expect(throws: (any Error).self) {
+            try await export.commitMovie(expectedSize: CGSize(width: 640, height: 480), duration: 1,
+                                         frameRate: 30, requiresAudio: false)
+        }
+        #expect(try Data(contentsOf: url) == prior)
+    }
+
+    @Test func stageSwapAfterValidationIsRejected() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let url = fixture.root.appending(path: "original.mp4")
+        let export = try ExportDestination(url: url, replace: false)
+        try Data("first".utf8).write(to: export.staging)
+        let snapshot = try export.staging.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .fileResourceIdentifierKey])
+        try Data("other".utf8).write(to: export.staging, options: .atomic)
+        #expect(throws: EditorError.self) { try export.commit(verified: snapshot) }
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
     @Test func lateMovieAndSubtitleConflictsPreserveTheNewerFile() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -201,9 +229,10 @@ struct ExportTests {
         try Data("old".utf8).write(to: movie)
         let export = try ExportDestination(url: movie, replace: true)
         try Data("rendered".utf8).write(to: export.staging)
+        let verified = try export.staging.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .fileResourceIdentifierKey])
         let newer = Data("another editor wrote this".utf8)
         try newer.write(to: movie, options: .atomic)
-        #expect(throws: EditorError.self) { try export.commit() }
+        #expect(throws: EditorError.self) { try export.commit(verified: verified) }
         #expect(try Data(contentsOf: movie) == newer)
         let url = ExportDestination.available(fixture.root.appending(path: "cut.srt"))
         try newer.write(to: url)

@@ -738,3 +738,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CleanupTests, ExportTests, RangeTests
 - **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
 - **Next** Check finalization under concurrent destination edits on removable volumes.
+
+## 075 · Verify the end of a movie before replacing an export · 2026-12-17 · PASS
+
+- **Problem** A nonempty MP4 header passed the file commit guard.
+- **Change** Require movie verification, decode near the video end and compare the staged file identity at commit.
+- **Evidence** The header-only regression initially failed two assertions. Test malformed media, same-size file replacement, cancellation and output codecs.
+- **Checks** planner 15 tests passed (6.4s), focused 24 tests passed (17.2s), full 179 tests passed (32.6s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 179 tests passed (80.9s)
+- **Regression** CleanupTests, ExportTests, RangeTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
+- **Next** Exercise a removable drive disconnection during final validation.
