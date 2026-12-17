@@ -1,5 +1,7 @@
 # Session handoff
 
+**Round 9 · 1.7.1 build 14** · [Review](CRUCIBLE_2026-12-17_R9.md). ClipShadows verifies the destination folder before publishing a movie or subtitles. If the path now points to another folder, the export stops and tells you how to retry. A physical drive disconnect, a rename between the last check and publication and the earlier screenshot process crash remain open.
+
 **Round 8 · 1.7.1 build 13** · [Review](CRUCIBLE_2026-12-17_R8.md). Both SRT and WebVTT exports compare the bytes on disk with the serialized captions before replacing a file. The initial signal 11 has no confirmed cause. Disconnected drives, relinking and the interval between verification and replacement still require testing.
 
 **Round 7 · 1.7.1 build 12** · [Review](CRUCIBLE_2026-12-17_R7.md). Build 12 validates the video track length, decodes a frame at the end and rechecks file identity before replacement. One end-frame check cannot detect every corrupt sample. A disconnected volume during replacement and ambiguous relinks need further trials.

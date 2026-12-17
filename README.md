@@ -4,7 +4,7 @@
 
 # ClipShadows
 
-**Source candidate · 1.7.1 build 13** · [Crucible review](.ai-learning/CRUCIBLE_2026-12-17_R8.md). Existing downloads are unchanged.
+**Source candidate · 1.7.1 build 14** · [Crucible review](.ai-learning/CRUCIBLE_2026-12-17_R9.md). Existing downloads are unchanged.
 
 A native video editor for macOS 15 and later. Cut a sequence, mix voice and music, animate a picture-in-picture shot and edit captions in one Mac window. The app uses SwiftUI, AppKit, AVFoundation, Core Image and Speech. Projects stay on your Mac.
 
@@ -12,7 +12,7 @@ A native video editor for macOS 15 and later. Cut a sequence, mix voice and musi
 
 *The 1.2 editor with a four-second range selected. This content-area capture uses a frame from the sample composition in place of the hardware video layer. [Compare the compact workspace in both appearances](docs/StudioReview.md).*
 
-The source tree contains **1.7.1 build 13**. See the [Crucible Round 2 release review](.ai-learning/CRUCIBLE_2026-12-16_R2.md) (and [Round 1](.ai-learning/CRUCIBLE_2026-12-16.md)) for reliability, performance and release-build checks, and the [startup and accessibility review](.ai-learning/1.6-ProductExcellence.md) for earlier measurements.
+The source tree contains **1.7.1 build 14**. See the [Crucible Round 2 release review](.ai-learning/CRUCIBLE_2026-12-16_R2.md) (and [Round 1](.ai-learning/CRUCIBLE_2026-12-16.md)) for reliability, performance and release-build checks, and the [startup and accessibility review](.ai-learning/1.6-ProductExcellence.md) for earlier measurements.
 
 [Download · ClipShadows 1.7.1 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.7.1) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
 
@@ -167,4 +167,4 @@ ClipShadows is free and open source, released under the [MIT License](LICENSE).
 
 ## Continuous quality review
 
-[Testing history and next experiments](.ai-learning/LEARNING_LOOP.md) · [Round 8 findings](.ai-learning/CRUCIBLE_2026-12-17_R8.md). Run `python3 -B .ai-learning/loop.py` to review open risks before contributing.
+[Testing history and next experiments](.ai-learning/LEARNING_LOOP.md) · [Round 9 findings](.ai-learning/CRUCIBLE_2026-12-17_R9.md). Run `python3 -B .ai-learning/loop.py` to review open risks before contributing.

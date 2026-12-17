@@ -1,5 +1,7 @@
 # ClipShadows continuous review
 
+**Round 9 · 1.7.1 build 14** · [Review](CRUCIBLE_2026-12-17_R9.md). Repeat on a disposable external volume while rendering is in progress. Verify no file is published into a replacement path and the prior export survives.
+
 **Round 8 · 1.7.1 build 13** · [Review](CRUCIBLE_2026-12-17_R8.md). Repeat the combined screenshot and export workload under a sanitizer. Preserve a symbolicated trace on any failure and verify original output after interruption.
 
 **Round 7 · 1.7.1 build 12** · [Review](CRUCIBLE_2026-12-17_R7.md). Disconnect a disposable volume after the last sample but before publication. Reject an unverifiable result and preserve the previous file and recovery options.

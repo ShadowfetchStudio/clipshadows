@@ -1,5 +1,7 @@
 # Performance baseline
 
+**Round 9 · 1.7.1 build 14** · [Review](CRUCIBLE_2026-12-17_R9.md). Pass 78 ran 26 focused export, cleanup and range tests in 28.4 seconds including compilation. The full debug command took 10.1 seconds. These timings include test setup.
+
 **Round 8 · 1.7.1 build 13** · [Review](CRUCIBLE_2026-12-17_R8.md). Pass 77 ran 25 focused tests in 8.1 seconds including build overhead. The release run took 56.0 seconds including compilation. There is no separate caption latency comparison.
 
 **Round 7 · 1.7.1 build 12** · [Review](CRUCIBLE_2026-12-17_R7.md). Pass 75 ran 24 focused cases in 17.2 seconds including build overhead. Real H.264, HEVC and ProRes output, cancellation and the final movie check ran in the export suite. No independent export latency improvement is claimed.

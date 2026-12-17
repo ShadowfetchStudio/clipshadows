@@ -768,3 +768,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CleanupTests, ExportTests, RangeTests
 - **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
 - **Next** Disconnect an external test volume during validation and verify relink and cleanup.
+
+## 078 · Verify the export folder identity at publication · 2026-12-17 · PASS
+
+- **Problem** A detached folder replaced at the same path accepted the export.
+- **Change** Remember the original folder device and inode and check both before publication.
+- **Evidence** Three checks failed on the previous implementation. The new test refuses the replacement and permits a retry after the original returns.
+- **Checks** planner 15 tests passed (6.3s), focused 26 tests passed (28.4s), full 181 tests passed (10.1s), resources passed (0.0s), diff passed (0.1s), index passed (0.0s), release 181 tests passed (55.9s)
+- **Regression** CleanupTests, ExportTests, RangeTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
+- **Next** Exercise a physical disconnect while the encoder still has an open handle.

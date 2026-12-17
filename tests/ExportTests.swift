@@ -6,6 +6,29 @@ import Testing
 
 @Suite(.serialized, .hangGuard)
 struct ExportTests {
+    @Test func rejectsRecreatedDestinationFolderDuringExport() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let manager = FileManager.default
+        let folder = fixture.root.appending(path: "external")
+        let original = fixture.root.appending(path: "detached")
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        let target = folder.appending(path: "private.srt")
+        let destination = try ExportDestination(url: target, replace: false)
+        try manager.moveItem(at: folder, to: original)
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        let text = Data("captions".utf8)
+        try text.write(to: destination.staging)
+        #expect(throws: EditorError.self) { try destination.commitSubtitles(expected: text) }
+        #expect(!manager.fileExists(atPath: target.path))
+        #expect(try Data(contentsOf: destination.staging) == text)
+        try manager.removeItem(at: folder)
+        try manager.moveItem(at: original, to: folder)
+        try text.write(to: destination.staging)
+        try destination.commitSubtitles(expected: text)
+        #expect(try Data(contentsOf: target) == text)
+    }
+
     @Test(arguments: [ExportCodecPreset.h264, .hevc, .proRes422HQ])
     func outputHasExpectedTracks(_ codec: ExportCodecPreset) async throws {
         let fixture = try Fixture()

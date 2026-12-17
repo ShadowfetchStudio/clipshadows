@@ -7,6 +7,22 @@ struct ExportDestination {
     let final: URL
     let staging: URL
     let existing: URLResourceValues?
+    private let folder: FolderIdentity
+
+    private struct FolderIdentity: Equatable {
+        let device: dev_t
+        let inode: ino_t
+
+        init(containing url: URL) throws {
+            var info = stat()
+            guard stat(url.deletingLastPathComponent().path, &info) == 0,
+                  info.st_mode & S_IFMT == S_IFDIR else {
+                throw EditorError("Reconnect the export folder or choose another destination.")
+            }
+            device = info.st_dev
+            inode = info.st_ino
+        }
+    }
 
     private static func metadata(at url: URL) throws -> URLResourceValues {
         // File URLs cache metadata between reads. Always re-query at commit time.
@@ -22,6 +38,7 @@ struct ExportDestination {
 
     init(url: URL, replace: Bool) throws {
         final = url
+        folder = try FolderIdentity(containing: url)
         let fm = FileManager.default
         if fm.fileExists(atPath: url.path) {
             guard replace else { throw EditorError("A file named “\(url.lastPathComponent)” already exists.") }
@@ -97,6 +114,9 @@ struct ExportDestination {
             }
         } else {
             throw EditorError("Check the export before saving it.")
+        }
+        guard try FolderIdentity(containing: final) == folder else {
+            throw EditorError("The destination folder changed. Reconnect the original folder and export again.")
         }
         if let existing {
             let now = try Self.metadata(at: final)

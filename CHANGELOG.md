@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.7.1 · Build 14 — 2026-12-17 (source candidate)
+
+ClipShadows verifies the destination folder before publishing a movie or subtitles. If the path now points to another folder, the export stops and tells you how to retry. [Round 9 results and open checks](.ai-learning/CRUCIBLE_2026-12-17_R9.md).
+
 ## 1.7.1 · Build 13 — 2026-12-17 (source candidate)
 
 Both SRT and WebVTT exports compare the bytes on disk with the serialized captions before replacing a file. [Round 8 results and open checks](.ai-learning/CRUCIBLE_2026-12-17_R8.md).
