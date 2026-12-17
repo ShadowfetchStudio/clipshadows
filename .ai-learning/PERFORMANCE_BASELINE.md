@@ -1,5 +1,7 @@
 # Performance baseline
 
+**Round 12 · 1.7.1 build 17** · [Review](CRUCIBLE_2026-12-17_R12.md). Across three runs each, app-side work for each core job took under 1 ms except import (7.9 to 34.0 ms) and first Find (up to 20.0 ms). A 2-second ProRes range rendered in 224 to 902 ms under shared load. A returning export now takes 7 steps instead of 9.
+
 **Round 11 · 1.7.1 build 16** · [Review](CRUCIBLE_2026-12-17_R11.md). Pass 82 took 11.2 seconds for the focused command, 34.5 seconds for debug and 106.1 seconds for release including compilation.
 
 **Round 10 · 1.7.1 build 15** · [Review](CRUCIBLE_2026-12-17_R10.md). Pass 80 ran 28 focused export and release tests in 93.4 seconds including compilation. 500 confirmed subtitle replacements took a median 415 to 435 µs before and 457 to 570 µs after across three runs each. That is a small cost, not an improvement.

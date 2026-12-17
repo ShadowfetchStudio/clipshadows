@@ -235,18 +235,22 @@ private struct ExportSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var canvas: CanvasPreset
     @State private var fps: FrameRatePreset
-    @State private var codec: ExportCodecPreset = .h264
-    @State private var batch = false
-    @State private var burn = true
-    @State private var sidecar = false
+    @State private var codec: ExportCodecPreset
+    @State private var batch: Bool
+    @State private var burn: Bool
+    @State private var sidecar: Bool
     @State private var useRange = true
 
     private var range: Range<Double>? { useRange ? store.exportRange : nil }
 
     init(project: ClipProject) {
+        let choices = ExportChoices.initial(for: project)
         _canvas = State(initialValue: project.canvas)
         _fps = State(initialValue: project.fps)
-        _codec = State(initialValue: max(project.canvas.size.width, project.canvas.size.height) >= 3840 ? .hevc : .h264)
+        _codec = State(initialValue: choices.codec)
+        _batch = State(initialValue: choices.batch)
+        _burn = State(initialValue: choices.burn)
+        _sidecar = State(initialValue: choices.sidecar)
     }
 
     var body: some View {
@@ -310,6 +314,7 @@ private struct ExportSheet: View {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(batch ? "Choose Folder…" : "Export…") {
                     let requestedRange = range
+                    ExportChoices(codec: codec, batch: batch, burn: burn, sidecar: sidecar).remember(for: store.project)
                     dismiss()
                     Task { @MainActor in
                         await Task.yield()

@@ -818,3 +818,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ExportTests, ReleaseTests
 - **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
 - **Next** Test a physical drive during export and failed rollback
+
+## 083 · Keep displaced files and remember export choices · 2026-12-17 · PASS
+
+- **Problem** Cleanup deleted another app's file after an interrupted restore; every export reset its format
+- **Change** Retain or rename the displaced file and release its ledger record; start the Export sheet from the last choices
+- **Evidence** Three assertions failed under a locked restore and one after detaching an APFS image; returning export took 9 steps
+- **Checks** planner 15 tests passed (6.6s), focused 32 tests passed (8.1s), full 191 tests passed (9.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 191 tests passed (51.6s)
+- **Regression** DataProtectionTests, ExportTests, WorkflowTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/StagingLedger.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/ExportTests.swift, tests/WorkflowTests.swift
+- **Next** Time the five jobs by AX in an isolated app copy

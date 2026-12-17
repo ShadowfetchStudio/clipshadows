@@ -2,6 +2,42 @@ import AppKit
 import AVFoundation
 import UniformTypeIdentifiers
 
+/// Choices in the Export Movie sheet. Canvas and frame rate follow the project. The sheet
+/// opens with the choices of the last export, so a repeated delivery needs no changes.
+struct ExportChoices: Equatable {
+    var codec: ExportCodecPreset
+    var batch = false
+    var burn = true
+    var sidecar = false
+
+    private static let codecKey = "exportCodec", batchKey = "exportBatch"
+    private static let burnKey = "exportBurnCaptions", sidecarKey = "exportSidecar"
+
+    /// HEVC for 4K canvases and H.264 otherwise.
+    static func standardCodec(for project: ClipProject) -> ExportCodecPreset {
+        max(project.canvas.size.width, project.canvas.size.height) >= 3840 ? .hevc : .h264
+    }
+
+    static func initial(for project: ClipProject, defaults: UserDefaults = .standard) -> Self {
+        var choices = Self(codec: standardCodec(for: project))
+        if let raw = defaults.string(forKey: codecKey), let codec = ExportCodecPreset(rawValue: raw) { choices.codec = codec }
+        if let batch = defaults.object(forKey: batchKey) as? Bool { choices.batch = batch }
+        if let burn = defaults.object(forKey: burnKey) as? Bool { choices.burn = burn }
+        if let sidecar = defaults.object(forKey: sidecarKey) as? Bool { choices.sidecar = sidecar }
+        return choices
+    }
+
+    /// Keeps a format only when it differs from the standard one for the canvas, so a 4K
+    /// project's HEVC default never carries over to a smaller project.
+    func remember(for project: ClipProject, in defaults: UserDefaults = .standard) {
+        if codec == Self.standardCodec(for: project) { defaults.removeObject(forKey: Self.codecKey) }
+        else { defaults.set(codec.rawValue, forKey: Self.codecKey) }
+        defaults.set(batch, forKey: Self.batchKey)
+        defaults.set(burn, forKey: Self.burnKey)
+        defaults.set(sidecar, forKey: Self.sidecarKey)
+    }
+}
+
 extension EditorStore {
     struct ExportJob: Sendable {
         let url: URL

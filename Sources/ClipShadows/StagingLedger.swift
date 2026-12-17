@@ -77,6 +77,12 @@ struct StagingLedger: Sendable {
         _ = unlink(ticket.record.path)
     }
 
+    /// Forget the registration but keep the item, so no later sweep removes it.
+    func release(_ ticket: Ticket?) {
+        guard let ticket, Self.isDirectory(directory) else { return }
+        _ = unlink(ticket.record.path)
+    }
+
     struct Sweep: Equatable {
         var removed: [URL] = []
         var kept = 0
@@ -149,12 +155,14 @@ struct StagingLedger: Sendable {
     }
 
     /// Even exports without a writable journal must use the same guarded cleanup.
-    static func cleanupAction(for item: URL, ledger: Self?) -> @Sendable () -> Void {
+    /// When `keep` returns true at cleanup time, the item stays and its registration is released.
+    static func cleanupAction(for item: URL, ledger: Self?,
+                              keep: @escaping @Sendable () -> Bool = { false }) -> @Sendable () -> Void {
         if let ledger, let ticket = ledger.register(item) {
-            return { ledger.finish(ticket) }
+            return { keep() ? ledger.release(ticket) : ledger.finish(ticket) }
         }
         let original = parentID(item)
-        return { _ = cleanup(item, expectedParent: original) }
+        return { if !keep() { _ = cleanup(item, expectedParent: original) } }
     }
 
     private enum Cleanup { case absent, removed, retry }

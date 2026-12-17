@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.7.1 · Build 17 — 2026-12-17 (source candidate)
+
+If another app takes an export's name while ClipShadows replaces it and the earlier file cannot be put back, the other file is kept beside the export as “name (previous)” instead of being removed with the work files. The Export sheet opens with the format, output and caption choices of the last export. [Round 12 results and open checks](.ai-learning/CRUCIBLE_2026-12-17_R12.md).
+
 ## 1.7.1 · Build 16 — 2026-12-17 (source candidate)
 
 When a volume cannot swap files atomically, ClipShadows asks for a new export name and leaves the existing export intact. [Round 11 results and open checks](.ai-learning/CRUCIBLE_2026-12-17_R11.md).

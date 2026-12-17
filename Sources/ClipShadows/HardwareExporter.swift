@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import Synchronization
 
 /// Validate and finish a sibling file before replacing an approved destination.
 /// A batch export never replaces an existing item.
@@ -11,6 +12,14 @@ struct ExportDestination {
     /// Test seam. Runs after the last check and immediately before publication.
     var disableSwap = false
     var beforePublication: (@Sendable () throws -> Void)?
+    /// Test seam. Runs after the exchange and before a file that is not the earlier export is put back.
+    var beforeRestore: (@Sendable () throws -> Void)?
+    /// Set when the staging name holds a file that ClipShadows did not write, so cleanup must keep it.
+    private let retained = Retained()
+
+    private final class Retained: Sendable {
+        let value = Mutex(false)
+    }
 
     private struct FolderIdentity: Equatable {
         let device: dev_t
@@ -139,10 +148,10 @@ struct ExportDestination {
             // earlier export may be replaced. Anything else goes straight back.
             if let replaced = try? Self.metadata(at: staging), Self.same(replaced, existing) { return }
             do {
+                try beforeRestore?()
                 try swapWithDestination()
             } catch {
-                throw EditorError("The destination changed while saving and could not be restored. "
-                                  + "Reconnect the drive and check “\(final.lastPathComponent)” before exporting again.")
+                throw keepDisplacedFile()
             }
             throw EditorError("The destination changed during export. Choose another file.")
         } else {
@@ -160,6 +169,28 @@ struct ExportDestination {
                 throw Self.renameError(code, at: final)
             }
         }
+    }
+
+    /// The new export now holds the destination name and the staging name holds the file it displaced.
+    /// Neither may be deleted. Give the displaced file a visible name, or keep it where it is.
+    private func keepDisplacedFile() -> EditorError {
+        retained.value.withLock { $0 = true }
+        let name = final.deletingPathExtension().lastPathComponent + " (previous)"
+        let kept = Self.available(final.deletingLastPathComponent().appendingPathComponent(name)
+            .appendingPathExtension(final.pathExtension))
+        if renamex_np(staging.path, kept.path, UInt32(RENAME_EXCL)) == 0 {
+            return EditorError("Another file took “\(final.lastPathComponent)” while saving. The new export is there now "
+                               + "and the other file was kept as “\(kept.lastPathComponent)”.")
+        }
+        return EditorError("The destination changed while saving and could not be restored. Reconnect the drive. "
+                           + "The new export is “\(final.lastPathComponent)” and the file it replaced is the hidden "
+                           + "file “\(staging.lastPathComponent)” in the same folder.")
+    }
+
+    /// Removes the staging item after export unless it holds a file ClipShadows must keep.
+    func cleanupAction(ledger: StagingLedger?) -> @Sendable () -> Void {
+        let retained = retained
+        return StagingLedger.cleanupAction(for: staging, ledger: ledger) { retained.value.withLock { $0 } }
     }
 
     private static func same(_ now: URLResourceValues, _ expected: URLResourceValues) -> Bool {
@@ -261,7 +292,7 @@ enum HardwareExporter {
             range = snapped
         }
         let destination = try ExportDestination(url: destinationURL, replace: replace)
-        let cleanup = StagingLedger.cleanupAction(for: destination.staging, ledger: ledger)
+        let cleanup = destination.cleanupAction(ledger: ledger)
         defer { cleanup() }
         onProgress(0.02, "Preparing timeline…")
         var exportProject = project
@@ -467,9 +498,11 @@ enum HardwareExporter {
     }
 
     nonisolated static func exportSubtitles(_ captions: [CaptionCue], as format: SubtitleFile.Format = .srt,
-                                            to url: URL, replace: Bool = false, ledger: StagingLedger? = nil) throws {
-        let destination = try ExportDestination(url: url, replace: replace)
-        let cleanup = StagingLedger.cleanupAction(for: destination.staging, ledger: ledger)
+                                            to url: URL, replace: Bool = false, ledger: StagingLedger? = nil,
+                                            prepare: (inout ExportDestination) -> Void = { _ in }) throws {
+        var destination = try ExportDestination(url: url, replace: replace)
+        prepare(&destination) // Test seam.
+        let cleanup = destination.cleanupAction(ledger: ledger)
         defer { cleanup() }
         let text = try SubtitleFile.serialize(captions, as: format)
         let data = Data(text.utf8)

@@ -67,6 +67,46 @@ struct ExportTests {
         #expect(entries == [destination.staging.lastPathComponent, "cut renamed.srt", "cut.srt"].sorted())
     }
 
+    /// The exchange succeeds, but the file it displaced cannot be put back. Cleanup must not delete it.
+    @Test func interruptedRestoreKeepsTheDisplacedFileAndTheExport() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let library = try ProjectLibrary(root: fixture.root)
+        let manager = FileManager.default
+        let folder = fixture.root.appending(path: "Exports")
+        try manager.createDirectory(at: folder, withIntermediateDirectories: false)
+        let target = folder.appending(path: "cut.srt")
+        let renamed = folder.appending(path: "cut renamed.srt")
+        let prior = Data("prior captions".utf8)
+        let newcomer = Data("saved by another app".utf8)
+        try prior.write(to: target)
+        let cue = CaptionCue(id: UUID(), text: "New", startTime: 0, endTime: 1)
+        let text = Data(try SubtitleFile.serialize([cue], as: .srt).utf8)
+        defer { _ = chflags(target.path, 0) }
+        #expect(throws: EditorError.self) {
+            try HardwareExporter.exportSubtitles([cue], to: target, replace: true, ledger: library.staging) {
+                $0.beforePublication = {
+                    try FileManager.default.moveItem(at: target, to: renamed)
+                    try newcomer.write(to: target)
+                }
+                // A locked file cannot be renamed, so the restoring exchange fails.
+                $0.beforeRestore = {
+                    guard chflags(target.path, UInt32(UF_IMMUTABLE)) == 0 else { throw EditorError("chflags failed") }
+                }
+            }
+        }
+        _ = chflags(target.path, 0)
+        #expect(try Data(contentsOf: target) == text)
+        #expect(try Data(contentsOf: renamed) == prior)
+        let kept = folder.appending(path: "cut (previous).srt")
+        #expect((try? Data(contentsOf: kept)) == newcomer)
+        let entries = try manager.contentsOfDirectory(atPath: folder.path).sorted()
+        #expect(entries == ["cut (previous).srt", "cut renamed.srt", "cut.srt"])
+        _ = StagingTicketAge.expire(library.staging)
+        _ = library.staging.sweep(media: library.media, unregisteredAge: 0)
+        #expect((try? Data(contentsOf: kept)) == newcomer)
+    }
+
     @Test func fileCreatedAtNewDestinationAfterFinalCheckIsKept() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -124,6 +164,47 @@ struct ExportTests {
         #expect(try Data(contentsOf: reattached) == prior)
         let stage = volume.appending(path: destination.staging.lastPathComponent)
         #expect(try Data(contentsOf: stage) == text)
+    }
+
+    /// Detaches a generated APFS image between the exchange and the restore. Set CS_DISK_IMAGE_TESTS=1 to run.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CS_DISK_IMAGE_TESTS"] == "1"))
+    func volumeDetachedDuringRestoreKeepsBothFiles() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let library = try ProjectLibrary(root: fixture.root)
+        let image = fixture.root.appending(path: "volume.dmg")
+        let name = "CST" + UUID().uuidString.prefix(6)
+        try DiskImage.run(["create", "-quiet", "-size", "16m", "-fs", "APFS", "-volname", name, "-o", image.path])
+        var volume = try DiskImage.attach(image)
+        defer { _ = try? DiskImage.run(["detach", "-force", volume.path]) }
+        let target = volume.appending(path: "cut.srt")
+        let renamed = volume.appending(path: "cut renamed.srt")
+        let prior = Data("prior captions".utf8)
+        let newcomer = Data("saved by another app".utf8)
+        try prior.write(to: target)
+        let cue = CaptionCue(id: UUID(), text: "New", startTime: 0, endTime: 1)
+        let text = Data(try SubtitleFile.serialize([cue], as: .srt).utf8)
+        let mounted = volume
+        var staging = ""
+        #expect(throws: (any Error).self) {
+            try HardwareExporter.exportSubtitles([cue], to: target, replace: true, ledger: library.staging) {
+                staging = $0.staging.lastPathComponent
+                $0.beforePublication = {
+                    try FileManager.default.moveItem(at: target, to: renamed)
+                    try newcomer.write(to: target)
+                }
+                $0.beforeRestore = { try DiskImage.run(["detach", "-force", mounted.path]) }
+            }
+        }
+        volume = try DiskImage.attach(image)
+        // The next launch sweeps registrations whose owner has exited.
+        _ = StagingTicketAge.expire(library.staging)
+        _ = library.staging.sweep(media: library.media, unregisteredAge: 0)
+        #expect(try Data(contentsOf: volume.appending(path: "cut.srt")) == text)
+        #expect(try Data(contentsOf: volume.appending(path: "cut renamed.srt")) == prior)
+        let survivors = try FileManager.default.contentsOfDirectory(at: volume, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent == staging || $0.lastPathComponent == "cut (previous).srt" }
+        #expect(survivors.compactMap { try? Data(contentsOf: $0) } == [newcomer])
     }
 
     /// Times repeated confirmed subtitle replacements. Set CS_PUBLISH_BENCH=1 to run.
@@ -428,5 +509,22 @@ enum DiskImage {
             throw EditorError("The disk image did not mount.")
         }
         return URL(fileURLWithPath: path, isDirectory: true)
+    }
+}
+
+/// Makes every registration look as if its owner exited, as at the next launch.
+enum StagingTicketAge {
+    static func expire(_ ledger: StagingLedger) -> Int {
+        let records = (try? FileManager.default.contentsOfDirectory(at: ledger.directory, includingPropertiesForKeys: nil)) ?? []
+        var changed = 0
+        for record in records where record.pathExtension == "json" {
+            guard let data = try? Data(contentsOf: record),
+                  var entry = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+            entry["started"] = 1
+            if let updated = try? JSONSerialization.data(withJSONObject: entry), (try? updated.write(to: record)) != nil {
+                changed += 1
+            }
+        }
+        return changed
     }
 }

@@ -4,7 +4,7 @@
 
 # ClipShadows
 
-**Source candidate · 1.7.1 build 16** · [Crucible review](.ai-learning/CRUCIBLE_2026-12-17_R11.md). Existing downloads are unchanged.
+**Source candidate · 1.7.1 build 17** · [Crucible review](.ai-learning/CRUCIBLE_2026-12-17_R12.md). Existing downloads are unchanged.
 
 A native video editor for macOS 15 and later. Cut a sequence, mix voice and music, animate a picture-in-picture shot and edit captions in one Mac window. The app uses SwiftUI, AppKit, AVFoundation, Core Image and Speech. Projects stay on your Mac.
 
@@ -12,7 +12,7 @@ A native video editor for macOS 15 and later. Cut a sequence, mix voice and musi
 
 *The 1.2 editor with a four-second range selected. This content-area capture uses a frame from the sample composition in place of the hardware video layer. [Compare the compact workspace in both appearances](docs/StudioReview.md).*
 
-The source tree contains **1.7.1 build 16**. See the [Crucible Round 2 release review](.ai-learning/CRUCIBLE_2026-12-16_R2.md) (and [Round 1](.ai-learning/CRUCIBLE_2026-12-16.md)) for reliability, performance and release-build checks, and the [startup and accessibility review](.ai-learning/1.6-ProductExcellence.md) for earlier measurements.
+The source tree contains **1.7.1 build 17**. See the [Crucible Round 2 release review](.ai-learning/CRUCIBLE_2026-12-16_R2.md) (and [Round 1](.ai-learning/CRUCIBLE_2026-12-16.md)) for reliability, performance and release-build checks, and the [startup and accessibility review](.ai-learning/1.6-ProductExcellence.md) for earlier measurements.
 
 [Download · ClipShadows 1.7.1 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.7.1) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
 
@@ -90,9 +90,9 @@ Use **⇧⌘F** from any editing page to find a marker, clip name or caption in 
 | Sound | Inspect waveforms, detach sound, mix Voice and Music, adjust fades and review silence cuts before applying them. |
 | Captions | Type captions, import or export plain-text SRT and WebVTT, or request on-device transcription. Generated text follows its source through edits. Manual and imported cues keep their timeline positions. |
 | Playback | Play, step frames, shuttle backward and forward at up to 8× with J, K and L, scrub the ruler and pinch to zoom. |
-| Delivery | Export H.264 or HEVC MP4, or Apple ProRes 422 HQ MOV. Choose landscape, vertical, portrait or square at 24, 30 or 60 fps. Paired export creates a 4K landscape movie and an HD vertical movie. Every movie has a stereo track, silent when the edit has no sound. Marked ranges snap to whole frames of the export rate. |
+| Delivery | Export H.264 or HEVC MP4, or Apple ProRes 422 HQ MOV. Choose landscape, vertical, portrait or square at 24, 30 or 60 fps. Paired export creates a 4K landscape movie and an HD vertical movie. Every movie has a stereo track, silent when the edit has no sound. Marked ranges snap to whole frames of the export rate. The Export sheet opens with the format, output and caption choices of your last export. Canvas and frame rate follow the project. |
 
-Press **⌘.** to cancel an export. The app estimates free space before starting and shows time remaining as encoding progresses. A launch sweep retries cleanup of registered work files after interruption. An unavailable or replaced drive can prevent cleanup. It never scans your export folders for other files.
+Press **⌘.** to cancel an export. The app estimates free space before starting and shows time remaining as encoding progresses. A launch sweep retries cleanup of registered work files after interruption. An unavailable or replaced drive can prevent cleanup. It never scans your export folders for other files. If another app saves over an export's name while ClipShadows is replacing it and the earlier name cannot be restored, the new export keeps the name and the other file is kept beside it as “name (previous)”.
 
 Playback and export share a Rec. 709 compositor. The 720p and 1080p preview settings affect the viewer only. Viewer guides never appear in the movie. Check the crop when changing aspect ratios. You can burn captions into the movie, save an SRT alongside it, or export SRT and WebVTT separately. Range exports shift subtitle times to the start of the excerpt.
 
@@ -167,4 +167,4 @@ ClipShadows is free and open source, released under the [MIT License](LICENSE).
 
 ## Continuous quality review
 
-[Testing history and next experiments](.ai-learning/LEARNING_LOOP.md) · [Round 11 findings](.ai-learning/CRUCIBLE_2026-12-17_R11.md). Run `python3 -B .ai-learning/loop.py` to review open risks before contributing.
+[Testing history and next experiments](.ai-learning/LEARNING_LOOP.md) · [Round 12 findings](.ai-learning/CRUCIBLE_2026-12-17_R12.md). Run `python3 -B .ai-learning/loop.py` to review open risks before contributing.

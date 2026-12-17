@@ -1,5 +1,7 @@
 # Known issues
 
+**Round 12 · 1.7.1 build 17** · [Review](CRUCIBLE_2026-12-17_R12.md). Physical disconnect while the encoder holds the movie is still unmeasured. A displaced file on a volume that disappeared stays under a hidden name until the user moves it.
+
 **Round 11 · 1.7.1 build 16** · [Review](CRUCIBLE_2026-12-17_R11.md). The unsupported volume was simulated. Physical disconnect during encoding and failure of the APFS rollback itself still need coverage.
 
 **Round 10 · 1.7.1 build 15** · [Review](CRUCIBLE_2026-12-17_R10.md). Volumes without an atomic swap still have a short window before publication. A physical disconnect while the encoder holds the file and the earlier screenshot process crash remain open.

@@ -1,5 +1,7 @@
 # ClipShadows continuous review
 
+**Round 12 · 1.7.1 build 17** · [Review](CRUCIBLE_2026-12-17_R12.md). Time the five jobs with AX actions against an isolated app copy, then remember the last Find in Timeline query across a relaunch. Detach a disposable volume while the encoder still holds the staged movie.
+
 **Round 11 · 1.7.1 build 16** · [Review](CRUCIBLE_2026-12-17_R11.md). Interrupt rollback on a disposable volume and verify staged content survives cleanup. Both the earlier file and the new export must remain recoverable.
 
 **Round 10 · 1.7.1 build 15** · [Review](CRUCIBLE_2026-12-17_R10.md). Repeat the rename race on exFAT and HFS+ volumes, which cannot swap names atomically. Keep the newer file and the staged export, and never let cleanup remove a displaced file.
