@@ -1,5 +1,7 @@
 # Test history
 
+**Round 10 · 1.7.1 build 15** · [Review](CRUCIBLE_2026-12-17_R10.md). The planner passed 15 tests, the focused suites passed 28 and debug and release passed 186 each. Pass 79 failed because the release notes still named build 14. Resource and diff checks passed.
+
 **Round 9 · 1.7.1 build 14** · [Review](CRUCIBLE_2026-12-17_R9.md). The planner passed 15 tests, the focused suites passed 26 and debug and release passed 181 each. Resource and diff checks passed.
 
 **Round 8 · 1.7.1 build 13** · [Review](CRUCIBLE_2026-12-17_R8.md). Pass 76 stopped with signal 11 during a combined test run. Standalone screenshot rendering passed in 22.197 seconds. Pass 77 passed 15 planner checks, 25 focused tests and 180 tests each in debug and release with the optional screenshots separated. Three subsequent combined runs with screenshots also passed 180 tests each.

@@ -8,6 +8,8 @@ struct ExportDestination {
     let staging: URL
     let existing: URLResourceValues?
     private let folder: FolderIdentity
+    /// Test seam. Runs after the last check and immediately before publication.
+    var beforePublication: (@Sendable () throws -> Void)?
 
     private struct FolderIdentity: Equatable {
         let device: dev_t
@@ -118,16 +120,79 @@ struct ExportDestination {
         guard try FolderIdentity(containing: final) == folder else {
             throw EditorError("The destination folder changed. Reconnect the original folder and export again.")
         }
+        var volume = final.deletingLastPathComponent()
+        volume.removeAllCachedResourceValues()
+        let renaming = try volume.resourceValues(forKeys: [.volumeSupportsSwapRenamingKey,
+                                                           .volumeSupportsExclusiveRenamingKey])
         if let existing {
-            let now = try Self.metadata(at: final)
-            guard now.fileSize == existing.fileSize, now.contentModificationDate == existing.contentModificationDate,
-                  now.fileResourceIdentifier?.isEqual(existing.fileResourceIdentifier) == true else {
+            guard Self.same(try Self.metadata(at: final), existing) else {
                 throw EditorError("The destination changed during export. Choose another file.")
             }
-            _ = try fm.replaceItemAt(final, withItemAt: staging)
+            guard renaming.volumeSupportsSwapRenaming == true else {
+                // FAT, exFAT, HFS+ and some network volumes cannot swap two names atomically.
+                // The checks above still run, but a change in the next instant goes unseen.
+                try beforePublication?()
+                _ = try fm.replaceItemAt(final, withItemAt: staging)
+                return
+            }
+            try adoptAttributes()
+            try beforePublication?()
+            try swapWithDestination()
+            // The staging name now holds whatever was published over. Only the verified
+            // earlier export may be replaced. Anything else goes straight back.
+            if let replaced = try? Self.metadata(at: staging), Self.same(replaced, existing) { return }
+            do {
+                try swapWithDestination()
+            } catch {
+                throw EditorError("The destination changed while saving and could not be restored. "
+                                  + "Reconnect the drive and check “\(final.lastPathComponent)” before exporting again.")
+            }
+            throw EditorError("The destination changed during export. Choose another file.")
         } else {
-            try fm.moveItem(at: staging, to: final)
+            try beforePublication?()
+            guard renaming.volumeSupportsExclusiveRenaming == true else {
+                try fm.moveItem(at: staging, to: final)
+                return
+            }
+            guard renamex_np(staging.path, final.path, UInt32(RENAME_EXCL)) == 0 else {
+                let code = errno
+                if code == EEXIST {
+                    throw EditorError("Another file named “\(final.lastPathComponent)” appeared during export. "
+                                      + "Choose another name and export again.")
+                }
+                throw Self.renameError(code, at: final)
+            }
         }
+    }
+
+    private static func same(_ now: URLResourceValues, _ expected: URLResourceValues) -> Bool {
+        now.fileSize == expected.fileSize && now.contentModificationDate == expected.contentModificationDate
+            && now.fileResourceIdentifier?.isEqual(expected.fileResourceIdentifier) == true
+    }
+
+    private static func renameError(_ code: Int32, at url: URL) -> CocoaError {
+        CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: url.path,
+                                                 NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)])
+    }
+
+    /// Exchange the staged export and the destination in one step.
+    private func swapWithDestination() throws {
+        guard renamex_np(staging.path, final.path, UInt32(RENAME_SWAP)) == 0 else {
+            throw Self.renameError(errno, at: final)
+        }
+    }
+
+    /// `replaceItemAt` keeps the earlier file's permissions, creation date, tags and other
+    /// extended attributes. Copy them to the staged export before the swap so it does too.
+    private func adoptAttributes() throws {
+        guard copyfile(final.path, staging.path, nil, copyfile_flags_t(COPYFILE_ACL | COPYFILE_XATTR)) == 0 else {
+            throw Self.renameError(errno, at: staging)
+        }
+        let earlier = try FileManager.default.attributesOfItem(atPath: final.path)
+        let kept = [FileAttributeKey.posixPermissions, .creationDate].reduce(into: [FileAttributeKey: Any]()) {
+            $0[$1] = earlier[$1]
+        }
+        try FileManager.default.setAttributes(kept, ofItemAtPath: staging.path)
     }
 
     static func available(_ url: URL) -> URL {

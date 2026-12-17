@@ -1,5 +1,7 @@
 # Performance baseline
 
+**Round 10 · 1.7.1 build 15** · [Review](CRUCIBLE_2026-12-17_R10.md). Pass 80 ran 28 focused export and release tests in 93.4 seconds including compilation. 500 confirmed subtitle replacements took a median 415 to 435 µs before and 457 to 570 µs after across three runs each. That is a small cost, not an improvement.
+
 **Round 9 · 1.7.1 build 14** · [Review](CRUCIBLE_2026-12-17_R9.md). Pass 78 ran 26 focused export, cleanup and range tests in 28.4 seconds including compilation. The full debug command took 10.1 seconds. These timings include test setup.
 
 **Round 8 · 1.7.1 build 13** · [Review](CRUCIBLE_2026-12-17_R8.md). Pass 77 ran 25 focused tests in 8.1 seconds including build overhead. The release run took 56.0 seconds including compilation. There is no separate caption latency comparison.

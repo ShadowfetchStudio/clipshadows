@@ -1,5 +1,7 @@
 # ClipShadows continuous review
 
+**Round 10 · 1.7.1 build 15** · [Review](CRUCIBLE_2026-12-17_R10.md). Repeat the rename race on exFAT and HFS+ volumes, which cannot swap names atomically. Keep the newer file and the staged export, and never let cleanup remove a displaced file.
+
 **Round 9 · 1.7.1 build 14** · [Review](CRUCIBLE_2026-12-17_R9.md). Repeat on a disposable external volume while rendering is in progress. Verify no file is published into a replacement path and the prior export survives.
 
 **Round 8 · 1.7.1 build 13** · [Review](CRUCIBLE_2026-12-17_R8.md). Repeat the combined screenshot and export workload under a sanitizer. Preserve a symbolicated trace on any failure and verify original output after interruption.

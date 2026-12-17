@@ -29,6 +29,111 @@ struct ExportTests {
         #expect(try Data(contentsOf: target) == text)
     }
 
+    @Test func destinationRenamedAfterFinalCheckIsNotReplaced() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let manager = FileManager.default
+        let target = fixture.root.appending(path: "cut.srt")
+        let renamed = fixture.root.appending(path: "cut renamed.srt")
+        let prior = Data("prior captions".utf8)
+        let newcomer = Data("saved by another app".utf8)
+        try prior.write(to: target)
+        var destination = try ExportDestination(url: target, replace: true)
+        destination.beforePublication = {
+            try FileManager.default.moveItem(at: target, to: renamed)
+            try newcomer.write(to: target)
+        }
+        let text = Data("new captions".utf8)
+        try text.write(to: destination.staging)
+        #expect(throws: EditorError.self) { try destination.commitSubtitles(expected: text) }
+        #expect(try Data(contentsOf: target) == newcomer)
+        #expect(try Data(contentsOf: renamed) == prior)
+        #expect(try Data(contentsOf: destination.staging) == text)
+        let entries = try manager.contentsOfDirectory(atPath: fixture.root.path).sorted()
+        #expect(entries == [destination.staging.lastPathComponent, "cut renamed.srt", "cut.srt"].sorted())
+    }
+
+    @Test func fileCreatedAtNewDestinationAfterFinalCheckIsKept() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let target = fixture.root.appending(path: "new.srt")
+        let newcomer = Data("saved by another app".utf8)
+        var destination = try ExportDestination(url: target, replace: false)
+        destination.beforePublication = { try newcomer.write(to: target) }
+        let text = Data("new captions".utf8)
+        try text.write(to: destination.staging)
+        #expect(throws: EditorError.self) { try destination.commitSubtitles(expected: text) }
+        #expect(try Data(contentsOf: target) == newcomer)
+        #expect(try Data(contentsOf: destination.staging) == text)
+    }
+
+    @Test func replacementKeepsTheEarlierFileAttributes() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let manager = FileManager.default
+        let target = fixture.root.appending(path: "tagged.srt")
+        try Data("prior".utf8).write(to: target)
+        let created = Date(timeIntervalSince1970: 1_577_836_800)
+        try manager.setAttributes([.posixPermissions: 0o640, .creationDate: created], ofItemAtPath: target.path)
+        #expect(setxattr(target.path, "user.clipshadows-test", "kept", 4, 0, 0) == 0)
+        let cue = CaptionCue(id: UUID(), text: "Replacement", startTime: 0, endTime: 1)
+        try HardwareExporter.exportSubtitles([cue], to: target, replace: true)
+        #expect(try Data(contentsOf: target) == Data(try SubtitleFile.serialize([cue], as: .srt).utf8))
+        let attributes = try manager.attributesOfItem(atPath: target.path)
+        #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o640)
+        #expect(attributes[.creationDate] as? Date == created)
+        #expect(getxattr(target.path, "user.clipshadows-test", nil, 0, 0, 0) == 4)
+        #expect(try manager.contentsOfDirectory(atPath: fixture.root.path) == ["tagged.srt"])
+    }
+
+    /// Attaches small generated disk images. Set CS_DISK_IMAGE_TESTS=1 to run.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CS_DISK_IMAGE_TESTS"] == "1"), arguments: ["APFS", "ExFAT"])
+    func volumeDetachedAfterFinalCheckKeepsThePriorExport(_ format: String) throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let image = fixture.root.appending(path: "volume.dmg")
+        let name = "CST" + UUID().uuidString.prefix(6)
+        try DiskImage.run(["create", "-quiet", "-size", "16m", "-fs", format, "-volname", name, "-o", image.path])
+        var volume = try DiskImage.attach(image)
+        defer { _ = try? DiskImage.run(["detach", "-force", volume.path]) }
+        let target = volume.appending(path: "cut.srt")
+        let prior = Data("prior captions".utf8)
+        try prior.write(to: target)
+        var destination = try ExportDestination(url: target, replace: true)
+        let text = Data("new captions".utf8)
+        try text.write(to: destination.staging)
+        let mounted = volume
+        destination.beforePublication = { try DiskImage.run(["detach", "-force", mounted.path]) }
+        #expect(throws: (any Error).self) { try destination.commitSubtitles(expected: text) }
+        volume = try DiskImage.attach(image)
+        let reattached = volume.appending(path: "cut.srt")
+        #expect(try Data(contentsOf: reattached) == prior)
+        let stage = volume.appending(path: destination.staging.lastPathComponent)
+        #expect(try Data(contentsOf: stage) == text)
+    }
+
+    /// Times repeated confirmed subtitle replacements. Set CS_PUBLISH_BENCH=1 to run.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CS_PUBLISH_BENCH"] == "1"))
+    func replacementPublicationTiming() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let target = fixture.root.appending(path: "bench.srt")
+        let cue = CaptionCue(id: UUID(), text: "Timing", startTime: 0, endTime: 1)
+        try HardwareExporter.exportSubtitles([cue], to: target)
+        var samples: [Double] = []
+        for _ in 0..<500 {
+            let start = ContinuousClock.now
+            try HardwareExporter.exportSubtitles([cue], to: target, replace: true)
+            let elapsed = ContinuousClock.now - start
+            samples.append(Double(elapsed.components.attoseconds) / 1e12 + Double(elapsed.components.seconds) * 1e6)
+        }
+        samples.sort()
+        let total = samples.reduce(0, +) / 1000
+        print(String(format: "publish-bench n=500 median=%.1fus p95=%.1fus total=%.1fms",
+                     samples[250], samples[475], total))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.root.path) == ["bench.srt"])
+    }
+
     @Test(arguments: [ExportCodecPreset.h264, .hevc, .proRes422HQ])
     func outputHasExpectedTracks(_ codec: ExportCodecPreset) async throws {
         let fixture = try Fixture()
@@ -281,5 +386,33 @@ struct ExportTests {
             try export.commitSubtitles(expected: expected)
             #expect(try Data(contentsOf: url) == expected)
         }
+    }
+}
+
+enum DiskImage {
+    @discardableResult
+    static func run(_ arguments: [String]) throws -> Data {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+        process.arguments = arguments
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { throw EditorError("hdiutil \(arguments[0]) failed") }
+        return data
+    }
+
+    /// Mounts without showing the volume in Finder and returns the mount point.
+    static func attach(_ image: URL) throws -> URL {
+        let data = try run(["attach", "-nobrowse", "-plist", image.path])
+        let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        let entities = plist?["system-entities"] as? [[String: Any]] ?? []
+        guard let path = entities.compactMap({ $0["mount-point"] as? String }).first else {
+            throw EditorError("The disk image did not mount.")
+        }
+        return URL(fileURLWithPath: path, isDirectory: true)
     }
 }

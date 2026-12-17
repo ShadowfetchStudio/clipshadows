@@ -778,3 +778,23 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** CleanupTests, ExportTests, RangeTests
 - **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
 - **Next** Exercise a physical disconnect while the encoder still has an open handle.
+
+## 079 · Verify the replaced file after an atomic swap · 2026-12-17 · FAIL
+
+- **Problem** A destination renamed and recreated after the final check was overwritten by the export
+- **Change** Publish with an exclusive rename or an atomic swap, verify the swapped-out file is the confirmed earlier export and swap back otherwise
+- **Evidence** Three checks failed on the previous implementation. The newer file now survives and the staged export remains for a retry.
+- **Checks** planner 15 tests passed (6.3s), focused 31 tests passed (60.8s), full 186 tests failed (99.2s)
+- **Regression** ExportTests, ReleaseTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
+- **Next** Close the same window on exFAT and HFS+ volumes, which cannot swap names atomically.
+
+## 080 · Update release notes for build 15 · 2026-12-17 · PASS
+
+- **Problem** Pass 079 stopped because the README and changelog still named build 14
+- **Change** Name build 15 in the README and changelog alongside the atomic publication change
+- **Evidence** ReleaseTests failed two checks in pass 079. The export changes from that pass are unchanged apart from one error message.
+- **Checks** planner 15 tests passed (6.3s), focused 28 tests passed (93.4s), full 186 tests passed (93.6s), resources passed (0.0s), diff passed (0.2s), index passed (0.1s), release 186 tests passed (95.4s)
+- **Regression** ExportTests, ReleaseTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
+- **Next** Close the same window on exFAT and HFS+ volumes, which cannot swap names atomically.

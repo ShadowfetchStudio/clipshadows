@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.7.1 · Build 15 — 2026-12-17 (source candidate)
+
+On APFS, ClipShadows publishes an export in one atomic step and confirms that the file it replaced was the earlier export. If another file took that name during saving, it goes back and the export stops. [Round 10 results and open checks](.ai-learning/CRUCIBLE_2026-12-17_R10.md).
+
 ## 1.7.1 · Build 14 — 2026-12-17 (source candidate)
 
 ClipShadows verifies the destination folder before publishing a movie or subtitles. If the path now points to another folder, the export stops and tells you how to retry. [Round 9 results and open checks](.ai-learning/CRUCIBLE_2026-12-17_R9.md).

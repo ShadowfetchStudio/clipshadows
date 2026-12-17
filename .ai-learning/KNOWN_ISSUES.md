@@ -1,5 +1,7 @@
 # Known issues
 
+**Round 10 · 1.7.1 build 15** · [Review](CRUCIBLE_2026-12-17_R10.md). Volumes without an atomic swap still have a short window before publication. A physical disconnect while the encoder holds the file and the earlier screenshot process crash remain open.
+
 **Round 9 · 1.7.1 build 14** · [Review](CRUCIBLE_2026-12-17_R9.md). A physical drive disconnect, a rename between the last check and publication and the earlier screenshot process crash remain open.
 
 **Round 8 · 1.7.1 build 13** · [Review](CRUCIBLE_2026-12-17_R8.md). The initial signal 11 has no confirmed cause. Disconnected drives, relinking and the interval between verification and replacement still require testing.
