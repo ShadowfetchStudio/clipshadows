@@ -1,5 +1,7 @@
 # ClipShadows continuous review
 
+**[Round 13 opening pass](CRUCIBLE_2026-12-17_R13.md)** · Compare locating the latest export before and after project reopening. Consider a per-project record of successful exports that handles moved or missing files safely.
+
 **Round 12 · 1.7.1 build 17** · [Review](CRUCIBLE_2026-12-17_R12.md). Time the five jobs with AX actions against an isolated app copy, then remember the last Find in Timeline query across a relaunch. Detach a disposable volume while the encoder still holds the staged movie.
 
 **Round 11 · 1.7.1 build 16** · [Review](CRUCIBLE_2026-12-17_R11.md). Interrupt rollback on a disposable volume and verify staged content survives cleanup. Both the earlier file and the new export must remain recoverable.

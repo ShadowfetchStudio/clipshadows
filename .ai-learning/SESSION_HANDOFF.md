@@ -1,5 +1,7 @@
 # Session handoff
 
+**[Round 13 opening pass](CRUCIBLE_2026-12-17_R13.md)** · 24 export, workflow and release checks passed, including cancellation, interrupted replacement and preserving a newer file. The test suite does not establish Finder retrieval after relaunch.
+
 **Round 12 · 1.7.1 build 17** · [Review](CRUCIBLE_2026-12-17_R12.md). If the earlier file cannot be put back after an exchange, ClipShadows keeps both files: the new export keeps the name and the other file is kept beside it as “name (previous)”. The Export sheet opens with the choices of the last export. Physical disconnect while the encoder holds the movie is still unmeasured. A displaced file on a volume that disappeared stays under a hidden name until the user moves it.
 
 **Round 11 · 1.7.1 build 16** · [Review](CRUCIBLE_2026-12-17_R11.md). When a volume cannot swap files atomically, ClipShadows asks for a new export name and leaves the existing export intact. The unsupported volume was simulated. Physical disconnect during encoding and failure of the APFS rollback itself still need coverage.
