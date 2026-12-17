@@ -1,5 +1,7 @@
 # Learnings
 
+[Continuous review](LEARNING_LOOP.md) · Run `python3 -B .ai-learning/loop.py` for the current priorities, evidence and next experiments.
+
 - `AVAssetTrack.timeRange` of a picture track can be shorter than the asset duration that becomes `MediaAsset.duration`. Never scale the intersection to the full clip length. Place it at its offset and hold the nearest frame (pass 024).
 - `AVAssetReaderAudioMixOutput` emits nothing for a reader window that lies wholly outside a track's media, so the writer produces no audio track. Choose audio tracks by their segments in the window (pass 025).
 - A missing source frame in `VideoCompositor` throws and fails the whole render. Every movie layer must have media across its full instruction range.

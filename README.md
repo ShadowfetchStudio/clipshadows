@@ -164,3 +164,7 @@ The opt-in `CLIPSHADOWS_DISK_TESTS=1 swift test --filter ReliabilityTests` check
 ## License
 
 ClipShadows is free and open source, released under the [MIT License](LICENSE).
+
+## Continuous quality review
+
+[Testing history and next experiments](.ai-learning/LEARNING_LOOP.md) · [Round 4 findings](.ai-learning/CRUCIBLE_2026-12-16_R4.md). Run `python3 -B .ai-learning/loop.py` to review open risks before contributing.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added a [continuous review](.ai-learning/LEARNING_LOOP.md) with measured baselines, five prioritized experiments and automated checks for missing evidence and stale updates.
+
 The release regression exercises five additional invalid staging cases. Incomplete staged apps are rejected before replacement. [Verification](.ai-learning/CRUCIBLE_2026-12-16_R4.md).
 
 ## 1.7.1 · Build 10 — 2026-12-16 (source candidate)

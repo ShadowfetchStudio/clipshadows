@@ -1,5 +1,7 @@
 # Improvement backlog
 
+[Continuous review](LEARNING_LOOP.md) · Run `python3 -B .ai-learning/loop.py` for the current priorities, evidence and next experiments.
+
 Ordered by value. Verify each against the code before starting.
 
 1. Profile AVAssetWriter finalization in isolation and under concurrent encoding. Record wait times separately from editing and search. Test large project libraries with two revisions each.
