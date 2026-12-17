@@ -168,7 +168,7 @@ struct TimelineStatus: View {
                 IconButton("Clear range (⌥X)", "xmark.circle.fill", size: 12) { store.exportRange = nil }
             }
             if !store.lastExport.isEmpty, !store.isExporting {
-                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(store.lastExport) }
+                Button("Show in Finder") { store.revealLastExport() }
                     .buttonStyle(.link)
             }
             Spacer()

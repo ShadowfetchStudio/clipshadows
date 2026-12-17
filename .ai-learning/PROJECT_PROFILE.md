@@ -1,5 +1,7 @@
 # Project profile
 
+**[Round 13 · 1.7.1 build 18](CRUCIBLE_2026-12-17_R13.md)** · File → Show Last Export in Finder restores the latest movie delivery for each project, including companion subtitles. Settings → Library can disable and clear local path history, enabled by default for up to 20 projects.
+
 **Round 12 · 1.7.1 build 17** · [Review](CRUCIBLE_2026-12-17_R12.md). If the earlier file cannot be put back after an exchange, ClipShadows keeps both files: the new export keeps the name and the other file is kept beside it as “name (previous)”. The Export sheet opens with the choices of the last export.
 
 **Round 11 · 1.7.1 build 16** · [Review](CRUCIBLE_2026-12-17_R11.md). When a volume cannot swap files atomically, ClipShadows asks for a new export name and leaves the existing export intact.

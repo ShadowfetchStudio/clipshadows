@@ -4,7 +4,7 @@
 
 # ClipShadows
 
-**1.7.1 build 17** · [Round 13 comparison and tests](.ai-learning/CRUCIBLE_2026-12-17_R13.md). Certification remains blocked. Existing downloads are unchanged.
+**1.7.1 build 18** · [Round 13 comparison and tests](.ai-learning/CRUCIBLE_2026-12-17_R13.md). Certification remains blocked. Existing downloads are unchanged.
 
 A native video editor for macOS 15 and later. Cut a sequence, mix voice and music, animate a picture-in-picture shot and edit captions in one Mac window. The app uses SwiftUI, AppKit, AVFoundation, Core Image and Speech. Projects stay on your Mac.
 
@@ -12,7 +12,7 @@ A native video editor for macOS 15 and later. Cut a sequence, mix voice and musi
 
 *The 1.2 editor with a four-second range selected. This content-area capture uses a frame from the sample composition in place of the hardware video layer. [Compare the compact workspace in both appearances](docs/StudioReview.md).*
 
-The source tree contains **1.7.1 build 17**. See the [Crucible Round 2 release review](.ai-learning/CRUCIBLE_2026-12-16_R2.md) (and [Round 1](.ai-learning/CRUCIBLE_2026-12-16.md)) for reliability, performance and release-build checks, and the [startup and accessibility review](.ai-learning/1.6-ProductExcellence.md) for earlier measurements.
+The source tree contains **1.7.1 build 18**. See the [Crucible Round 2 release review](.ai-learning/CRUCIBLE_2026-12-16_R2.md) (and [Round 1](.ai-learning/CRUCIBLE_2026-12-16.md)) for reliability, performance and release-build checks, and the [startup and accessibility review](.ai-learning/1.6-ProductExcellence.md) for earlier measurements.
 
 [Download · ClipShadows 1.7.1 for Apple silicon](https://github.com/ShadowfetchStudio/clipshadows/releases/tag/v1.7.1) · [Release notes](CHANGELOG.md) · [Keyboard shortcuts](#keyboard-shortcuts)
 
@@ -92,7 +92,9 @@ Use **⇧⌘F** from any editing page to find a marker, clip name or caption in 
 | Playback | Play, step frames, shuttle backward and forward at up to 8× with J, K and L, scrub the ruler and pinch to zoom. |
 | Delivery | Export H.264 or HEVC MP4, or Apple ProRes 422 HQ MOV. Choose landscape, vertical, portrait or square at 24, 30 or 60 fps. Paired export creates a 4K landscape movie and an HD vertical movie. Every movie has a stereo track, silent when the edit has no sound. Marked ranges snap to whole frames of the export rate. The Export sheet opens with the format, output and caption choices of your last export. Canvas and frame rate follow the project. |
 
-After export, choose **Show in Finder** in the timeline status bar to locate the latest output. Reopening the project clears this shortcut. Keep the destination folder handy for older exports.
+Choose **File → Show Last Export in Finder** or **Show in Finder** in the timeline status bar. Reopening a project restores its latest movie delivery, including paired outputs and any accompanying subtitle file. If a file moved, changed or became unavailable, ClipShadows reports that and reveals only the unchanged files. A failed or cancelled attempt with no finished outputs keeps the previous shortcut. Standalone subtitles and project packages have session-only shortcuts.
+
+**Settings → Library → Remember latest movie exports** is on by default. ClipShadows keeps paths and file metadata in local preferences for up to 20 projects. Turning it off clears those saved shortcuts without removing any exports. Project packages exclude this history.
 
 Press **⌘.** to cancel an export. The app estimates free space before starting and shows time remaining as encoding progresses. A launch sweep retries cleanup of registered work files after interruption. An unavailable or replaced drive can prevent cleanup. It never scans your export folders for other files. If another app saves over an export's name while ClipShadows is replacing it and the earlier name cannot be restored, the new export keeps the name and the other file is kept beside it as “name (previous)”.
 

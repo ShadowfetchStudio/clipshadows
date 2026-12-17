@@ -828,3 +828,13 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** DataProtectionTests, ExportTests, WorkflowTests
 - **Files** Resources/Info.plist, Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/HardwareExporter.swift, Sources/ClipShadows/StagingLedger.swift, Sources/ClipShadows/WorkspaceSheets.swift, tests/ExportTests.swift, tests/WorkflowTests.swift
 - **Next** Time the five jobs by AX in an isolated app copy
+
+## 084 · Restore the last movie delivery after project reopening · 2026-12-17 · PASS
+
+- **Problem** Reopening lost the movie and subtitle shortcuts, and cancelling the next export cleared the last result.
+- **Change** Remember the most recent finished batch per project locally, validate identity on request and allow clearing in Library settings.
+- **Evidence** A real MP4 export with an SRT sidecar failed both new checks before the change. The relaunch and cancellation now pass. Replacements and symbolic links are excluded. Inspected minimum-width and settings renders in light and dark.
+- **Checks** planner 15 tests passed (6.3s), focused 23 tests passed (9.2s), full 193 tests passed (10.1s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 193 tests passed (34.7s)
+- **Regression** ExportHistoryTests, InterfaceTests, PlaybackDeliveryTests, WorkflowTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/ClipShadowsApp.swift, Sources/ClipShadows/EditorCommands.swift, Sources/ClipShadows/EditorExport.swift, Sources/ClipShadows/EditorPackage.swift, Sources/ClipShadows/EditorStore.swift, Sources/ClipShadows/ExportReceipt.swift, Sources/ClipShadows/TimelineTools.swift, tests/ExportHistoryTests.swift, tests/InterfaceTests.swift, tests/PlaybackDeliveryTests.swift
+- **Next** Repeat on removable storage after unplug and remount. Check with VoiceOver.

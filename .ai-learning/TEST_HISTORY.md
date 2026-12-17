@@ -1,5 +1,7 @@
 # Test history
 
+**[Round 13 · 1.7.1 build 18](CRUCIBLE_2026-12-17_R13.md)** · Two assertions failed on 82c2c56. Reopening lost movie and subtitle shortcuts and cancelling another attempt left them empty. Both passed after the change. Pass 084 ran 15 planner and 23 focused tests, then debug and optimized suites with 193 cases each, including opt-in cases. Five additional checks covered delivery and history. I inspected the editor at 1040 × 620 and Library settings at 520 × 330 in light and dark appearances.
+
 **[Round 13 opening pass](CRUCIBLE_2026-12-17_R13.md)** · 24 export, workflow and release checks passed, including cancellation, interrupted replacement and preserving a newer file. The test suite does not establish Finder retrieval after relaunch.
 
 **Round 12 · 1.7.1 build 17** · [Review](CRUCIBLE_2026-12-17_R12.md). The new restore tests failed four assertions on unchanged code. After the fix, 15 planner checks, 32 focused tests and 191 debug and release tests each passed. 33 disk-image-enabled export and cleanup tests passed. Thread Sanitizer passed 30 export, data-protection and workflow tests with no reports.

@@ -1,5 +1,7 @@
 # Session handoff
 
+**[Round 13 · 1.7.1 build 18](CRUCIBLE_2026-12-17_R13.md)** · File → Show Last Export in Finder restores the latest movie delivery for each project, including companion subtitles. Settings → Library can disable and clear local path history, enabled by default for up to 20 projects. Try the Finder shortcut by keyboard after disconnecting and remounting external storage. Verify the message with VoiceOver and confirm no stale substitute opens.
+
 **[Round 13 opening pass](CRUCIBLE_2026-12-17_R13.md)** · 24 export, workflow and release checks passed, including cancellation, interrupted replacement and preserving a newer file. The test suite does not establish Finder retrieval after relaunch.
 
 **Round 12 · 1.7.1 build 17** · [Review](CRUCIBLE_2026-12-17_R12.md). If the earlier file cannot be put back after an exchange, ClipShadows keeps both files: the new export keeps the name and the other file is kept beside it as “name (previous)”. The Export sheet opens with the choices of the last export. Physical disconnect while the encoder holds the movie is still unmeasured. A displaced file on a volume that disappeared stays under a hidden name until the user moves it.

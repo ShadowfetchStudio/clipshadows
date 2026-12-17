@@ -369,8 +369,10 @@ struct InterfaceTests {
         previous.name = "Later edit"
         _ = try library.save(previous, replacing: saved)
         try FileManager.default.removeItem(at: saved.url)
+        editor.lastExport = [fixture.root.appending(path: "Sample.mov")]
         let views: [(String, AnyView, CGSize)] = [
             ("projects", AnyView(WorkspaceSheet(choice: .projects).environmentObject(editor)), CGSize(width: 540, height: 440)),
+            ("settings-export-privacy", AnyView(LibrarySettings().environmentObject(editor)), CGSize(width: 520, height: 330)),
             ("main-minimum", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1040, height: 620)),
             ("contrast-editor", AnyView(ClipShadowsRootView().environmentObject(editor)), CGSize(width: 1040, height: 620)),
             ("contrast-search", AnyView(MomentSearchSheet(project: sample, query: "valley").environmentObject(editor)),

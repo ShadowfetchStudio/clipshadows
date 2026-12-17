@@ -138,7 +138,6 @@ extension EditorStore {
                 exportStarted = nil
                 exportTask = nil
                 exportID = nil
-                lastExport = finished
             }
             do {
                 for (index, job) in jobs.enumerated() {
@@ -175,6 +174,7 @@ extension EditorStore {
                 errorBanner = "\(prefix) \(error.localizedDescription)"
                 errorRecovery = .exportAgain
             }
+            await rememberMovies(finished, for: snapshot.id)
         }
     }
 
@@ -188,6 +188,7 @@ extension EditorStore {
         guard panel.runModal() == .OK, let dest = panel.url, allowedOutput(dest) else { return }
         do {
             try HardwareExporter.exportSubtitles(cues, as: format, to: dest, replace: true, ledger: library?.staging)
+            latestReceipt = nil
             lastExport = [dest]
             statusBanner = "Saved \(dest.lastPathComponent)"
         } catch {

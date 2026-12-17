@@ -1,5 +1,7 @@
 # Known issues
 
+**[Round 13 · 1.7.1 build 18](CRUCIBLE_2026-12-17_R13.md)** · Only the latest movie delivery is retained. Standalone subtitle and package shortcuts last for the session. External-drive behavior remains unverified.
+
 **Round 12 · 1.7.1 build 17** · [Review](CRUCIBLE_2026-12-17_R12.md). Physical disconnect while the encoder holds the movie is still unmeasured. A displaced file on a volume that disappeared stays under a hidden name until the user moves it.
 
 **Round 11 · 1.7.1 build 16** · [Review](CRUCIBLE_2026-12-17_R11.md). The unsupported volume was simulated. Physical disconnect during encoding and failure of the APFS rollback itself still need coverage.

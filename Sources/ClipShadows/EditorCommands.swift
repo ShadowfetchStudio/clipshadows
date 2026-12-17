@@ -28,6 +28,8 @@ struct EditorCommands: Commands {
             Divider()
             Button("Export Movie…") { store.sheet = .export }
                 .keyboardShortcut("e").disabled(!store.hasTimeline || store.isExporting || store.sheet != nil)
+            Button("Show Last Export in Finder") { store.revealLastExport() }
+                .disabled(store.lastExport.isEmpty || store.isExporting || store.sheet != nil)
             Menu("Export Subtitles") {
                 ForEach(SubtitleFile.Format.allCases) { format in
                     Button("\(format.name)…") { store.exportSRTSubtitles(format: format) }

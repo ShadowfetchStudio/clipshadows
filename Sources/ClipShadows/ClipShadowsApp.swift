@@ -339,26 +339,41 @@ struct EditorSettings: View {
                 .formStyle(.grouped)
             }
             Tab("Library", systemImage: "books.vertical") {
-                Form {
-                    Section {
-                        LabeledContent("Location") {
-                            Text(store.library?.directory.path(percentEncoded: false) ?? "Unavailable")
-                                .textSelection(.enabled)
-                                .truncationMode(.middle)
-                                .lineLimit(2)
-                        }
-                        Button("Show Library in Finder") {
-                            if let folder = store.library?.directory { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
-                        }
-                        .disabled(store.library == nil)
-                    } footer: {
-                        Text("Projects and imported media stay on this Mac. Back up this folder to keep your edits. Unfinished work files left by a crash are removed the next time ClipShadows opens.")
-                    }
-                }
-                .formStyle(.grouped)
+                LibrarySettings()
             }
         }
         .frame(width: 520, height: 330)
         .preferredColorScheme(appearance.scheme)
+    }
+}
+
+struct LibrarySettings: View {
+    @EnvironmentObject private var store: EditorStore
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Location") {
+                    Text(store.library?.directory.path(percentEncoded: false) ?? "Unavailable")
+                        .textSelection(.enabled)
+                        .truncationMode(.middle)
+                        .lineLimit(2)
+                }
+                Button("Show Library in Finder") {
+                    if let folder = store.library?.directory { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
+                }
+                .disabled(store.library == nil)
+            } footer: {
+                Text("Back up this folder to keep your projects and imported media. ClipShadows clears unfinished work files at launch.")
+            }
+            Section {
+                Toggle("Remember latest movie exports", isOn: Binding(
+                    get: { store.rememberMovieExports },
+                    set: { store.setRememberMovieExports($0) }))
+            } footer: {
+                Text("Keep output paths for up to 20 projects on this Mac. Turning this off clears the shortcuts and leaves your files in place.")
+            }
+        }
+        .formStyle(.grouped)
     }
 }

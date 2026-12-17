@@ -63,6 +63,9 @@ final class EditorStore: ObservableObject {
     }
     @Published var isExporting = false
     @Published var lastExport: [URL] = []
+    @Published var rememberMovieExports: Bool
+    let exportHistory: ExportHistory
+    var latestReceipt: ExportReceipt?
     var exportID: UUID?
     @Published var exportProgress = 0.0
     var exportStarted: Date?
@@ -93,7 +96,10 @@ final class EditorStore: ObservableObject {
     private(set) var undoManager = UndoManager()
     private var lastEdit: (key: String, date: Date)?
 
-    init(root: URL = ProjectLocation.root(), previewEnabled: Bool = true) {
+    init(root: URL = ProjectLocation.root(), previewEnabled: Bool = true, exportDefaults: UserDefaults = .standard) {
+        let history = ExportHistory(defaults: exportDefaults)
+        exportHistory = history
+        rememberMovieExports = history.enabled
         self.previewEnabled = previewEnabled
         mediaDir = root.appending(path: "ClipData/media", directoryHint: .isDirectory)
         do {
@@ -117,6 +123,7 @@ final class EditorStore: ObservableObject {
             if let existing = try library?.current() {
                 revision = existing
                 project = existing.project
+                restoreExportShortcut()
                 clipContextID = project.clips.first?.id
             }
         } catch {
@@ -285,7 +292,7 @@ final class EditorStore: ObservableObject {
         page = .edit
         clipContextID = project.clips.first?.id
         selectedCaptionId = nil
-        lastExport = []
+        restoreExportShortcut()
         exportRange = nil
         playhead = 0
         hasUnsavedChanges = false

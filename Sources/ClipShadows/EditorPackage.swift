@@ -18,6 +18,7 @@ extension EditorStore {
         let snapshot = project
         beginTool("Saving project package…") {
             try await ProjectPackage.write(snapshot, from: library, to: url)
+            self.latestReceipt = nil
             self.lastExport = [url]
             self.statusBanner = "Saved \(url.lastPathComponent)"
         }

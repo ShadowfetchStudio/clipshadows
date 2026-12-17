@@ -101,7 +101,10 @@ struct PlaybackDeliveryTests {
     @Test func sidecarMatchesMovieAtDifferentExportRate() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
-        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        let suite = "PairedDelivery-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false, exportDefaults: defaults)
         let picture = try fixture.still("Sky", color: .blue)
         await editor.importFiles([fixture.root.appending(path: picture.relativePath)], addToTimeline: true)
         editor.edit("Captions") {
@@ -123,5 +126,15 @@ struct PlaybackDeliveryTests {
         #expect(cues.map(\.text) == ["Lead", "Body"])
         #expect(cues.map(\.startTime) == [0.007, 0.067])
         #expect(cues.map(\.endTime) == [0.016, 0.375])
+        editor.saveProject()
+        #expect(editor.lastExport == [movie, sidecar])
+        let reopened = EditorStore(root: fixture.root, previewEnabled: false, exportDefaults: defaults)
+        #expect(reopened.project.id == editor.project.id)
+        #expect(reopened.lastExport == [movie, sidecar])
+        // Cancelling another delivery before it publishes must not erase this shortcut.
+        reopened.startExport([job], burnCaptions: false, range: nil, sidecar: nil)
+        reopened.cancelExport()
+        await reopened.exportTask?.value
+        #expect(reopened.lastExport == [movie, sidecar])
     }
 }
