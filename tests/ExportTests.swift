@@ -91,7 +91,7 @@ struct ExportTests {
         }
     }
 
-    @Test(arguments: [0.1, 0.99, 0.995]) func cancellationPreservesAnExistingMovie(at threshold: Double) async throws {
+    @Test(arguments: [0.0, 0.1, 0.5, 0.99, 0.995]) func cancellationPreservesAnExistingMovie(at threshold: Double) async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let red = try fixture.still("red", color: .red)
@@ -170,6 +170,28 @@ struct ExportTests {
         let tracks = try await asset.loadTracks(withMediaType: .audio)
         #expect(tracks.count == 1)
         #expect(try await asset.load(.duration).seconds > 0.1)
+    }
+
+    @Test(arguments: ["empty", "redirected", "directory"])
+    func incompleteStageCannotReplaceAnExistingMovie(_ kind: String) throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let movie = fixture.root.appending(path: "retained.mp4")
+        let before = Data("prior movie".utf8)
+        try before.write(to: movie)
+        let export = try ExportDestination(url: movie, replace: true)
+        switch kind {
+        case "empty":
+            try Data().write(to: export.staging)
+        case "directory":
+            try FileManager.default.createDirectory(at: export.staging, withIntermediateDirectories: false)
+        default:
+            let other = fixture.root.appending(path: "other.mp4")
+            try Data("unrelated".utf8).write(to: other)
+            try FileManager.default.createSymbolicLink(at: export.staging, withDestinationURL: other)
+        }
+        #expect(throws: EditorError.self) { try export.commit() }
+        #expect(try Data(contentsOf: movie) == before)
     }
 
     @Test func lateMovieAndSubtitleConflictsPreserveTheNewerFile() throws {

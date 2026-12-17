@@ -37,6 +37,12 @@ struct ExportDestination {
     func commit() throws {
         try Task.checkCancellation()
         let fm = FileManager.default
+        // Recheck the temporary output after validation, immediately before publication.
+        // Neither a finished movie nor a serialized caption file can be empty.
+        let staged = try Self.metadata(at: staging)
+        guard let size = staged.fileSize, size > 0 else {
+            throw EditorError("The export is empty. Try exporting again.")
+        }
         if let existing {
             let now = try Self.metadata(at: final)
             guard now.fileSize == existing.fileSize, now.contentModificationDate == existing.contentModificationDate,

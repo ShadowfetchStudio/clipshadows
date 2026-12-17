@@ -1,5 +1,7 @@
 # Test history
 
+**Round 6 · 1.7.1 build 11** · [Review](CRUCIBLE_2026-12-17_R6.md). Pass 74 passed 15 planner tests, 24 focused tests, 177 full tests and 177 release tests. The sets overlap. Resource, diff and index checks passed.
+
 **Round 5 · 1.7.1 build 10** · [Review](CRUCIBLE_2026-12-16_R5.md). Repeated project tests checked reopen, relink, export refusal and decoded tail frames across 13,333 clips.
 
 The release regression exercises five additional invalid staging cases. See [round 4](CRUCIBLE_2026-12-16_R4.md) for the staging checks and open risks.

@@ -8,6 +8,12 @@ Added a [continuous review](.ai-learning/LEARNING_LOOP.md) with measured baselin
 
 The release regression exercises five additional invalid staging cases. Incomplete staged apps are rejected before replacement. [Verification](.ai-learning/CRUCIBLE_2026-12-16_R4.md).
 
+## 1.7.1 · Build 11 — 2026-12-17 (source candidate)
+
+Cancellation tests now cover five points from startup through finalization. The exporter rejects incomplete staging files before replacement. [Round 6 results and open checks](.ai-learning/CRUCIBLE_2026-12-17_R6.md).
+
+Export now checks the temporary movie or subtitle file immediately before publishing. An empty file, directory or symbolic link fails that check and leaves the previous destination in place.
+
 ## 1.7.1 · Build 10 — 2026-12-16 (source candidate)
 
 Build scripts now stage the complete Mac app before replacing the previous output in one filesystem operation. A mismatched bundle identifier stops replacement. See the [Crucible review](.ai-learning/CRUCIBLE_2026-12-16_R4.md).

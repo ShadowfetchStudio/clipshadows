@@ -1,5 +1,7 @@
 # Performance baseline
 
+**Round 6 · 1.7.1 build 11** · [Review](CRUCIBLE_2026-12-17_R6.md). Cancellation at progress thresholds 0, 10, 50, 99 and 99.5 percent preserved the original destination. The release suite including the build took 76.2 seconds. These thresholds do not establish the exact frame at cancellation.
+
 **Round 5 · 1.7.1 build 10** · [Review](CRUCIBLE_2026-12-16_R5.md). See the minute samples, app process scans and action timings under Acceleration and Refinement.
 
 ## Cycle 2 (1.0.0 at 5fa43c6 → 1.1.0), 2026-12-15

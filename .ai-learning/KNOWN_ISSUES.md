@@ -1,5 +1,7 @@
 # Known issues
 
+**Round 6 · 1.7.1 build 11** · [Review](CRUCIBLE_2026-12-17_R6.md). A nonempty but truncated movie could still pass the file check. Power loss during replacement and ambiguous relinks remain unverified.
+
 **Round 5 · 1.7.1 build 10** · [Review](CRUCIBLE_2026-12-16_R5.md). Interrupted finalization and ambiguous duplicate filenames remain untested here.
 
 Updated by Crucible Round 2 on 2026-12-16 ([Round 2 report](CRUCIBLE_2026-12-16_R2.md), [Round 1 report](CRUCIBLE_2026-12-16.md)). See the [precision review](../docs/PrecisionReview.md) for tested boundaries.

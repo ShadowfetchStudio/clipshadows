@@ -718,3 +718,23 @@ Run `python3 scripts/pass.py plan` before editing. The most recent follow-up and
 - **Regression** ReleaseTests
 - **Files** scripts/promote.swift
 - **Next** Exercise a downloaded app upgrade in a clean account.
+
+## 073 · Protect existing movies from incomplete staged exports · 2026-12-17 · FAIL
+
+- **Problem** A zero-byte file or directory could replace a prior movie at commit.
+- **Change** Recheck that the staged file is regular, nonempty and not a symlink before committing.
+- **Evidence** Five failed expectations or errors across three invalid stages before the change. Added start and midpoint cancellation to late-stage coverage.
+- **Checks** planner 15 tests passed (6.4s), focused 24 tests failed (28.0s)
+- **Regression** CleanupTests, ExportTests, RangeTests, ReleaseTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
+- **Next** Measure destination changes between validation and atomic replacement on removable volumes.
+
+## 074 · Verify build 11 export integrity and release metadata · 2026-12-17 · PASS
+
+- **Problem** The new guard passed but the release test caught two stale build references.
+- **Change** Match the README and changelog to build 11 and keep the incomplete staging guard.
+- **Evidence** All three staging regressions passed after the change. Repeat the cancellation matrix and full release decode.
+- **Checks** planner 15 tests passed (6.4s), focused 24 tests passed (10.2s), full 177 tests passed (34.7s), resources passed (0.0s), diff passed (0.0s), index passed (0.0s), release 177 tests passed (76.2s)
+- **Regression** CleanupTests, ExportTests, RangeTests
+- **Files** Resources/Info.plist, Sources/ClipShadows/HardwareExporter.swift, tests/ExportTests.swift
+- **Next** Check finalization under concurrent destination edits on removable volumes.

@@ -1,5 +1,7 @@
 # ClipShadows continuous review
 
+**Round 6 · 1.7.1 build 11** · [Review](CRUCIBLE_2026-12-17_R6.md). Interrupt a generated movie after writing its header and before the final sample. Require a decodable final frame and unchanged destination bytes on rejection.
+
 Run `python3 -B .ai-learning/loop.py` from the project root to see the next experiments. Start with the first unresolved user risk. Read the cited evidence and [existing lessons](LEARNINGS.md) before changing code. Priority reflects the latest evidence for each case. This plan is separate from the two human scorecards.
 
 ## Run a review
